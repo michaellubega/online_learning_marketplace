@@ -13,7 +13,7 @@ class LecturerApplicationSerializer(serializers.ModelSerializer):
     class Meta:
         model = LecturerApplication
         fields = (
-            "id", "headline", "biography", "expertise", "highest_qualification",
+            "id", "first_name", "last_name", "headline", "biography", "expertise", "highest_qualification",
             "years_experience", "document_type", "verification_document",
             "status", "status_display", "admin_notes", "submitted_at", "reviewed_at",
         )
