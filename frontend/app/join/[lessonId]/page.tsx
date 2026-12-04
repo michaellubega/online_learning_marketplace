@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { LiveKitRoom, VideoConference, RoomAudioRenderer } from "@livekit/components-react";
+import ZoomLiveRoom from "@/components/zoom-live-room";
 import "@livekit/components-styles";
 import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
@@ -59,11 +59,7 @@ export default function GuestLessonJoinPage() {
     <div className="page-kicker">SCIENCE HUB · GUEST ACCESS</div>
     {connection ? <>
       <h1 className="page-title">{connection.lesson.title}</h1><p className="page-lead">{connection.lesson.subject_name} · You have been admitted.</p>
-      <div style={{height:"min(72vh,760px)",minHeight:480,borderRadius:14,overflow:"hidden",background:"#101814"}}>
-        <LiveKitRoom serverUrl={connection.server_url} token={connection.token} connect audio video data-l options={{adaptiveStream:true,dynacast:true}} style={{height:"100%"}}>
-          <VideoConference/><RoomAudioRenderer/>
-        </LiveKitRoom>
-      </div>
+      <ZoomLiveRoom serverUrl={connection.server_url} token={connection.token} title={connection.lesson.title} subject={connection.lesson.subject_name} roomName={connection.room_name}/>
     </> : <section className="panel" style={{maxWidth:620,margin:"30px auto"}}>
       <h1 className="page-title" style={{fontSize:30}}>Join the live lesson</h1>
       {status==="idle" && <><p className="page-lead">Enter your name to request entry. The teacher will admit you from the waiting room.</p>
