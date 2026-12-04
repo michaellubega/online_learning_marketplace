@@ -28,7 +28,10 @@ class PublicLessonJoinView(APIView):
         return LiveLesson.objects.select_related("subject", "teacher").filter(id=lesson_id, is_public=True, is_free=True, status=LiveLesson.Status.SCHEDULED).first()
     def _connection(self, lesson, identity, name, host=False):
         now = timezone.now()
-        if now < lesson.starts_at - timedelta(minutes=15) or now > lesson.ends_at + timedelta(minutes=30):
+        # Public free sessions may be opened early by the host on the scheduled Kampala date.
+        # This lets the host start the room before the advertised start time without changing the timetable.
+        same_local_day = timezone.localdate(now) == timezone.localdate(lesson.starts_at)
+        if (now < lesson.starts_at - timedelta(minutes=15) and not same_local_day) or now > lesson.ends_at + timedelta(minutes=30):
             raise PermissionDenied("This free lesson is not within its joining window.")
         meeting = create_or_get_meeting(lesson)
         from livekit import api
