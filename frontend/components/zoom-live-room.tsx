@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LiveKitRoom,
   VideoConference,
@@ -18,7 +18,7 @@ type Props = {
   roomName: string;
 };
 
-function ZoomMeetingChrome({ title, subject, roomName }: Omit<Props,"serverUrl"|"token">) {
+function ZoomMeetingChrome({ title, subject, roomName, onToggleFullscreen, isFullscreen }: Omit<Props,"serverUrl"|"token"> & {onToggleFullscreen:()=>void;isFullscreen:boolean}) {
   const room = useRoomContext();
   const participants = useParticipants();
   const [panel, setPanel] = useState<"reactions"|"info"|null>(null);
@@ -75,6 +75,7 @@ function ZoomMeetingChrome({ title, subject, roomName }: Omit<Props,"serverUrl"|
       </div>
       <div className="zoom-top-actions">
         <span className="zoom-participant-count">♧ {participants.length}</span>
+        <button type="button" onClick={onToggleFullscreen} aria-label={isFullscreen?"Exit fullscreen":"Enter fullscreen"} title={isFullscreen?"Exit fullscreen":"Enter fullscreen"}>{isFullscreen?"⤢":"⛶"}</button>
         <button type="button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Meeting information">ⓘ</button>
       </div>
     </div>
@@ -124,10 +125,48 @@ function ZoomMeetingChrome({ title, subject, roomName }: Omit<Props,"serverUrl"|
 }
 
 export default function ZoomLiveRoom(props:Props) {
-  return <div className="zoom-live-room">
+  const roomElement = useRef<HTMLDivElement>(null);
+  const [choiceMade,setChoiceMade] = useState(false);
+  const [isFullscreen,setIsFullscreen] = useState(false);
+  const [fullscreenError,setFullscreenError] = useState("");
+
+  useEffect(()=>{
+    const sync=()=>setIsFullscreen(document.fullscreenElement===roomElement.current);
+    document.addEventListener("fullscreenchange",sync);
+    return ()=>document.removeEventListener("fullscreenchange",sync);
+  },[]);
+
+  async function toggleFullscreen() {
+    setFullscreenError("");
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (roomElement.current?.requestFullscreen) await roomElement.current.requestFullscreen();
+      else setFullscreenError("Fullscreen is not supported by this browser. You can continue in normal view.");
+    } catch {
+      setFullscreenError("Your browser did not allow fullscreen. Continue in normal view or use the fullscreen button again.");
+    }
+  }
+
+  async function chooseFullscreen() {
+    await toggleFullscreen();
+    setChoiceMade(true);
+  }
+
+  return <div ref={roomElement} className={"zoom-live-room"+(isFullscreen?" zoom-is-fullscreen":"")}>
     <LiveKitRoom serverUrl={props.serverUrl} token={props.token} connect audio video data-l options={{adaptiveStream:true,dynacast:true}} style={{height:"100%"}}>
-      <ZoomMeetingChrome title={props.title} subject={props.subject} roomName={props.roomName}/>
+      <ZoomMeetingChrome title={props.title} subject={props.subject} roomName={props.roomName} onToggleFullscreen={toggleFullscreen} isFullscreen={isFullscreen}/>
       <RoomAudioRenderer />
     </LiveKitRoom>
+    {!choiceMade && <div className="zoom-fullscreen-choice" role="dialog" aria-modal="true" aria-labelledby="zoom-fullscreen-title">
+      <section className="zoom-fullscreen-card">
+        <div className="zoom-fullscreen-icon">⛶</div>
+        <h2 id="zoom-fullscreen-title">How would you like to join?</h2>
+        <p>For the best classroom experience, open the live lesson in fullscreen. You can change this at any time.</p>
+        <button type="button" className="zoom-fullscreen-primary" onClick={chooseFullscreen}>Enter fullscreen</button>
+        <button type="button" className="zoom-fullscreen-secondary" onClick={()=>setChoiceMade(true)}>Continue in normal view</button>
+        {fullscreenError && <small role="status">{fullscreenError}</small>}
+      </section>
+    </div>}
+    {fullscreenError && choiceMade && <div className="zoom-call-toast" role="status">{fullscreenError}</div>}
   </div>;
 }
