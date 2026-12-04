@@ -49,8 +49,8 @@ def initialise_database():
         LiveLesson.objects.filter(
             Q(title__iexact="The Science Hub — Free Orientation Meeting")
             | Q(subject__code__iexact="science-hub-orientation")
-        ).delete()
-        Subject.objects.filter(code__iexact="science-hub-orientation").delete()
+        ).update(is_public=False, status=LiveLesson.Status.CANCELLED)
+        Subject.objects.filter(code__iexact="science-hub-orientation").update(is_active=False)
 
         if os.environ.get("SCIENCE_HUB_PROVISION_TEST_USERS") == "1":
             call_command("provision_science_hub_test_users", verbosity=1)
