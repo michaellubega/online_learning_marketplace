@@ -11,14 +11,15 @@ def _livekit_credentials():
     return values
 
 async def _ensure_room(room_name):
-    server_url, key, secret = _livekit_credentials()
-    client = api.LiveKitAPI(server_url, key, secret)
+    websocket_url, key, secret = _livekit_credentials()
+    # LiveKit's browser connection URL is wss://; its server API uses https://.
+    server_api_url = websocket_url.replace("wss://", "https://", 1).replace("ws://", "http://", 1)
+    client = api.LiveKitAPI(server_api_url, key, secret)
     try:
         await client.room.create_room(api.CreateRoomRequest(name=room_name, empty_timeout=600, max_participants=100))
     except Exception as exc:
-        # A concurrent join may have created the same room. Confirm it exists
-        # before treating the operation as successful.
-        rooms = await client.room.list_rooms(api.ListRoomsRequest(names=[room_name]))
+        # A concurrent request may have created this room first.
+        rooms = await client.room.list_rooms(api.proto_room.ListRoomsRequest(names=[room_name]))
         if not rooms.rooms:
             raise exc
     finally:
@@ -40,7 +41,7 @@ def create_or_get_meeting(lesson):
     return meeting
 
 def issue_livekit_token(user, meeting, is_teacher=False):
-    server_url, key, secret = _livekit_credentials()
+    websocket_url, key, secret = _livekit_credentials()
     grants = api.VideoGrants(
         room_join=True,
         room=meeting.room_name,
@@ -50,4 +51,4 @@ def issue_livekit_token(user, meeting, is_teacher=False):
         room_admin=is_teacher,
     )
     token = api.AccessToken(key, secret).with_identity(str(user.pk)).with_name(user.get_full_name() or user.email).with_grants(grants).to_jwt()
-    return {"provider": "livekit", "server_url": server_url, "room_name": meeting.room_name, "token": token}
+    return {"provider": "livekit", "server_url": websocket_url, "room_name": meeting.room_name, "token": token}
