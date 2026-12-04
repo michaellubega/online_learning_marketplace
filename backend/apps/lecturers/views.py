@@ -9,7 +9,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 
-from apps.accounts.permissions import IsPlatformStaff
+from apps.accounts.permissions import IsPlatformStaff, IsLecturer
+from django.contrib.auth import get_user_model
 from .models import LecturerApplication, LecturerProfile
 from .permissions import IsLecturerApplicant
 from .serializers import (
@@ -116,3 +117,28 @@ class MyLecturerProfileView(generics.RetrieveAPIView):
         if self.request.user.role != "lecturer":
             raise ValidationError({"detail": "Your lecturer account has not been approved."})
         return LecturerProfile.objects.get(user=self.request.user)
+
+
+class AvailableLearnersView(generics.ListAPIView):
+    """Expose the active learner directory to approved lecturers only."""
+    permission_classes = [IsLecturer]
+
+    def get_queryset(self):
+        User = get_user_model()
+        return User.objects.filter(
+            role=User.Role.STUDENT,
+            is_active=True,
+        ).only("id", "first_name", "last_name", "email").order_by("first_name", "last_name", "email")
+
+    def list(self, request, *args, **kwargs):
+        learners = [
+            {
+                "id": str(user.id),
+                "first_name": user.first_name,
+                "last_name": user.last_name,
+                "email": user.email,
+                "display_name": user.get_full_name() or user.email,
+            }
+            for user in self.get_queryset()
+        ]
+        return Response({"count": len(learners), "learners": learners})
