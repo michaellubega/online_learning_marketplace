@@ -42,6 +42,15 @@ def initialise_database():
                     "ALTER COLUMN subject_id DROP NOT NULL"
                 )
 
+        # This app's existing production tables predate formal migrations.
+        # Ensure newly introduced moderation tables are created even when
+        # makemigrations reports no migration-state changes in the deployed image.
+        from apps.classrooms.models import WaitingRoomEntry
+        existing_tables = set(connection.introspection.table_names())
+        if WaitingRoomEntry._meta.db_table not in existing_tables:
+            with connection.schema_editor() as schema_editor:
+                schema_editor.create_model(WaitingRoomEntry)
+
         # Remove the retired public orientation lesson from existing databases.
         # This is deliberately targeted so ordinary lessons and General Meetings remain untouched.
         from django.db.models import Q
