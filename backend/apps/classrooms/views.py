@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLesson, LessonAttendance, WaitingRoomEntry
 from .serializers import SubjectSerializer, LiveLessonSerializer
-from .services import create_or_get_meeting, issue_livekit_token, issue_livekit_guest_token, remove_livekit_participant
+from .services import create_or_get_meeting, issue_livekit_token, issue_livekit_guest_token, remove_livekit_participant, set_livekit_participant_publish_permission
 from apps.payments.services import user_has_subscription_access
 
 class SubjectListView(generics.ListAPIView):
@@ -255,3 +255,25 @@ class TeacherMoveParticipantToWaitingRoomView(APIView):
             entry.decided_at=None
             entry.save(update_fields=("lesson","participant_name","status","decided_at"))
         return Response({"request_id":str(entry.id),"status":entry.status},status=status.HTTP_201_CREATED)
+
+
+class TeacherSpeakingPermissionView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    def post(self, request, lesson_id):
+        lesson = LiveLesson.objects.filter(id=lesson_id, status=LiveLesson.Status.SCHEDULED).first()
+        if not lesson:
+            return Response({"detail":"Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
+        if request.user.pk != lesson.teacher_id and not request.user.is_staff:
+            raise PermissionDenied("Only this lesson's teacher can control who speaks.")
+        identity = str(request.data.get("participant_identity","")).strip()
+        allowed = request.data.get("allow") is True
+        if not identity or identity == str(request.user.pk):
+            return Response({"detail":"Choose a learner in this lesson."}, status=status.HTTP_400_BAD_REQUEST)
+        meeting = getattr(lesson,"meeting",None)
+        if not meeting:
+            return Response({"detail":"The live meeting is not ready."}, status=status.HTTP_409_CONFLICT)
+        try:
+            set_livekit_participant_publish_permission(meeting, identity, allowed)
+        except Exception:
+            return Response({"detail":"Could not update the learner's microphone permission."}, status=status.HTTP_502_BAD_GATEWAY)
+        return Response({"participant_identity":identity,"can_speak":allowed})
