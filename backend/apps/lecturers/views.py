@@ -1,4 +1,6 @@
 from django.db import transaction
+from django.http import FileResponse
+from pathlib import Path
 from django.utils import timezone
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import ValidationError
@@ -93,6 +95,19 @@ class ReviewLecturerApplicationView(APIView):
                 application.user.save(update_fields=("first_name", "last_name", "role"))
 
         return Response(LecturerApplicationSerializer(application).data)
+
+class LecturerApplicationDocumentView(APIView):
+    permission_classes = [IsPlatformStaff]
+
+    def get(self, request, application_id):
+        application = LecturerApplication.objects.filter(id=application_id).first()
+        if not application or not application.verification_document:
+            return Response({"detail": "Verification document not found."}, status=status.HTTP_404_NOT_FOUND)
+        file_handle = application.verification_document.open("rb")
+        filename = Path(application.verification_document.name).name
+        response = FileResponse(file_handle, as_attachment=True, filename=filename, content_type="application/octet-stream")
+        response["Cache-Control"] = "private, no-store"
+        return response
 
 class MyLecturerProfileView(generics.RetrieveAPIView):
     serializer_class = LecturerProfileSerializer
