@@ -65,3 +65,17 @@ def issue_livekit_guest_token(identity, name, meeting):
     )
     token = api.AccessToken(key, secret).with_identity(identity).with_name(name).with_grants(grants).to_jwt()
     return {"provider": "livekit", "server_url": websocket_url, "room_name": meeting.room_name, "token": token}
+
+
+def remove_livekit_participant(meeting, identity):
+    async def _remove():
+        websocket_url, key, secret = _livekit_credentials()
+        server_api_url = websocket_url.replace("wss://", "https://", 1).replace("ws://", "http://", 1)
+        client = api.LiveKitAPI(server_api_url, key, secret)
+        try:
+            await client.room.remove_participant(
+                api.RoomParticipantIdentity(room=meeting.room_name, identity=identity)
+            )
+        finally:
+            await client.aclose()
+    asyncio.run(_remove())
