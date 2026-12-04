@@ -34,6 +34,9 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const [panel, setPanel] = useState<"reactions"|"info"|"participants"|null>(null);
   const [waiting, setWaiting] = useState<Array<{id:string;name:string}>>([]);
   const [moderationMessage,setModerationMessage] = useState("");
+  const [speakingAllowed,setSpeakingAllowed] = useState(false);
+  const [microphoneOn,setMicrophoneOn] = useState(false);
+  const [speakerPermissions,setSpeakerPermissions] = useState<Record<string,boolean>>({});
   const [reaction, setReaction] = useState("");
   const [toast, setToast] = useState("");
 
@@ -41,6 +44,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     const onData = (payload: Uint8Array, participant?: Participant) => {
       try {
         const message = JSON.parse(new TextDecoder().decode(payload));
+        if (message?.type === "sciencehub-speaking-permission" && typeof message.identity === "string" && typeof message.allow === "boolean") { setSpeakerPermissions(prev=>({...prev,[message.identity]:message.allow})); if(message.identity===room.localParticipant.identity){setSpeakingAllowed(message.allow); if(!message.allow){void room.localParticipant.setMicrophoneEnabled(false);setMicrophoneOn(false);}} return; }
         if (message?.type === "sciencehub-classroom-view" && (message.value === "teacher_only" || message.value === "everyone")) { setClassroomView(message.value); return; }
         if (message?.type === "sciencehub-reaction" && typeof message.value === "string") {
           setReaction(message.value);
@@ -54,6 +58,11 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     return () => { room.off(RoomEvent.DataReceived, onData); };
   }, [room]);
 
+  useEffect(()=>{
+    if(role!=="student") return;
+    void room.localParticipant.setMicrophoneEnabled(false).then(()=>setMicrophoneOn(false)).catch(()=>{});
+  },[room,role]);
+
   useEffect(() => {
     if (role !== "teacher") return;
     const publishMode = () => room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"sciencehub-classroom-view",value:classroomView})), {reliable:true});
@@ -61,6 +70,22 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     room.on(RoomEvent.ParticipantConnected, publishMode);
     return () => { room.off(RoomEvent.ParticipantConnected, publishMode); };
   }, [room, role, classroomView]);
+
+  async function setSpeakingPermission(identity:string,allow:boolean) {
+    try {
+      await apiRequest(`/classrooms/lessons/${lessonId}/participants/speaking-permission/`,{method:"POST",body:JSON.stringify({participant_identity:identity,allow})},true);
+      setSpeakerPermissions(prev=>({...prev,[identity]:allow}));
+      await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"sciencehub-speaking-permission",identity,allow})),{reliable:true});
+      setToast(allow?"Learner may now participate.":"Learner microphone permission revoked.");
+      window.setTimeout(()=>setToast(""),2200);
+    } catch(err) { setToast(err instanceof Error?err.message:"Could not update speaking permission."); }
+  }
+
+  async function toggleStudentMicrophone() {
+    if(!speakingAllowed) return;
+    try { await room.localParticipant.setMicrophoneEnabled(!microphoneOn); setMicrophoneOn(!microphoneOn); }
+    catch { setToast("Could not change microphone. Check browser permission."); }
+  }
 
   async function changeClassroomView(value:"teacher_only"|"everyone") {
     setClassroomView(value);
@@ -115,7 +140,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       </div>
       <div className="zoom-top-actions">
         {role==="teacher" && <select aria-label="Learner screen mode" value={classroomView} onChange={event=>changeClassroomView(event.target.value as "teacher_only"|"everyone")} className="zoom-view-mode-select"><option value="teacher_only">Teacher only</option><option value="everyone">Show everyone</option></select>}
-        {role==="student" && <span className="zoom-view-mode-label">{classroomView==="teacher_only"?"Teacher view":"Group view"}</span>}
+        {role==="student" && <><span className="zoom-view-mode-label">{classroomView==="teacher_only"?"Teacher view":"Group view"}</span><button type="button" disabled={!speakingAllowed} onClick={toggleStudentMicrophone} className="zoom-student-mic-button" title={!speakingAllowed?"The teacher has not opened discussion yet":microphoneOn?"Mute microphone":"Turn on microphone"}>{microphoneOn?"Mute mic":speakingAllowed?"Join discussion":"Mic locked"}</button></>}
         <span className="zoom-participant-count">♧ {participants.length}</span>
         <button type="button" onClick={onToggleFullscreen} aria-label={isFullscreen?"Exit fullscreen":"Enter fullscreen"} title={isFullscreen?"Exit fullscreen":"Enter fullscreen"}>{isFullscreen?"⤢":"⛶"}</button>
         {role==="teacher" && <button type="button" onClick={()=>{setPanel(panel==="participants"?null:"participants");loadWaitingRoom();}} aria-label="Manage participants">♧</button>}
@@ -157,7 +182,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         <p className="zoom-moderation-help">Move a disruptive participant to the waiting room. They will be disconnected and cannot return until you admit them again.</p>
         <div className="zoom-moderation-list">
           {participants.filter(p=>!p.isLocal).map(p=><div className="zoom-moderation-row" key={p.identity}>
-            <span>{p.name||p.identity}</span><button type="button" onClick={()=>moveToWaitingRoom({identity:p.identity,name:p.name})}>Move to waiting room</button>
+            <span>{p.name||p.identity}</span><div><button type="button" onClick={()=>setSpeakingPermission(p.identity,!speakerPermissions[p.identity])}>{speakerPermissions[p.identity]?"Revoke mic":"Allow to speak"}</button><button type="button" onClick={()=>moveToWaitingRoom({identity:p.identity,name:p.name})}>Move to waiting room</button></div>
           </div>)}
           {participants.filter(p=>!p.isLocal).length===0 && <p className="muted">No other participants are connected.</p>}
         </div>
