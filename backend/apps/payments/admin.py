@@ -28,6 +28,9 @@ class PaymentAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 @admin.register(StudentSubscription)
 class StudentSubscriptionAdmin(admin.ModelAdmin):
     list_display = ("user", "cycle", "starts_on", "ends_on", "status")
