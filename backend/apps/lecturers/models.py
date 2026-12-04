@@ -31,6 +31,8 @@ class LecturerApplication(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="lecturer_application")
+    first_name = models.CharField(max_length=80)
+    last_name = models.CharField(max_length=80)
     headline = models.CharField(max_length=160)
     biography = models.TextField()
     expertise = models.CharField(max_length=500, help_text="Comma-separated subjects or skills")
