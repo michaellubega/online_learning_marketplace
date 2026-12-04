@@ -330,3 +330,9 @@
 .zoom-call-stage .lk-grid-layout{width:100%;height:100%;min-height:0}
 .zoom-call-stage .lk-participant-tile{border-radius:12px;overflow:hidden}
 @media(max-width:600px){.zoom-view-mode-select{max-width:115px;font-size:10px}.zoom-call-stage .lk-grid-layout{gap:6px}}
+
+
+/* Teacher-approved learner microphones */
+.zoom-student-mic-button{min-height:32px;padding:6px 10px;border:1px solid #6901e7;border-radius:9px;background:#6901e7;color:#fff;font-size:10px;font-weight:800;white-space:nowrap}
+.zoom-student-mic-button:disabled{border-color:#555d68;background:#303640;color:#aeb6c2;cursor:not-allowed;opacity:1}
+.zoom-moderation-row>div button:first-child{background:#6901e7;border-color:#6901e7}
