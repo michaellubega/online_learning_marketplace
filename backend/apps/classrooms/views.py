@@ -75,11 +75,9 @@ class LessonListCreateView(generics.ListCreateAPIView):
             return LiveLesson.objects.select_related("subject", "teacher")
         if user.role == "lecturer":
             return LiveLesson.objects.filter(teacher=user).select_related("subject", "teacher")
-        lessons = LiveLesson.objects.filter(status=LiveLesson.Status.SCHEDULED)
-        if user.role == "student" and user_has_subscription_access(user):
-            return lessons.select_related("subject", "teacher")
-        # Paid lessons are unlocked only by an active subscription or VIP access.
-        return lessons.filter(is_free=True).select_related("subject", "teacher")
+        # Every learner can discover every scheduled lesson. The join-token
+        # endpoint below is the authority that gates paid classrooms.
+        return LiveLesson.objects.filter(status=LiveLesson.Status.SCHEDULED).select_related("subject", "teacher")
     def perform_create(self, serializer):
         user = self.request.user
         if user.role != "lecturer":
