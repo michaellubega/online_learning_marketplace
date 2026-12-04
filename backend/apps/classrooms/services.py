@@ -52,3 +52,16 @@ def issue_livekit_token(user, meeting, is_teacher=False):
     )
     token = api.AccessToken(key, secret).with_identity(str(user.pk)).with_name(user.get_full_name() or user.email).with_grants(grants).to_jwt()
     return {"provider": "livekit", "server_url": websocket_url, "room_name": meeting.room_name, "token": token}
+
+
+def issue_livekit_guest_token(identity, name, meeting):
+    websocket_url, key, secret = _livekit_credentials()
+    grants = api.VideoGrants(
+        room_join=True,
+        room=meeting.room_name,
+        can_publish=True,
+        can_subscribe=True,
+        can_publish_data=True,
+    )
+    token = api.AccessToken(key, secret).with_identity(identity).with_name(name).with_grants(grants).to_jwt()
+    return {"provider": "livekit", "server_url": websocket_url, "room_name": meeting.room_name, "token": token}
