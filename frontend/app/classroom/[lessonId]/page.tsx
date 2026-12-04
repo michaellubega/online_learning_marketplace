@@ -15,7 +15,7 @@ type JoinDetails = {
   room_name: string;
   token: string;
   role: "teacher" | "student";
-  lesson: { title: string; subject_name: string; starts_at: string; duration_minutes: number; is_free?: boolean };
+  lesson: { title: string; subject_name: string; starts_at: string; duration_minutes: number; is_free?: boolean; teacher: string };
 };
 
 type WaitingGuest = { id:string; name:string };
@@ -102,7 +102,7 @@ export default function ClassroomPage() {
                 </div>}
               </div>}
             </section>}
-            <ZoomLiveRoom serverUrl={details.server_url} token={details.token} title={details.lesson.title} subject={details.lesson.subject_name} roomName={details.room_name} lessonId={params.lessonId} role={details.role} />
+            <ZoomLiveRoom serverUrl={details.server_url} token={details.token} title={details.lesson.title} subject={details.lesson.subject_name} roomName={details.room_name} lessonId={params.lessonId} role={details.role} teacherIdentity={details.lesson.teacher} />
           </>
         )}
       </main>
