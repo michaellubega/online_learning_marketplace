@@ -4,6 +4,11 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 
+admin.site.site_header = "Science Hub Control Centre"
+admin.site.site_title = "Science Hub Administration"
+admin.site.index_title = "Platform operations"
+
+
 def health_check(request):
     return JsonResponse({"status": "ok", "service": "online-learning-marketplace-api"})
 
