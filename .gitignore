@@ -13,3 +13,6 @@ node_modules/
 .next/
 dist/
 .DS_Store
+
+# Private identity and qualification uploads
+backend/private_uploads/
