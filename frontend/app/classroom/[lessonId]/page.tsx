@@ -73,9 +73,9 @@ export default function ClassroomPage() {
 
   return (
     <>
-      <SiteHeader />
-      <main className="page-shell">
-        <div className="page-kicker">LIVE CLASSROOM</div>
+      {!details && <SiteHeader />}
+      <main className={details ? "zoom-page-shell" : "page-shell"}>
+        {!details && <div className="page-kicker">LIVE CLASSROOM</div>}
         {loading && <div className="notice">Preparing your secure classroom connection…</div>}
         {error && <section className="panel"><h1 className="page-title">Unable to join</h1><p className="muted">{error}</p><Link className="button" href="/dashboard">Return to dashboard</Link></section>}
         {details && (
@@ -106,7 +106,7 @@ export default function ClassroomPage() {
           </>
         )}
       </main>
-      <SiteFooter />
+      {!details && <SiteFooter />}
     </>
   );
 }
