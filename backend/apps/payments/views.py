@@ -38,9 +38,15 @@ class CreateSubscriptionPaymentView(APIView):
             months = 0
         if months not in PLAN_AMOUNTS:
             return Response({"detail": "Choose the 1-month UGX 50,000 or 2-month UGX 100,000 plan."}, status=status.HTTP_400_BAD_REQUEST)
-        phone = str(request.data.get("phone_number") or request.user.phone_number).strip()
-        if not phone or len(phone) < 9 or len(phone) > 24:
-            return Response({"detail": "Enter a valid MTN or Airtel mobile-money number."}, status=status.HTTP_400_BAD_REQUEST)
+        phone = str(request.data.get("phone_number") or request.user.phone_number).strip().replace(" ", "").replace("-", "")
+        if phone.startswith("0"):
+            phone = "+256" + phone[1:]
+        elif phone.startswith("256"):
+            phone = "+" + phone
+        elif len(phone) == 9 and phone[0] in "37":
+            phone = "+256" + phone
+        if not phone.startswith("+256") or len(phone) != 13:
+            return Response({"detail": "Enter a valid Ugandan MTN or Airtel number, for example +2567XXXXXXXX."}, status=status.HTTP_400_BAD_REQUEST)
         callback_url = getattr(settings, "MARZPAY_WEBHOOK_URL", "") or __import__("os").getenv("MARZPAY_WEBHOOK_URL", "")
         if not callback_url:
             return Response({"detail": "Payment callback URL is not configured."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
