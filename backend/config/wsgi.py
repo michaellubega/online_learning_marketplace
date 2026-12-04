@@ -27,6 +27,8 @@ def initialise_database():
         )
         call_command("migrate", interactive=False, verbosity=1)
         call_command("seed_science_hub_orientation", verbosity=1)
+        if os.environ.get("SCIENCE_HUB_PROVISION_TEST_USERS") == "1":
+            call_command("provision_science_hub_test_users", verbosity=1)
     finally:
         if lock_acquired:
             with connection.cursor() as cursor:
