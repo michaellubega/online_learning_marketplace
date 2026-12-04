@@ -1,7 +1,6 @@
 import Link from "next/link";
 import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
-import FreeOrientation from "@/components/free-orientation";
 
 const benefits = [
   { number:"01", title:"Learn from real experts", copy:"Meet independent lecturers who bring practical knowledge and subject experience into every lesson." },
@@ -10,7 +9,6 @@ const benefits = [
 ];
 export default function HomePage() {
  return <><SiteHeader/><main>
-  <FreeOrientation />
   <section className="hero-section"><div className="hero-inner"><div className="hero-copy"><div className="eyebrow"><span className="eyebrow-dot"/> LIVE LEARNING, OPEN TO EVERYONE</div><h1>Knowledge is closer than <span>you think.</span></h1><p className="hero-description">Discover live online learning led by people who know their subject. Build skills, ask questions and learn with purpose — wherever you are.</p><div className="hero-actions"><Link className="button" href="/courses">Explore classes <span>→</span></Link><Link className="button button-outline" href="/lecturer/apply">Become a lecturer</Link></div><div className="hero-proof"><div className="proof-avatars"><span>M</span><span>A</span><span>J</span></div><p><strong>For curious minds.</strong><br/>Built for learners and educators.</p></div></div>
   <div className="hero-art" aria-label="Illustration of online learning"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-window"><div className="art-top"><i/><i/><i/><span>YOUR NEXT CHAPTER</span></div><div className="art-content"><div className="art-label">LEARN SOMETHING NEW</div><div className="art-heading">Small steps.<br/><em>Big possibilities.</em></div><div className="art-lines"><b/><b/><b/></div><div className="art-bottom"><span>LIVE CLASS</span><strong>You're invited ↗</strong></div></div></div><div className="float-card float-top"><span className="float-icon">✦</span><div><strong>Learn with purpose</strong><small>One lesson at a time</small></div></div><div className="float-card float-bottom"><span className="float-icon float-green">◎</span><div><strong>Your next skill</strong><small>Starts right here</small></div></div></div></div></section>
   <section className="trust-strip"><div><strong>One place to begin</strong><span>Learning, teaching and growing together.</span></div><div className="trust-items"><span>LIVE CLASSES</span><span>LOCAL PAYMENTS PLANNED</span><span>VERIFIED LECTURERS</span></div></section>
