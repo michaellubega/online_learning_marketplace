@@ -7,8 +7,11 @@ import {
   RoomAudioRenderer,
   useRoomContext,
   useParticipants,
+  GridLayout,
+  ParticipantTile,
+  useTracks,
 } from "@livekit/components-react";
-import { RoomEvent, type Participant } from "livekit-client";
+import { RoomEvent, Track, type Participant } from "livekit-client";
 import { apiRequest } from "@/lib/api";
 
 type Props = {
@@ -19,11 +22,15 @@ type Props = {
   roomName: string;
   lessonId: string;
   role: "teacher" | "student";
+  teacherIdentity: string;
 };
 
-function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, onToggleFullscreen, isFullscreen }: Omit<Props,"serverUrl"|"token"> & {onToggleFullscreen:()=>void;isFullscreen:boolean}) {
+function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherIdentity, onToggleFullscreen, isFullscreen }: Omit<Props,"serverUrl"|"token"> & {onToggleFullscreen:()=>void;isFullscreen:boolean}) {
   const room = useRoomContext();
   const participants = useParticipants();
+  const allTracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
+  const [classroomView, setClassroomView] = useState<"teacher_only"|"everyone">("teacher_only");
+  const visibleTracks = role === "teacher" || classroomView === "everyone" ? allTracks : allTracks.filter(track => track.participant.isLocal || track.participant.identity === teacherIdentity);
   const [panel, setPanel] = useState<"reactions"|"info"|"participants"|null>(null);
   const [waiting, setWaiting] = useState<Array<{id:string;name:string}>>([]);
   const [moderationMessage,setModerationMessage] = useState("");
@@ -34,6 +41,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, onToggleF
     const onData = (payload: Uint8Array, participant?: Participant) => {
       try {
         const message = JSON.parse(new TextDecoder().decode(payload));
+        if (message?.type === "sciencehub-classroom-view" && (message.value === "teacher_only" || message.value === "everyone")) { setClassroomView(message.value); return; }
         if (message?.type === "sciencehub-reaction" && typeof message.value === "string") {
           setReaction(message.value);
           setToast((participant?.name || "A participant") + " reacted " + message.value);
@@ -45,6 +53,18 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, onToggleF
     room.on(RoomEvent.DataReceived, onData);
     return () => { room.off(RoomEvent.DataReceived, onData); };
   }, [room]);
+
+  useEffect(() => {
+    if (role !== "teacher") return;
+    const publishMode = () => room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"sciencehub-classroom-view",value:classroomView})), {reliable:true});
+    void publishMode().catch(()=>{});
+  }, [room, role, classroomView]);
+
+  async function changeClassroomView(value:"teacher_only"|"everyone") {
+    setClassroomView(value);
+    try { await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"sciencehub-classroom-view",value})), {reliable:true}); }
+    catch { setToast("Could not update the classroom view."); }
+  }
 
   async function sendReaction(value:string) {
     try {
@@ -92,6 +112,8 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, onToggleF
         <div><strong>{title}</strong><small>{subject} · Live lesson</small></div>
       </div>
       <div className="zoom-top-actions">
+        {role==="teacher" && <select aria-label="Learner screen mode" value={classroomView} onChange={event=>changeClassroomView(event.target.value as "teacher_only"|"everyone")} className="zoom-view-mode-select"><option value="teacher_only">Teacher only</option><option value="everyone">Show everyone</option></select>}
+        {role==="student" && <span className="zoom-view-mode-label">{classroomView==="teacher_only"?"Teacher view":"Group view"}</span>}
         <span className="zoom-participant-count">♧ {participants.length}</span>
         <button type="button" onClick={onToggleFullscreen} aria-label={isFullscreen?"Exit fullscreen":"Enter fullscreen"} title={isFullscreen?"Exit fullscreen":"Enter fullscreen"}>{isFullscreen?"⤢":"⛶"}</button>
         {role==="teacher" && <button type="button" onClick={()=>{setPanel(panel==="participants"?null:"participants");loadWaitingRoom();}} aria-label="Manage participants">♧</button>}
@@ -100,7 +122,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, onToggleF
     </div>
 
     <div className="zoom-call-stage">
-      <VideoConference />
+      <GridLayout tracks={visibleTracks}><ParticipantTile /></GridLayout>
       {reaction && <div className="zoom-reaction-float" aria-live="polite">{reaction}</div>}
       {toast && <div className="zoom-call-toast" role="status">{toast}</div>}
     </div>
@@ -194,7 +216,7 @@ export default function ZoomLiveRoom(props:Props) {
 
   return <div ref={roomElement} className={"zoom-live-room"+(isFullscreen?" zoom-is-fullscreen":"")}>
     <LiveKitRoom serverUrl={props.serverUrl} token={props.token} connect audio video data-l options={{adaptiveStream:true,dynacast:true}} style={{height:"100%"}}>
-      <ZoomMeetingChrome title={props.title} subject={props.subject} roomName={props.roomName} lessonId={props.lessonId} role={props.role} onToggleFullscreen={toggleFullscreen} isFullscreen={isFullscreen}/>
+      <ZoomMeetingChrome title={props.title} subject={props.subject} roomName={props.roomName} lessonId={props.lessonId} role={props.role} teacherIdentity={props.teacherIdentity} onToggleFullscreen={toggleFullscreen} isFullscreen={isFullscreen}/>
       <RoomAudioRenderer />
     </LiveKitRoom>
     {!choiceMade && <div className="zoom-fullscreen-choice" role="dialog" aria-modal="true" aria-labelledby="zoom-fullscreen-title">
