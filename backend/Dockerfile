@@ -6,4 +6,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
 COPY backend/requirements/ /app/requirements/
 RUN pip install --no-cache-dir -r /app/requirements/production.txt
 COPY backend/ /app/
+RUN chmod +x /app/entrypoint.sh
 EXPOSE 8000
+ENTRYPOINT ["/app/entrypoint.sh"]

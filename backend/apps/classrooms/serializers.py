@@ -1,0 +1,24 @@
+from rest_framework import serializers
+from .models import Subject, LiveLesson
+
+class SubjectSerializer(serializers.ModelSerializer):
+    assigned_teacher = serializers.SerializerMethodField()
+    class Meta:
+        model = Subject
+        fields = ("id", "name", "code", "level", "description", "assigned_teacher")
+    def get_assigned_teacher(self, obj):
+        assignment = getattr(obj, "teaching_assignment", None)
+        if not assignment:
+            return None
+        return {"id": str(assignment.lecturer_id), "name": assignment.lecturer.get_full_name() or assignment.lecturer.email}
+
+class LiveLessonSerializer(serializers.ModelSerializer):
+    subject_name = serializers.CharField(source="subject.name", read_only=True)
+    teacher_name = serializers.SerializerMethodField()
+    ends_at = serializers.DateTimeField(read_only=True)
+    class Meta:
+        model = LiveLesson
+        fields = ("id", "subject", "subject_name", "teacher", "teacher_name", "title", "description", "starts_at", "duration_minutes", "ends_at", "status")
+        read_only_fields = ("teacher", "status")
+    def get_teacher_name(self, obj):
+        return obj.teacher.get_full_name() or obj.teacher.email
