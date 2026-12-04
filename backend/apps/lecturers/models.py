@@ -8,7 +8,12 @@ from django.utils import timezone
 
 # Verification files are stored outside MEDIA_ROOT. Do not expose this directory
 # through Nginx, WhiteNoise, or a public object-storage bucket.
-private_document_storage = FileSystemStorage(
+class PrivateDocumentStorage(FileSystemStorage):
+    """Filesystem storage that deliberately refuses to generate public URLs."""
+    def url(self, name):
+        raise ValueError("Verification documents are private and have no public URL.")
+
+private_document_storage = PrivateDocumentStorage(
     location=Path(settings.BASE_DIR) / "private_uploads",
     base_url=None,
 )
