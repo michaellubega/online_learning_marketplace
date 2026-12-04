@@ -42,6 +42,16 @@ def initialise_database():
                     "ALTER COLUMN subject_id DROP NOT NULL"
                 )
 
+        # Remove the retired public orientation lesson from existing databases.
+        # This is deliberately targeted so ordinary lessons and General Meetings remain untouched.
+        from django.db.models import Q
+        from apps.classrooms.models import LiveLesson, Subject
+        LiveLesson.objects.filter(
+            Q(title__iexact="The Science Hub — Free Orientation Meeting")
+            | Q(subject__code__iexact="science-hub-orientation")
+        ).delete()
+        Subject.objects.filter(code__iexact="science-hub-orientation").delete()
+
         if os.environ.get("SCIENCE_HUB_PROVISION_TEST_USERS") == "1":
             call_command("provision_science_hub_test_users", verbosity=1)
     finally:
