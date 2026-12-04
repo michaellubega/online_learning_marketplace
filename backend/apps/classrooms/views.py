@@ -82,8 +82,10 @@ class LessonListCreateView(generics.ListCreateAPIView):
         return lessons.filter(is_free=True).select_related("subject", "teacher")
     def perform_create(self, serializer):
         user = self.request.user
-        if user.role != "lecturer" or not SubjectTeachingAssignment.objects.filter(lecturer=user, subject_id=serializer.validated_data["subject"].id).exists():
-            raise PermissionDenied("Only the assigned lecturer can schedule lessons for this subject.")
+        if user.role != "lecturer":
+            raise PermissionDenied("Only approved teachers can start lessons.")
+        if not serializer.validated_data["subject"].is_active:
+            raise ValidationError({"subject": "This subject is not currently available."})
         if serializer.validated_data["starts_at"] < timezone.now() - timedelta(minutes=1):
             raise ValidationError({"starts_at": "A lesson cannot be scheduled in the past."})
         if not 15 <= serializer.validated_data["duration_minutes"] <= 180:
@@ -97,12 +99,12 @@ class LessonJoinTokenView(APIView):
         if not lesson:
             return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
         user = request.user
-        is_teacher = user.pk == lesson.teacher_id and SubjectTeachingAssignment.objects.filter(lecturer=user, subject=lesson.subject).exists()
+        is_teacher = user.pk == lesson.teacher_id and user.role == "lecturer"
         # Free lessons are open to every authenticated student; paid lessons
         # require an active subscription or VIP entitlement.
         is_student = user.role == "student" and (lesson.is_free or user_has_subscription_access(user))
         if not (is_teacher or is_student or user.is_staff):
-            raise PermissionDenied("You must be the assigned teacher or have an active enrolment to join.")
+            raise PermissionDenied("You must be this lesson's teacher or have an active subscription/VIP entitlement to join.")
         now = timezone.now()
         if now < lesson.starts_at - timedelta(minutes=15) or now > lesson.ends_at + timedelta(minutes=30):
             raise PermissionDenied("This classroom is not within its scheduled join window.")
