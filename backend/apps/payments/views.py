@@ -109,6 +109,7 @@ def marzpay_webhook(request):
             return HttpResponse(status=202)
         if transaction_uuid:
             payment.provider_transaction_id = str(transaction_uuid)
+            payment.save(update_fields=("provider_transaction_id",))
         event_type = str(data.get("event_type") or payload.get("event_type") or "").lower()
         if remote_status in ("completed", "complete", "successful", "success", "paid") or event_type.endswith(".completed"):
             set_payment_status(payment, "completed", verified_payload)
