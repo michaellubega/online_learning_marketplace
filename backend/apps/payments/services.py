@@ -35,6 +35,12 @@ def _request(method, path, payload=None):
             return json.loads(response.read().decode() or "{}")
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode(errors="replace")[:1000]
+        if exc.code == 403 and ("browser_signature_banned" in detail or "Error 1010" in detail):
+            raise MarzPayError(
+                "MarzPay's Cloudflare protection rejected this server request (Error 1010: browser signature banned). "
+                "No collection was created. Do not retry until MarzPay support authorizes this Render server/API client. "
+                "Ask MarzPay to allow the service's outbound IP or provide its approved server-to-server API access method."
+            ) from exc
         raise MarzPayError(f"MarzPay returned HTTP {exc.code}: {detail}") from exc
     except (urllib.error.URLError, TimeoutError) as exc:
         raise MarzPayError("Could not reach MarzPay. Please retry shortly.") from exc
