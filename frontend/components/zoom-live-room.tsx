@@ -9,6 +9,7 @@ import {
   useParticipants,
 } from "@livekit/components-react";
 import { RoomEvent, type Participant } from "livekit-client";
+import { apiRequest } from "@/lib/api";
 
 type Props = {
   serverUrl: string;
@@ -16,12 +17,16 @@ type Props = {
   title: string;
   subject: string;
   roomName: string;
+  lessonId: string;
+  role: "teacher" | "student";
 };
 
-function ZoomMeetingChrome({ title, subject, roomName, onToggleFullscreen, isFullscreen }: Omit<Props,"serverUrl"|"token"> & {onToggleFullscreen:()=>void;isFullscreen:boolean}) {
+function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, onToggleFullscreen, isFullscreen }: Omit<Props,"serverUrl"|"token"> & {onToggleFullscreen:()=>void;isFullscreen:boolean}) {
   const room = useRoomContext();
   const participants = useParticipants();
-  const [panel, setPanel] = useState<"reactions"|"info"|null>(null);
+  const [panel, setPanel] = useState<"reactions"|"info"|"participants"|null>(null);
+  const [waiting, setWaiting] = useState<Array<{id:string;name:string}>>([]);
+  const [moderationMessage,setModerationMessage] = useState("");
   const [reaction, setReaction] = useState("");
   const [toast, setToast] = useState("");
 
@@ -57,6 +62,19 @@ function ZoomMeetingChrome({ title, subject, roomName, onToggleFullscreen, isFul
     }
   }
 
+  async function loadWaitingRoom() {
+    try { const result=await apiRequest<{requests:Array<{id:string;name:string}>}>(`/classrooms/lessons/${lessonId}/waiting-room/queue/`,{method:"GET"},true); setWaiting(result.requests); setModerationMessage(""); }
+    catch(err) { setModerationMessage(err instanceof Error?err.message:"Could not load the waiting room."); }
+  }
+  async function moveToWaitingRoom(participant:{identity:string;name?:string}) {
+    try { await apiRequest(`/classrooms/lessons/${lessonId}/participants/waiting-room/`,{method:"POST",body:JSON.stringify({participant_identity:participant.identity,participant_name:participant.name||"Participant"})},true); setModerationMessage(`${participant.name||"Participant"} was moved to the waiting room.`); await loadWaitingRoom(); }
+    catch(err) { setModerationMessage(err instanceof Error?err.message:"Could not move participant."); }
+  }
+  async function decideWaiting(id:string,decision:"admit"|"deny") {
+    try { await apiRequest(`/classrooms/lessons/${lessonId}/waiting-room/${id}/decision/`,{method:"POST",body:JSON.stringify({decision})},true); await loadWaitingRoom(); }
+    catch(err) { setModerationMessage(err instanceof Error?err.message:"Could not update waiting-room request."); }
+  }
+
   async function copyMeetingLink() {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -76,6 +94,7 @@ function ZoomMeetingChrome({ title, subject, roomName, onToggleFullscreen, isFul
       <div className="zoom-top-actions">
         <span className="zoom-participant-count">♧ {participants.length}</span>
         <button type="button" onClick={onToggleFullscreen} aria-label={isFullscreen?"Exit fullscreen":"Enter fullscreen"} title={isFullscreen?"Exit fullscreen":"Enter fullscreen"}>{isFullscreen?"⤢":"⛶"}</button>
+        {role==="teacher" && <button type="button" onClick={()=>{setPanel(panel==="participants"?null:"participants");loadWaitingRoom();}} aria-label="Manage participants">♧</button>}
         <button type="button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Meeting information">ⓘ</button>
       </div>
     </div>
@@ -103,6 +122,27 @@ function ZoomMeetingChrome({ title, subject, roomName, onToggleFullscreen, isFul
             <button type="button" key={value} onClick={()=>sendReaction(value)}>{value}</button>
           )}
         </div>
+      </section>
+    </div>}
+
+    {panel==="participants" && role==="teacher" && <div className="zoom-sheet-backdrop" onClick={()=>setPanel(null)}>
+      <section className="zoom-sheet zoom-info-sheet" onClick={event=>event.stopPropagation()}>
+        <div className="zoom-sheet-handle" />
+        <button type="button" className="zoom-sheet-close" onClick={()=>setPanel(null)}>×</button>
+        <h2>Participants · {participants.length}</h2>
+        <p className="zoom-moderation-help">Move a disruptive participant to the waiting room. They will be disconnected and cannot return until you admit them again.</p>
+        <div className="zoom-moderation-list">
+          {participants.filter(p=>!p.isLocal).map(p=><div className="zoom-moderation-row" key={p.identity}>
+            <span>{p.name||p.identity}</span><button type="button" onClick={()=>moveToWaitingRoom({identity:p.identity,name:p.name})}>Move to waiting room</button>
+          </div>)}
+          {participants.filter(p=>!p.isLocal).length===0 && <p className="muted">No other participants are connected.</p>}
+        </div>
+        <h3 className="zoom-waiting-heading">Waiting room · {waiting.length}</h3>
+        <button type="button" className="zoom-refresh-waiting" onClick={loadWaitingRoom}>Refresh waiting room</button>
+        {waiting.map(entry=><div className="zoom-moderation-row" key={entry.id}>
+          <span>{entry.name}</span><div><button type="button" onClick={()=>decideWaiting(entry.id,"admit")}>Admit</button><button type="button" onClick={()=>decideWaiting(entry.id,"deny")}>Remove</button></div>
+        </div>)}
+        {moderationMessage && <p className="zoom-moderation-message" role="status">{moderationMessage}</p>}
       </section>
     </div>}
 
@@ -154,7 +194,7 @@ export default function ZoomLiveRoom(props:Props) {
 
   return <div ref={roomElement} className={"zoom-live-room"+(isFullscreen?" zoom-is-fullscreen":"")}>
     <LiveKitRoom serverUrl={props.serverUrl} token={props.token} connect audio video data-l options={{adaptiveStream:true,dynacast:true}} style={{height:"100%"}}>
-      <ZoomMeetingChrome title={props.title} subject={props.subject} roomName={props.roomName} onToggleFullscreen={toggleFullscreen} isFullscreen={isFullscreen}/>
+      <ZoomMeetingChrome title={props.title} subject={props.subject} roomName={props.roomName} lessonId={props.lessonId} role={props.role} onToggleFullscreen={toggleFullscreen} isFullscreen={isFullscreen}/>
       <RoomAudioRenderer />
     </LiveKitRoom>
     {!choiceMade && <div className="zoom-fullscreen-choice" role="dialog" aria-modal="true" aria-labelledby="zoom-fullscreen-title">
