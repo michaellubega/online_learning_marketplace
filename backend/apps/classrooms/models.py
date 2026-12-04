@@ -67,7 +67,7 @@ class LiveLesson(models.Model):
         from datetime import timedelta
         return self.starts_at + timedelta(minutes=self.duration_minutes)
     def __str__(self):
-        return f"{self.subject}: {self.title}"
+        return f"{self.subject or 'General Meeting'}: {self.title}"
 
 class LiveMeeting(models.Model):
     class Provider(models.TextChoices):
