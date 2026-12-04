@@ -13,12 +13,12 @@ class SubjectSerializer(serializers.ModelSerializer):
         return {"id": str(assignment.lecturer_id), "name": assignment.lecturer.get_full_name() or assignment.lecturer.email}
 
 class LiveLessonSerializer(serializers.ModelSerializer):
-    subject_name = serializers.CharField(source="subject.name", read_only=True)
+    subject_name = serializers.CharField(source="subject.name", read_only=True, allow_null=True)
     teacher_name = serializers.SerializerMethodField()
     ends_at = serializers.DateTimeField(read_only=True)
     class Meta:
         model = LiveLesson
-        fields = ("id", "subject", "subject_name", "teacher", "teacher_name", "title", "description", "starts_at", "duration_minutes", "ends_at", "status", "is_public", "is_free")
+        fields = ("id", "subject", "subject_name", "is_general_meeting", "teacher", "teacher_name", "title", "description", "starts_at", "duration_minutes", "ends_at", "status", "is_public", "is_free")
         read_only_fields = ("teacher", "status", "is_public")
     def get_teacher_name(self, obj):
         return (obj.teacher.get_full_name() or obj.teacher.email) if obj.teacher_id else "Science Hub Host"
