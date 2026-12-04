@@ -289,3 +289,22 @@
  .zoom-reaction-grid button{min-height:60px;font-size:25px}
 }
 @media(max-width:390px){.zoom-quick-reaction button{width:30px;font-size:17px}.zoom-quick-reaction .zoom-hand-button{padding:0 7px}.zoom-hand-button span{font-size:9px}}
+
+
+/* Fullscreen preference prompt and fullscreen call mode */
+.zoom-live-room:fullscreen,.zoom-live-room.zoom-is-fullscreen{width:100vw;height:100dvh;min-height:100dvh;background:#080a0d}
+.zoom-live-room:fullscreen .zoom-call-stage{height:calc(100dvh - 68px)}
+.zoom-fullscreen-choice{position:absolute;z-index:50;inset:0;display:grid;place-items:center;padding:20px;background:#05070bdc;backdrop-filter:blur(8px)}
+.zoom-fullscreen-card{width:min(430px,100%);padding:30px 26px 24px;border:1px solid #383d47;border-radius:20px;background:#1b1f25;color:#f7f8fa;box-shadow:0 22px 70px #0009;text-align:center}
+.zoom-fullscreen-icon{width:58px;height:58px;display:grid;place-items:center;margin:0 auto 19px;border-radius:17px;background:#6901e72b;color:#c7a4ff;font-size:30px}
+.zoom-fullscreen-card h2{font:800 21px/1.25 Manrope;margin:0 0 10px}
+.zoom-fullscreen-card p{font-size:13px;line-height:1.65;color:#aeb6c2;margin:0 0 22px}
+.zoom-fullscreen-primary,.zoom-fullscreen-secondary{width:100%;min-height:48px;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer}
+.zoom-fullscreen-primary{border:1px solid #6901e7;background:#6901e7;color:white}
+.zoom-fullscreen-primary:hover{background:#5700c5}
+.zoom-fullscreen-secondary{margin-top:9px;border:1px solid #414751;background:#292e36;color:#e8ebf0}
+.zoom-fullscreen-card small{display:block;margin-top:12px;color:#ffbd9f;font-size:11px;line-height:1.5}
+@media(max-width:700px){
+ .zoom-live-room:fullscreen .zoom-call-stage{height:calc(100dvh - 58px)}
+ .zoom-fullscreen-card{padding:27px 20px 21px}
+}
