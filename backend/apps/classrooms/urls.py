@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import SubjectListView, LessonListCreateView, LessonJoinTokenView, PublicLessonListView, PublicLessonJoinView, PublicLessonHostView, PublicWaitingRoomRequestView, PublicWaitingRoomStatusView, PublicWaitingRoomQueueView, PublicWaitingRoomDecisionView
+from .views import SubjectListView, LessonListCreateView, LessonJoinTokenView, PublicLessonListView, PublicLessonJoinView, PublicLessonHostView, PublicWaitingRoomRequestView, PublicWaitingRoomStatusView, PublicWaitingRoomQueueView, PublicWaitingRoomDecisionView, TeacherWaitingRoomQueueView, TeacherWaitingRoomDecisionView, TeacherMoveParticipantToWaitingRoomView
 urlpatterns = [
     path("subjects/", SubjectListView.as_view(), name="subject-list"),
     path("lessons/", LessonListCreateView.as_view(), name="lesson-list-create"),
@@ -11,4 +11,7 @@ urlpatterns = [
     path("public-lessons/<uuid:lesson_id>/waiting-room/<uuid:request_id>/status/", PublicWaitingRoomStatusView.as_view(), name="public-waiting-room-status"),
     path("public-lessons/<uuid:lesson_id>/waiting-room/queue/", PublicWaitingRoomQueueView.as_view(), name="public-waiting-room-queue"),
     path("public-lessons/<uuid:lesson_id>/waiting-room/<uuid:request_id>/decision/", PublicWaitingRoomDecisionView.as_view(), name="public-waiting-room-decision"),
+    path("lessons/<uuid:lesson_id>/waiting-room/queue/", TeacherWaitingRoomQueueView.as_view(), name="teacher-waiting-room-queue"),
+    path("lessons/<uuid:lesson_id>/waiting-room/<uuid:request_id>/decision/", TeacherWaitingRoomDecisionView.as_view(), name="teacher-waiting-room-decision"),
+    path("lessons/<uuid:lesson_id>/participants/waiting-room/", TeacherMoveParticipantToWaitingRoomView.as_view(), name="teacher-move-participant-to-waiting-room"),
 ]
