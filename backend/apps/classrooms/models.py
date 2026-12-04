@@ -94,3 +94,21 @@ class LessonAttendance(models.Model):
         constraints = [models.UniqueConstraint(fields=("lesson", "user"), name="unique_lesson_attendance")]
     def __str__(self):
         return f"{self.user} — {self.lesson}"
+
+
+class WaitingRoomEntry(models.Model):
+    class Status(models.TextChoices):
+        WAITING = "waiting", "Waiting"
+        ADMITTED = "admitted", "Admitted"
+        DENIED = "denied", "Denied"
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    lesson = models.ForeignKey(LiveLesson, on_delete=models.CASCADE, related_name="waiting_room_entries")
+    participant_identity = models.CharField(max_length=80, unique=True)
+    participant_name = models.CharField(max_length=120, default="Student")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.WAITING)
+    requested_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    class Meta:
+        ordering = ("requested_at",)
+    def __str__(self):
+        return f"{self.participant_name} — {self.lesson} ({self.status})"
