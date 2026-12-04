@@ -79,3 +79,25 @@ def remove_livekit_participant(meeting, identity):
         finally:
             await client.aclose()
     asyncio.run(_remove())
+
+
+def set_livekit_participant_publish_permission(meeting, identity, can_publish):
+    async def _update():
+        websocket_url, key, secret = _livekit_credentials()
+        server_api_url = websocket_url.replace("wss://", "https://", 1).replace("ws://", "http://", 1)
+        client = api.LiveKitAPI(server_api_url, key, secret)
+        try:
+            await client.room.update_participant(
+                api.UpdateParticipantRequest(
+                    room=meeting.room_name,
+                    identity=identity,
+                    permission=api.ParticipantPermission(
+                        can_subscribe=True,
+                        can_publish=can_publish,
+                        can_publish_data=True,
+                    ),
+                )
+            )
+        finally:
+            await client.aclose()
+    asyncio.run(_update())
