@@ -28,7 +28,7 @@ The lecturer application and manual approval workflow is now included. Marketpla
 2. Copy `.env.example` to `.env`.
 3. Replace `DJANGO_SECRET_KEY` and `POSTGRES_PASSWORD` with strong private values.
 4. Start services: `docker compose up --build`.
-5. Generate the initial custom-user migration: `docker compose exec backend python manage.py makemigrations accounts`.
+5. Generate the initial custom-user migration: `docker compose exec backend python manage.py makemigrations accounts lecturers`.
 6. Apply migrations: `docker compose exec backend python manage.py migrate`.
 7. Create an administrator: `docker compose exec backend python manage.py createsuperuser`.
 
@@ -42,6 +42,7 @@ Django admin: http://localhost:8000/admin/
 - `GET /api/v1/lecturers/applications/me/` — view your application status.
 - `GET /api/v1/lecturers/applications/` — staff-only application queue.
 - `POST /api/v1/lecturers/applications/{application_id}/review/` — staff-only approval or rejection.
+- `GET /api/v1/lecturers/applications/{application_id}/document/` — staff-only private document download.
 - `GET /api/v1/lecturers/profile/me/` — retrieve the approved lecturer profile.
 
 Required application fields: `first_name`, `last_name`, `headline`, `biography`, `expertise`, `highest_qualification`, `years_experience`, `document_type` and `verification_document`. Documents must be PDF/JPG/PNG and no larger than 5 MB. Rejected applicants may correct and resubmit. The account remains a student until staff approval.
