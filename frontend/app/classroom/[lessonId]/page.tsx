@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { LiveKitRoom, VideoConference, RoomAudioRenderer } from "@livekit/components-react";
+import ZoomLiveRoom from "@/components/zoom-live-room";
 import "@livekit/components-styles";
 import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
@@ -102,12 +102,7 @@ export default function ClassroomPage() {
                 </div>}
               </div>}
             </section>}
-            <div style={{height:"min(72vh,760px)",minHeight:480,borderRadius:14,overflow:"hidden",background:"#101814"}}>
-              <LiveKitRoom serverUrl={details.server_url} token={details.token} connect audio video data-l options={{adaptiveStream:true,dynacast:true}} style={{height:"100%"}}>
-                <VideoConference />
-                <RoomAudioRenderer />
-              </LiveKitRoom>
-            </div>
+            <ZoomLiveRoom serverUrl={details.server_url} token={details.token} title={details.lesson.title} subject={details.lesson.subject_name} roomName={details.room_name} />
           </>
         )}
       </main>
