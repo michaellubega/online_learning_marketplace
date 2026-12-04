@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLesson, LessonAttendance, WaitingRoomEntry
 from .serializers import SubjectSerializer, LiveLessonSerializer
-from .services import create_or_get_meeting, issue_livekit_token, issue_livekit_guest_token
+from .services import create_or_get_meeting, issue_livekit_token, issue_livekit_guest_token, remove_livekit_participant
 from apps.payments.services import user_has_subscription_access
 
 class SubjectListView(generics.ListAPIView):
@@ -192,3 +192,65 @@ class PublicWaitingRoomDecisionView(APIView):
         entry.decided_at = timezone.now()
         entry.save(update_fields=("status", "decided_at"))
         return Response({"id": str(entry.id), "status": entry.status})
+
+
+class TeacherWaitingRoomQueueView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    def get(self, request, lesson_id):
+        lesson = LiveLesson.objects.filter(id=lesson_id).first()
+        if not lesson:
+            return Response({"detail":"Lesson not found."}, status=status.HTTP_404_NOT_FOUND)
+        if request.user.pk != lesson.teacher_id and not request.user.is_staff:
+            raise PermissionDenied("Only this lesson's teacher can manage its waiting room.")
+        entries = WaitingRoomEntry.objects.filter(lesson=lesson, status=WaitingRoomEntry.Status.WAITING).order_by("requested_at")
+        return Response({"requests":[{"id":str(e.id),"name":e.participant_name,"requested_at":e.requested_at} for e in entries]})
+
+class TeacherWaitingRoomDecisionView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    def post(self, request, lesson_id, request_id):
+        lesson = LiveLesson.objects.filter(id=lesson_id).first()
+        if not lesson:
+            return Response({"detail":"Lesson not found."}, status=status.HTTP_404_NOT_FOUND)
+        if request.user.pk != lesson.teacher_id and not request.user.is_staff:
+            raise PermissionDenied("Only this lesson's teacher can manage its waiting room.")
+        entry = WaitingRoomEntry.objects.filter(id=request_id, lesson=lesson, status=WaitingRoomEntry.Status.WAITING).first()
+        if not entry:
+            return Response({"detail":"This participant is no longer waiting."}, status=status.HTTP_404_NOT_FOUND)
+        decision = request.data.get("decision")
+        if decision not in ("admit", "deny"):
+            return Response({"detail":"Decision must be admit or deny."}, status=status.HTTP_400_BAD_REQUEST)
+        entry.status = WaitingRoomEntry.Status.ADMITTED if decision == "admit" else WaitingRoomEntry.Status.DENIED
+        entry.decided_at = timezone.now()
+        entry.save(update_fields=("status","decided_at"))
+        return Response({"id":str(entry.id),"status":entry.status})
+
+class TeacherMoveParticipantToWaitingRoomView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    def post(self, request, lesson_id):
+        lesson = LiveLesson.objects.select_related("teacher").filter(id=lesson_id, status=LiveLesson.Status.SCHEDULED).first()
+        if not lesson:
+            return Response({"detail":"Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
+        if request.user.pk != lesson.teacher_id and not request.user.is_staff:
+            raise PermissionDenied("Only this lesson's teacher can move participants to the waiting room.")
+        identity = str(request.data.get("participant_identity","")).strip()
+        name = str(request.data.get("participant_name","")).strip()[:120] or "Participant"
+        if not identity or identity == str(request.user.pk):
+            return Response({"detail":"Choose a participant other than yourself."}, status=status.HTTP_400_BAD_REQUEST)
+        meeting = getattr(lesson, "meeting", None)
+        if not meeting:
+            return Response({"detail":"The live meeting is not ready."}, status=status.HTTP_409_CONFLICT)
+        try:
+            remove_livekit_participant(meeting, identity)
+        except Exception:
+            return Response({"detail":"Could not move this participant out of the live room. Please try again."}, status=status.HTTP_502_BAD_GATEWAY)
+        entry, created = WaitingRoomEntry.objects.get_or_create(
+            participant_identity=identity,
+            defaults={"lesson":lesson,"participant_name":name,"status":WaitingRoomEntry.Status.WAITING},
+        )
+        if not created:
+            entry.lesson=lesson
+            entry.participant_name=name
+            entry.status=WaitingRoomEntry.Status.WAITING
+            entry.decided_at=None
+            entry.save(update_fields=("lesson","participant_name","status","decided_at"))
+        return Response({"request_id":str(entry.id),"status":entry.status},status=status.HTTP_201_CREATED)
