@@ -3,7 +3,8 @@ ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential libpq-dev && rm -rf /var/lib/apt/lists/*
-COPY requirements/production.txt /app/requirements.txt
+COPY backend/requirements/production.txt /app/requirements.txt
+COPY backend/requirements/ /app/requirements/
 RUN pip install --no-cache-dir -r requirements.txt
-COPY . /app
+COPY backend/ /app/
 EXPOSE 8000
