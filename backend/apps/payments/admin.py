@@ -7,6 +7,11 @@ class SubscriptionCycleAdmin(admin.ModelAdmin):
     list_filter = ("is_active",)
     search_fields = ("name",)
 
+    def save_model(self, request, obj, form, change):
+        if obj.is_active:
+            SubscriptionCycle.objects.exclude(pk=obj.pk).update(is_active=False)
+        super().save_model(request, obj, form, change)
+
 @admin.register(StudentAccess)
 class StudentAccessAdmin(admin.ModelAdmin):
     list_display = ("user", "is_vip", "updated_at")
@@ -18,7 +23,10 @@ class PaymentAdmin(admin.ModelAdmin):
     list_display = ("user", "amount", "currency", "plan_months", "status", "provider", "created_at", "verified_at")
     list_filter = ("status", "provider", "plan_months", "created_at")
     search_fields = ("user__email", "phone_number", "reference", "provider_transaction_id")
-    readonly_fields = ("id", "reference", "provider_transaction_id", "provider_payload", "created_at", "verified_at")
+    readonly_fields = ("id", "user", "provider", "reference", "provider_transaction_id", "phone_number", "amount", "currency", "plan_months", "status", "provider_payload", "created_at", "verified_at")
+
+    def has_add_permission(self, request):
+        return False
 
 @admin.register(StudentSubscription)
 class StudentSubscriptionAdmin(admin.ModelAdmin):
