@@ -26,6 +26,22 @@ def initialise_database():
             verbosity=1,
         )
         call_command("migrate", interactive=False, verbosity=1)
+
+        # Existing Render databases may have classrooms tables created by
+        # syncdb before this model change. Ensure General Meeting columns
+        # exist before startup commands query LiveLesson.
+        if connection.vendor == "postgresql":
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "ALTER TABLE classrooms_livelesson "
+                    "ADD COLUMN IF NOT EXISTS is_general_meeting "
+                    "boolean NOT NULL DEFAULT FALSE"
+                )
+                cursor.execute(
+                    "ALTER TABLE classrooms_livelesson "
+                    "ALTER COLUMN subject_id DROP NOT NULL"
+                )
+
         call_command("seed_science_hub_orientation", verbosity=1)
         if os.environ.get("SCIENCE_HUB_PROVISION_TEST_USERS") == "1":
             call_command("provision_science_hub_test_users", verbosity=1)
