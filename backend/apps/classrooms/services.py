@@ -45,7 +45,7 @@ def issue_livekit_token(user, meeting, is_teacher=False):
     grants = api.VideoGrants(
         room_join=True,
         room=meeting.room_name,
-        can_publish=True,
+        can_publish=is_teacher,
         can_subscribe=True,
         can_publish_data=True,
         room_admin=is_teacher,
@@ -59,7 +59,7 @@ def issue_livekit_guest_token(identity, name, meeting):
     grants = api.VideoGrants(
         room_join=True,
         room=meeting.room_name,
-        can_publish=True,
+        can_publish=False,
         can_subscribe=True,
         can_publish_data=True,
     )
