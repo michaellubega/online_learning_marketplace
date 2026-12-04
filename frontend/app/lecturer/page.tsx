@@ -36,11 +36,11 @@ export default function LecturerWorkspacePage() {
       apiRequest<Lesson[]>("/classrooms/lessons/", {}, true),
       apiRequest<{count:number; learners:Learner[]}>("/lecturers/learners/available/", {}, true),
     ]);
-    const assigned = allSubjects.filter(item => item.assigned_teacher?.id === current.id);
-    setSubjects(assigned);
+    // Teachers may teach any active subject; no administrator assignment is required.
+    setSubjects(allSubjects);
     setLessons(lessonData.filter(item => item.status === "scheduled"));
     setLearners(learnerData.learners);
-    setSubjectId(previous => assigned.some(item => item.id === previous) ? previous : assigned[0]?.id || "");
+    setSubjectId(previous => allSubjects.some(item => item.id === previous) ? previous : allSubjects[0]?.id || "");
     setMessage("");
   }
 
@@ -58,7 +58,7 @@ export default function LecturerWorkspacePage() {
 
   async function startLesson(event: React.FormEvent) {
     event.preventDefault();
-    if (!subjectId || !title.trim()) { setMessage("Choose one of your assigned subjects and enter a lesson title."); return; }
+    if (!subjectId || !title.trim()) { setMessage("Choose a subject and enter a lesson title."); return; }
     setCreating(true);
     setMessage("");
     try {
@@ -85,7 +85,7 @@ export default function LecturerWorkspacePage() {
   return <><SiteHeader/><main className="page-shell">
     <div className="page-kicker">TEACHER WORKSPACE</div>
     <h1 className="page-title">Teaching dashboard</h1>
-    <p className="page-lead">Start an immediate live lesson in a subject assigned to you, then manage your class from the LiveKit classroom.</p>
+    <p className="page-lead">Choose any available subject and start an immediate live lesson. Manage your class from the LiveKit classroom.</p>
     {message && <div className="notice">{message} {message.toLowerCase().includes("sign in") && <Link href="/login">Sign in</Link>}</div>}
     {user && <>
       <section className="panel" style={{marginBottom:22}}>
@@ -96,8 +96,8 @@ export default function LecturerWorkspacePage() {
 
       <section className="panel" style={{marginBottom:22}}>
         <div className="page-kicker">START A LIVE LESSON</div>
-        <h2 style={{marginTop:6}}>Your assigned subjects</h2>
-        {!subjects.length ? <p className="muted">No subjects have been assigned to your account yet. Contact the administrator to assign your teaching subject.</p> : <>
+        <h2 style={{marginTop:6}}>Choose any subject</h2>
+        {!subjects.length ? <p className="muted">There are currently no active subjects available. Please contact the administrator.</p> : <>
           <div className="subject-grid" style={{marginBottom:20}}>
             {subjects.map(subject => <button key={subject.id} type="button" onClick={()=>setSubjectId(subject.id)} className="subject-card" style={{textAlign:"left",cursor:"pointer",border:subjectId===subject.id?"2px solid #6901E7":"1px solid #e3e7ef",background:subjectId===subject.id?"#f7f1ff":"white"}}>
               <span className="subject-tag">{subject.code}</span><h3>{subject.name}</h3><span className="muted">{subjectId===subject.id?"Selected":"Select subject"}</span>
