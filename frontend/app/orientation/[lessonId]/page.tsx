@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { LiveKitRoom, VideoConference, RoomAudioRenderer } from "@livekit/components-react";
@@ -27,9 +27,59 @@ function formatLessonTime(value: string) {
   }).format(date);
 }
 
+
+function HostWaitingRoomPanel({ lessonId, hostCode }: { lessonId: string; hostCode: string }) {
+  const [requests, setRequests] = useState<{id:string;name:string;requested_at:string}[]>([]);
+  const [busyId, setBusyId] = useState("");
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try {
+        const result = await apiRequest<{requests:{id:string;name:string;requested_at:string}[]}>(
+          `/classrooms/public-lessons/${lessonId}/waiting-room/queue/`,
+          { method: "POST", body: JSON.stringify({host_code:hostCode}) },
+        );
+        if (active) { setRequests(result.requests); setNotice(""); }
+      } catch (error) {
+        if (active) setNotice(error instanceof Error ? error.message : "Waiting room unavailable.");
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 4000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [lessonId, hostCode]);
+  async function decide(id:string, decision:"admit"|"deny") {
+    setBusyId(id);
+    try {
+      await apiRequest(
+        `/classrooms/public-lessons/${lessonId}/waiting-room/${id}/decision/`,
+        {method:"POST",body:JSON.stringify({host_code:hostCode,decision})},
+      );
+      setRequests(items => items.filter(item => item.id !== id));
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not update request.");
+    } finally { setBusyId(""); }
+  }
+  return <aside className="waiting-host-panel" aria-label="Waiting room requests">
+    <div className="waiting-host-heading"><strong>Waiting room</strong><span>{requests.length} waiting</span></div>
+    {notice && <p role="alert">{notice}</p>}
+    {requests.length === 0 ? <p className="waiting-empty">No learners are waiting to enter.</p> : requests.map(item =>
+      <div className="waiting-request" key={item.id}>
+        <div><strong>{item.name}</strong><small>Requesting to join</small></div>
+        <button type="button" disabled={busyId===item.id} onClick={()=>void decide(item.id,"admit")}>Admit</button>
+        <button type="button" className="waiting-deny" disabled={busyId===item.id} onClick={()=>void decide(item.id,"deny")}>Deny</button>
+      </div>
+    )}
+  </aside>;
+}
+
 export default function PublicOrientationPage() {
   const { lessonId } = useParams<{ lessonId: string }>();
   const [hostCode, setHostCode] = useState("");
+  const [participantName, setParticipantName] = useState("");
+  const [waitingRequestId, setWaitingRequestId] = useState<string | null>(null);
+  const [waitingMessage, setWaitingMessage] = useState("");
   const [connection, setConnection] = useState<Connection | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -39,19 +89,52 @@ export default function PublicOrientationPage() {
     setBusy(true);
     setError("");
     try {
-      const result = await apiRequest<Connection>(
-        host
-          ? `/classrooms/public-lessons/${lessonId}/host-token/`
-          : `/classrooms/public-lessons/${lessonId}/join-token/`,
-        { method: "POST", body: JSON.stringify(host ? { host_code: hostCode } : {}) },
-      );
-      setConnection(result);
+      if (host) {
+        const result = await apiRequest<Connection>(
+          `/classrooms/public-lessons/${lessonId}/host-token/`,
+          { method: "POST", body: JSON.stringify({ host_code: hostCode }) },
+        );
+        setConnection(result);
+      } else {
+        const result = await apiRequest<{request_id:string;status:string}>(
+          `/classrooms/public-lessons/${lessonId}/waiting-room/`,
+          { method: "POST", body: JSON.stringify({ name: participantName.trim() || "Student" }) },
+        );
+        setWaitingRequestId(result.request_id);
+        setWaitingMessage("Your request has been sent. Please wait for the teacher to admit you.");
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "We couldn't connect you. Please try again.");
     } finally {
       setBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (!waitingRequestId) return;
+    let active = true;
+    const check = async () => {
+      try {
+        const result = await apiRequest<Connection & {status:string}>(
+          `/classrooms/public-lessons/${lessonId}/waiting-room/${waitingRequestId}/status/`,
+        );
+        if (!active) return;
+        if (result.status === "admitted" && result.token) {
+          setWaitingRequestId(null);
+          setWaitingMessage("");
+          setConnection(result);
+        } else if (result.status === "denied") {
+          setWaitingRequestId(null);
+          setWaitingMessage("The teacher did not admit this request. You can try again or contact the teacher.");
+        }
+      } catch {
+        if (active) setWaitingMessage("Still waiting for the teacher. Reconnecting to the waiting room…");
+      }
+    };
+    void check();
+    const timer = window.setInterval(check, 3000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [waitingRequestId, lessonId]);
 
   async function copyInvite() {
     try {
@@ -104,6 +187,7 @@ export default function PublicOrientationPage() {
               >
                 <VideoConference />
                 <RoomAudioRenderer />
+                {isHost && <HostWaitingRoomPanel lessonId={lessonId} hostCode={hostCode} />}
               </LiveKitRoom>
             </div>
           </section>
@@ -139,6 +223,24 @@ export default function PublicOrientationPage() {
     );
   }
 
+  if (waitingRequestId) {
+    return (
+      <main className="join-page">
+        <div className="join-container" style={{maxWidth:680,paddingTop:100}}>
+          <section className="join-card" style={{textAlign:"center"}}>
+            <div className="join-card-icon" style={{margin:"0 auto 18px"}}>⌛</div>
+            <p className="join-overline">SCIENCE HUB CLASSROOM</p>
+            <h1 style={{fontSize:32,marginBottom:12}}>You're in the waiting room</h1>
+            <p className="join-card-copy">{waitingMessage || "Please wait while the teacher reviews your request."}</p>
+            <div className="join-live-pill" style={{margin:"20px auto"}}><i /> WAITING FOR TEACHER</div>
+            <p className="join-privacy">Keep this page open. The classroom will open automatically when the teacher admits you.</p>
+            <button type="button" className="host-join-button" onClick={() => {setWaitingRequestId(null);setWaitingMessage("");}}>Cancel request</button>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <>
       <SiteHeader />
@@ -164,7 +266,9 @@ export default function PublicOrientationPage() {
             <section className="join-card">
               <div className="join-card-heading"><div className="join-card-icon">↗</div><div><p>YOU'RE INVITED</p><h2>Join the classroom</h2></div></div>
               <p className="join-card-copy">Choose how you'd like to enter today's free Science Hub session.</p>
-              <button className="join-student-button" type="button" disabled={busy} onClick={() => join(false)}>
+              <label className="host-code-label" htmlFor="participant-name">YOUR NAME</label>
+              <input id="participant-name" className="host-code-input" type="text" maxLength={120} value={participantName} onChange={e => setParticipantName(e.target.value)} placeholder="Enter your name" />
+              <button className="join-student-button" type="button" disabled={busy || !participantName.trim()} onClick={() => join(false)}>
                 <span className="join-button-icon">◉</span><span><strong>{busy ? "Connecting…" : "Join as a student / guest"}</strong><small>Enter the lesson and take part</small></span><b>→</b>
               </button>
               <div className="join-divider"><span>OR</span></div>
