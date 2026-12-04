@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLesson, LiveMeeting, LessonAttendance
+from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLesson, LiveMeeting, LessonAttendance, WaitingRoomEntry
 
 @admin.register(Subject)
 class SubjectAdmin(admin.ModelAdmin):
@@ -26,3 +26,5 @@ class LiveLessonAdmin(admin.ModelAdmin):
 
 admin.site.register(LiveMeeting)
 admin.site.register(LessonAttendance)
+
+admin.site.register(WaitingRoomEntry)
