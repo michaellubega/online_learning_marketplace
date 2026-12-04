@@ -22,7 +22,7 @@ class PublicLessonListView(generics.ListAPIView):
     serializer_class = LiveLessonSerializer
     permission_classes = [permissions.AllowAny]
     def get_queryset(self):
-        return LiveLesson.objects.filter(is_public=True, is_free=True, status=LiveLesson.Status.SCHEDULED, starts_at__date=timezone.localdate()).select_related("subject", "teacher")
+        return LiveLesson.objects.filter(is_public=True, is_free=True, status=LiveLesson.Status.SCHEDULED).filter(Q(is_general_meeting=True) | Q(starts_at__date=timezone.localdate())).select_related("subject", "teacher")
 
 class PublicLessonJoinView(APIView):
     permission_classes = [permissions.AllowAny]
@@ -33,7 +33,7 @@ class PublicLessonJoinView(APIView):
         # Public free sessions may be opened early by the host on the scheduled Kampala date.
         # This lets the host start the room before the advertised start time without changing the timetable.
         same_local_day = timezone.localdate(now) == timezone.localdate(lesson.starts_at)
-        if (now < lesson.starts_at - timedelta(minutes=15) and not same_local_day) or now > lesson.ends_at + timedelta(minutes=30):
+        if not lesson.is_general_meeting and ((now < lesson.starts_at - timedelta(minutes=15) and not same_local_day) or now > lesson.ends_at + timedelta(minutes=30)):
             raise PermissionDenied("This free lesson is not within its joining window.")
         meeting = create_or_get_meeting(lesson)
         from livekit import api
@@ -82,15 +82,19 @@ class LessonListCreateView(generics.ListCreateAPIView):
         user = self.request.user
         if user.role != "lecturer":
             raise PermissionDenied("Only approved teachers can start lessons.")
-        if not serializer.validated_data["subject"].is_active:
-            raise ValidationError({"subject": "This subject is not currently available."})
+        subject = serializer.validated_data.get("subject")
+        is_general_meeting = bool(serializer.validated_data.get("is_general_meeting", False))
+        if is_general_meeting and subject is not None:
+            raise ValidationError({"subject": "A general meeting cannot be attached to a subject."})
+        if not is_general_meeting and (subject is None or not subject.is_active):
+            raise ValidationError({"subject": "Choose an active subject for a subject lesson."})
         if serializer.validated_data["starts_at"] < timezone.now() - timedelta(minutes=1):
             raise ValidationError({"starts_at": "A lesson cannot be scheduled in the past."})
         if not 15 <= serializer.validated_data["duration_minutes"] <= 180:
             raise ValidationError({"duration_minutes": "Lesson duration must be between 15 and 180 minutes."})
         # Free teacher-started classes are public so guests can discover and request entry; paid classes remain subscriber/VIP only.
-        is_free = bool(serializer.validated_data["is_free"])
-        serializer.save(teacher=user, is_public=is_free)
+        is_free = True if is_general_meeting else bool(serializer.validated_data["is_free"])
+        serializer.save(teacher=user, is_public=(is_free or is_general_meeting), is_free=is_free, is_general_meeting=is_general_meeting)
 
 class LessonJoinTokenView(APIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -105,11 +109,11 @@ class LessonJoinTokenView(APIView):
         is_teacher = user.pk == lesson.teacher_id and user.role == "lecturer"
         # Free lessons are open to every authenticated student; paid lessons
         # require an active subscription or VIP entitlement.
-        is_student = user.role == "student" and (lesson.is_free or user_has_subscription_access(user))
+        is_student = user.role == "student" and (lesson.is_general_meeting or lesson.is_free or user_has_subscription_access(user))
         if not (is_teacher or is_student or user.is_staff):
             raise PermissionDenied("You must be this lesson's teacher or have an active subscription/VIP entitlement to join.")
         now = timezone.now()
-        if now < lesson.starts_at - timedelta(minutes=15) or now > lesson.ends_at + timedelta(minutes=30):
+        if not lesson.is_general_meeting and (now < lesson.starts_at - timedelta(minutes=15) or now > lesson.ends_at + timedelta(minutes=30)):
             raise PermissionDenied("This classroom is not within its scheduled join window.")
         try:
             meeting = create_or_get_meeting(lesson)
@@ -136,7 +140,7 @@ class PublicWaitingRoomRequestView(APIView):
         lesson = PublicLessonJoinView()._lesson(lesson_id)
         if not lesson:
             return Response({"detail": "Free lesson not found."}, status=status.HTTP_404_NOT_FOUND)
-        if timezone.now() > lesson.ends_at + timedelta(minutes=30):
+        if not lesson.is_general_meeting and timezone.now() > lesson.ends_at + timedelta(minutes=30):
             raise PermissionDenied("This lesson's waiting room is closed.")
         name = str(request.data.get("name", "")).strip()[:120] or "Student"
         entry = WaitingRoomEntry.objects.create(
