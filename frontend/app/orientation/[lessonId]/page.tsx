@@ -39,7 +39,7 @@ export default function PublicOrientationPage(){
    <p className="muted" style={{marginTop:20,fontSize:13}}>Please allow microphone and camera access when your browser asks.</p>
   </section>:<>
    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",margin:"18px 0"}}><div><h1 style={{fontSize:28,margin:"0 0 6px"}}>{connection.lesson.title}</h1><p className="muted" style={{margin:0}}>You joined as {connection.role}</p></div><span className="status-pill">LiveKit Cloud</span></div>
-   <div style={{height:"min(72vh,760px)",minHeight:480,borderRadius:14,overflow:"hidden",background:"#101814"}}><LiveKitRoom serverUrl={connection.server_url} token={connection.token} connect audio video data options={{adaptiveStream:true,dynacast:true}} style={{height:"100%"}}><VideoConference/><RoomAudioRenderer/></LiveKitRoom></div>
+   <div style={{height:"min(72vh,760px)",minHeight:480,borderRadius:14,overflow:"hidden",background:"#101814"}}><LiveKitRoom serverUrl={connection.server_url} token={connection.token} connect audio video options={{adaptiveStream:true,dynacast:true}} style={{height:"100%"}}><VideoConference/><RoomAudioRenderer/></LiveKitRoom></div>
   </>}
   <p style={{marginTop:20}}><Link href="/">← Back to home</Link></p>
  </main><SiteFooter/></>;
