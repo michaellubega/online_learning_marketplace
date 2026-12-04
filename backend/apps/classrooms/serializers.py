@@ -19,6 +19,6 @@ class LiveLessonSerializer(serializers.ModelSerializer):
     class Meta:
         model = LiveLesson
         fields = ("id", "subject", "subject_name", "teacher", "teacher_name", "title", "description", "starts_at", "duration_minutes", "ends_at", "status", "is_public", "is_free")
-        read_only_fields = ("teacher", "status", "is_public", "is_free")
+        read_only_fields = ("teacher", "status", "is_public")
     def get_teacher_name(self, obj):
         return (obj.teacher.get_full_name() or obj.teacher.email) if obj.teacher_id else "Science Hub Host"
