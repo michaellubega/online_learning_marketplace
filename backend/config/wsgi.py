@@ -52,6 +52,24 @@ def initialise_database():
         ).update(is_public=False, status=LiveLesson.Status.CANCELLED)
         Subject.objects.filter(code__iexact="science-hub-orientation").update(is_active=False)
 
+        # Provide the initial subject catalogue so teachers can immediately
+        # choose from active subjects. Admins can add, edit, or deactivate these.
+        initial_subjects = (
+            ("Mathematics", "mathematics", "Mathematics classes and discussions"),
+            ("Chemistry", "chemistry", "Chemistry classes and discussions"),
+            ("Biology", "biology", "Biology classes and discussions"),
+            ("Physics", "physics", "Physics classes and discussions"),
+        )
+        for name, code, description in initial_subjects:
+            Subject.objects.get_or_create(
+                code=code,
+                defaults={
+                    "name": name,
+                    "description": description,
+                    "is_active": True,
+                },
+            )
+
         if os.environ.get("SCIENCE_HUB_PROVISION_TEST_USERS") == "1":
             call_command("provision_science_hub_test_users", verbosity=1)
     finally:
