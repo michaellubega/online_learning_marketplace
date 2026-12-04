@@ -50,12 +50,14 @@ class LiveLesson(models.Model):
         COMPLETED = "completed", "Completed"
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     subject = models.ForeignKey(Subject, on_delete=models.PROTECT, related_name="lessons")
-    teacher = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="taught_lessons")
+    teacher = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="taught_lessons")
     title = models.CharField(max_length=180)
     description = models.TextField(blank=True)
     starts_at = models.DateTimeField()
     duration_minutes = models.PositiveSmallIntegerField(default=60)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.SCHEDULED)
+    is_public = models.BooleanField(default=False)
+    is_free = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         ordering = ("starts_at",)
