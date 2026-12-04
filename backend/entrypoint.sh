@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
-python manage.py makemigrations accounts lecturers classrooms --noinput
-python manage.py migrate --noinput
+
+echo "Preparing Django database schema..."
+python manage.py makemigrations --noinput
+python manage.py migrate --run-syncdb --noinput
+echo "Database migrations completed."
+
 python manage.py seed_science_hub_orientation
+
 exec "$@"
