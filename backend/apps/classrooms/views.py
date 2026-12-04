@@ -3,6 +3,7 @@ import secrets
 import uuid
 from datetime import timedelta
 from django.utils import timezone
+from django.db.models import Q
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -10,6 +11,7 @@ from rest_framework.views import APIView
 from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLesson, LessonAttendance, WaitingRoomEntry
 from .serializers import SubjectSerializer, LiveLessonSerializer
 from .services import create_or_get_meeting, issue_livekit_token, issue_livekit_guest_token
+from apps.payments.services import user_has_subscription_access
 
 class SubjectListView(generics.ListAPIView):
     serializer_class = SubjectSerializer
@@ -73,8 +75,11 @@ class LessonListCreateView(generics.ListCreateAPIView):
             return LiveLesson.objects.select_related("subject", "teacher")
         if user.role == "lecturer":
             return LiveLesson.objects.filter(teacher=user).select_related("subject", "teacher")
+        lessons = LiveLesson.objects.filter(status=LiveLesson.Status.SCHEDULED)
+        if user.role == "student" and user_has_subscription_access(user):
+            return lessons.select_related("subject", "teacher")
         enrolled = SubjectEnrolment.objects.filter(student=user, status=SubjectEnrolment.Status.ACTIVE).values_list("subject_id", flat=True)
-        return LiveLesson.objects.filter(subject_id__in=enrolled, status=LiveLesson.Status.SCHEDULED).select_related("subject", "teacher")
+        return lessons.filter(Q(is_free=True) | Q(subject_id__in=enrolled)).select_related("subject", "teacher")
     def perform_create(self, serializer):
         user = self.request.user
         if user.role != "lecturer" or not SubjectTeachingAssignment.objects.filter(lecturer=user, subject_id=serializer.validated_data["subject"].id).exists():
@@ -93,7 +98,11 @@ class LessonJoinTokenView(APIView):
             return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
         user = request.user
         is_teacher = user.pk == lesson.teacher_id and SubjectTeachingAssignment.objects.filter(lecturer=user, subject=lesson.subject).exists()
-        is_student = SubjectEnrolment.objects.filter(student=user, subject=lesson.subject, status=SubjectEnrolment.Status.ACTIVE).exists()
+        is_student = (
+            lesson.is_free
+            or user_has_subscription_access(user)
+            or SubjectEnrolment.objects.filter(student=user, subject=lesson.subject, status=SubjectEnrolment.Status.ACTIVE).exists()
+        )
         if not (is_teacher or is_student or user.is_staff):
             raise PermissionDenied("You must be the assigned teacher or have an active enrolment to join.")
         now = timezone.now()
