@@ -102,7 +102,7 @@ export default function ClassroomPage() {
                 </div>}
               </div>}
             </section>}
-            <ZoomLiveRoom serverUrl={details.server_url} token={details.token} title={details.lesson.title} subject={details.lesson.subject_name} roomName={details.room_name} />
+            <ZoomLiveRoom serverUrl={details.server_url} token={details.token} title={details.lesson.title} subject={details.lesson.subject_name} roomName={details.room_name} lessonId={params.lessonId} role={details.role} />
           </>
         )}
       </main>
