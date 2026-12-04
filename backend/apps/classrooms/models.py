@@ -49,7 +49,8 @@ class LiveLesson(models.Model):
         CANCELLED = "cancelled", "Cancelled"
         COMPLETED = "completed", "Completed"
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    subject = models.ForeignKey(Subject, on_delete=models.PROTECT, related_name="lessons")
+    subject = models.ForeignKey(Subject, on_delete=models.PROTECT, related_name="lessons", null=True, blank=True)
+    is_general_meeting = models.BooleanField(default=False)
     teacher = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="taught_lessons")
     title = models.CharField(max_length=180)
     description = models.TextField(blank=True)
