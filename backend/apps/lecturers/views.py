@@ -87,8 +87,10 @@ class ReviewLecturerApplicationView(APIView):
                         "years_experience": application.years_experience,
                     },
                 )
+                application.user.first_name = application.first_name
+                application.user.last_name = application.last_name
                 application.user.role = "lecturer"
-                application.user.save(update_fields=("role",))
+                application.user.save(update_fields=("first_name", "last_name", "role"))
 
         return Response(LecturerApplicationSerializer(application).data)
 
