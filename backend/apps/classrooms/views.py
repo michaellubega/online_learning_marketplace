@@ -101,6 +101,9 @@ class LessonJoinTokenView(APIView):
         if not lesson:
             return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
         user = request.user
+        moderation_entry = WaitingRoomEntry.objects.filter(lesson=lesson, participant_identity=str(user.pk)).first()
+        if moderation_entry and moderation_entry.status != WaitingRoomEntry.Status.ADMITTED:
+            raise PermissionDenied("You are in the waiting room. The teacher must admit you before you can rejoin.")
         is_teacher = user.pk == lesson.teacher_id and user.role == "lecturer"
         # Free lessons are open to every authenticated student; paid lessons
         # require an active subscription or VIP entitlement.
