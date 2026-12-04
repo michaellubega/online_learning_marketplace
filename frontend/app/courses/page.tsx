@@ -25,7 +25,7 @@ export default function CoursesPage() {
       <div className="subject-levels"><span>{subject.group}</span></div>
       <p style={{marginTop:12,marginBottom:0,fontWeight:700,color:"#49634f"}}>{subject.times}</p>
     </article>)}</div>
-    <section className="science-callout"><div><div className="page-kicker">JOIN A LIVE LESSON</div><h2>Learn together.<br/><em>Ask. Practise. Grow.</em></h2><p>Open the weekly timetable to check your group’s lesson period. Live classrooms include video, audio, class chat and screen sharing.</p></div><div className="science-actions"><a className="button" href="/timetable">View class timetable</a><a className="button button-outline" href="/register">Join as a learner</a></div></section>
+    <section className="science-callout"><div><div className="page-kicker">JOIN A LIVE LESSON</div><h2>Learn together.<br/><em>Ask. Practise. Grow.</em></h2><p>Open the weekly timetable to check your group’s lesson period. Live classrooms include video, audio, class chat and screen sharing.</p></div><div className="science-actions"><a className="button" href="/timetable">View class timetable</a><a className="button button-outline" href="/subscription">View subscriptions</a><a className="button button-outline" href="/register">Join as a learner</a></div></section>
     <p className="catalog-footnote">This catalogue intentionally lists only Mathematics, Chemistry, Biology and Physics shown on the supplied Science Hub timetable. Lesson enrolment and individual group allocations are managed separately.</p>
   </main><SiteFooter/></>;
 }
