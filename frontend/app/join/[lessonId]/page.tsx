@@ -9,8 +9,8 @@ import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
 import { apiRequest } from "@/lib/api";
 
-type GuestConnection = { server_url:string; room_name:string; token:string; lesson:{title:string;subject_name:string} };
-type WaitingStatus = { status:"waiting"|"admitted"|"denied"; server_url?:string; room_name?:string; token?:string; lesson?:{title:string;subject_name:string} };
+type GuestConnection = { server_url:string; room_name:string; token:string; teacher_identity:string; lesson:{title:string;subject_name:string | null} };
+type WaitingStatus = { status:"waiting"|"admitted"|"denied"; server_url?:string; room_name?:string; token?:string; teacher_identity?:string; lesson?:{title:string;subject_name:string | null} };
 
 export default function GuestLessonJoinPage() {
   const { lessonId } = useParams<{lessonId:string}>();
@@ -29,8 +29,8 @@ export default function GuestLessonJoinPage() {
         const result=await apiRequest<WaitingStatus>("/classrooms/public-lessons/"+lessonId+"/waiting-room/"+requestId+"/status/");
         if (!active) return;
         if (result.status==="denied") setStatus("denied");
-        if (result.status==="admitted" && result.token && result.server_url && result.room_name && result.lesson) {
-          setConnection({server_url:result.server_url,room_name:result.room_name,token:result.token,lesson:result.lesson});
+        if (result.status==="admitted" && result.token && result.server_url && result.room_name && result.lesson && result.teacher_identity) {
+          setConnection({server_url:result.server_url,room_name:result.room_name,token:result.token,teacher_identity:result.teacher_identity,lesson:result.lesson});
           setStatus("admitted");
         }
       } catch(err) {
@@ -58,8 +58,8 @@ export default function GuestLessonJoinPage() {
   return <>{!connection && <SiteHeader/>}<main className={connection ? "zoom-page-shell" : "page-shell"}>
     <div className="page-kicker">SCIENCE HUB · GUEST ACCESS</div>
     {connection ? <>
-      <h1 className="page-title">{connection.lesson.title}</h1><p className="page-lead">{connection.lesson.subject_name} · You have been admitted.</p>
-      <ZoomLiveRoom serverUrl={connection.server_url} token={connection.token} title={connection.lesson.title} subject={connection.lesson.subject_name} roomName={connection.room_name} lessonId={lessonId} role="student"/>
+      <h1 className="page-title">{connection.lesson.title}</h1><p className="page-lead">{connection.lesson.subject_name || "General Meeting"} · You have been admitted.</p>
+      <ZoomLiveRoom serverUrl={connection.server_url} token={connection.token} title={connection.lesson.title} subject={connection.lesson.subject_name || "General Meeting"} roomName={connection.room_name} lessonId={lessonId} role="student" teacherIdentity={connection.teacher_identity}/>
     </> : <section className="panel" style={{maxWidth:620,margin:"30px auto"}}>
       <h1 className="page-title" style={{fontSize:30}}>Join the live lesson</h1>
       {status==="idle" && <><p className="page-lead">Enter your name to request entry. The teacher will admit you from the waiting room.</p>
