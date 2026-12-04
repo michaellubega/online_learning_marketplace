@@ -90,7 +90,9 @@ class LessonListCreateView(generics.ListCreateAPIView):
             raise ValidationError({"starts_at": "A lesson cannot be scheduled in the past."})
         if not 15 <= serializer.validated_data["duration_minutes"] <= 180:
             raise ValidationError({"duration_minutes": "Lesson duration must be between 15 and 180 minutes."})
-        serializer.save(teacher=user)
+        # Free teacher-started classes are public so guests can discover and request entry; paid classes remain subscriber/VIP only.
+        is_free = bool(serializer.validated_data["is_free"])
+        serializer.save(teacher=user, is_public=is_free)
 
 class LessonJoinTokenView(APIView):
     permission_classes = [permissions.IsAuthenticated]
