@@ -113,17 +113,17 @@ export default function PublicOrientationPage() {
               <div className="sidebar-card-title"><span className="sidebar-icon">✦</span><div><strong>{isHost ? "Presenter workspace" : "Your learning space"}</strong><small>{isHost ? "Tools for leading this session" : "Tools for participating"}</small></div></div>
               {isHost ? (
                 <>
-                  <div className="host-tip"><strong>Present with confidence</strong><p>Use the classroom toolbar to turn your camera or microphone on, share your screen or a presentation, and open the participant and chat panels.</p></div>
-                  <div className="tool-row"><span>▣</span><div><strong>Share your screen</strong><small>Present slides, demonstrations or apps</small></div></div>
-                  <div className="tool-row"><span>☷</span><div><strong>Participants</strong><small>See who's attending in the people panel</small></div></div>
+                  <div className="host-tip"><strong>Present with confidence</strong><p>Use the classroom toolbar to control your microphone and camera, share slides or your screen, open class chat, and manage the participant list. Host moderation controls are reserved for the presenter.</p></div>
+                  <div className="tool-row"><span>▣</span><div><strong>Share your screen</strong><small>Present slides, demonstrations or apps in every live lesson</small></div></div>
+                  <div className="tool-row"><span>☷</span><div><strong>Participants & host controls</strong><small>View attendees and use available room moderation controls</small></div></div>
                   <div className="tool-row"><span>▤</span><div><strong>Class chat</strong><small>Answer questions and share messages</small></div></div>
                 </>
               ) : (
                 <>
-                  <div className="host-tip student-tip"><strong>Make the most of the lesson</strong><p>Keep your microphone muted while listening. Use chat to ask questions, and turn on your camera when you want to participate.</p></div>
+                  <div className="host-tip student-tip"><strong>Make the most of the lesson</strong><p>Keep your microphone muted while listening. Use class chat to ask questions, turn on your camera when you want to participate, and share your screen when presenting is needed.</p></div>
                   <div className="tool-row"><span>◉</span><div><strong>Microphone & camera</strong><small>Choose when to speak or be seen</small></div></div>
                   <div className="tool-row"><span>▤</span><div><strong>Ask a question</strong><small>Open chat to message the presenter</small></div></div>
-                  <div className="tool-row"><span>▣</span><div><strong>Share your screen</strong><small>Available when enabled for participants</small></div></div>
+                  <div className="tool-row"><span>▣</span><div><strong>Share your screen</strong><small>Available to students and hosts in every live lesson</small></div></div>
                 </>
               )}
             </div>
