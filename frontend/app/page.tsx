@@ -1,6 +1,7 @@
 import Link from "next/link";
 import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
+import FreeOrientation from "@/components/free-orientation";
 
 const benefits = [
   { number:"01", title:"Learn from real experts", copy:"Meet independent lecturers who bring practical knowledge and subject experience into every lesson." },
