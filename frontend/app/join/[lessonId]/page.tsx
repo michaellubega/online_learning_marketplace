@@ -59,7 +59,7 @@ export default function GuestLessonJoinPage() {
     <div className="page-kicker">SCIENCE HUB · GUEST ACCESS</div>
     {connection ? <>
       <h1 className="page-title">{connection.lesson.title}</h1><p className="page-lead">{connection.lesson.subject_name} · You have been admitted.</p>
-      <ZoomLiveRoom serverUrl={connection.server_url} token={connection.token} title={connection.lesson.title} subject={connection.lesson.subject_name} roomName={connection.room_name}/>
+      <ZoomLiveRoom serverUrl={connection.server_url} token={connection.token} title={connection.lesson.title} subject={connection.lesson.subject_name} roomName={connection.room_name} lessonId={lessonId} role="student"/>
     </> : <section className="panel" style={{maxWidth:620,margin:"30px auto"}}>
       <h1 className="page-title" style={{fontSize:30}}>Join the live lesson</h1>
       {status==="idle" && <><p className="page-lead">Enter your name to request entry. The teacher will admit you from the waiting room.</p>
