@@ -57,6 +57,25 @@ class LecturerOnboardingTests(APITestCase):
         self.assertEqual(allowed.status_code, 200)
         self.assertEqual(allowed["Cache-Control"], "private, no-store")
 
+    def test_rejection_keeps_account_as_student(self):
+        application = LecturerApplication.objects.create(
+            user=self.student, first_name="Test", last_name="Lecturer",
+            headline="Django tutor", biography="Backend tutor", expertise="Django",
+            highest_qualification="BSc", years_experience=2,
+            document_type="academic_certificate",
+            verification_document=SimpleUploadedFile("certificate.pdf", b"%PDF-1.4 test", content_type="application/pdf"),
+        )
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(
+            f"/api/v1/lecturers/applications/{application.id}/review/",
+            {"status": "rejected", "admin_notes": "Please submit a clearer certificate."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.role, User.Role.STUDENT)
+        self.assertFalse(LecturerProfile.objects.filter(user=self.student).exists())
+
     def test_admin_approval_creates_profile_and_grants_lecturer_role(self):
         application = LecturerApplication.objects.create(
             user=self.student, first_name="Test", last_name="Lecturer", headline="Django tutor", biography="Backend tutor",
