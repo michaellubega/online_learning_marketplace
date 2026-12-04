@@ -17,6 +17,8 @@ class LecturerOnboardingTests(APITestCase):
             is_staff=True, is_superuser=True, role=User.Role.ADMIN,
         )
         self.payload = {
+            "first_name": "Test",
+            "last_name": "Lecturer",
             "headline": "Python and Django instructor",
             "biography": "I teach backend web development.",
             "expertise": "Python, Django, APIs",
@@ -39,9 +41,25 @@ class LecturerOnboardingTests(APITestCase):
         response = self.client.post("/api/v1/lecturers/applications/00000000-0000-0000-0000-000000000000/review/", {"status": "approved"})
         self.assertEqual(response.status_code, 403)
 
+    def test_private_document_is_only_available_to_staff(self):
+        application = LecturerApplication.objects.create(
+            user=self.student, first_name="Test", last_name="Lecturer",
+            headline="Django tutor", biography="Backend tutor", expertise="Django",
+            highest_qualification="BSc", years_experience=2,
+            document_type="academic_certificate",
+            verification_document=SimpleUploadedFile("certificate.pdf", b"%PDF-1.4 test", content_type="application/pdf"),
+        )
+        self.client.force_authenticate(self.student)
+        denied = self.client.get(f"/api/v1/lecturers/applications/{application.id}/document/")
+        self.assertEqual(denied.status_code, 403)
+        self.client.force_authenticate(self.admin)
+        allowed = self.client.get(f"/api/v1/lecturers/applications/{application.id}/document/")
+        self.assertEqual(allowed.status_code, 200)
+        self.assertEqual(allowed["Cache-Control"], "private, no-store")
+
     def test_admin_approval_creates_profile_and_grants_lecturer_role(self):
         application = LecturerApplication.objects.create(
-            user=self.student, headline="Django tutor", biography="Backend tutor",
+            user=self.student, first_name="Test", last_name="Lecturer", headline="Django tutor", biography="Backend tutor",
             expertise="Django", highest_qualification="BSc", years_experience=2,
             document_type="academic_certificate",
             verification_document=SimpleUploadedFile("certificate.pdf", b"%PDF-1.4 test", content_type="application/pdf"),
