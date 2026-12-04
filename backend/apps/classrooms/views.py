@@ -7,9 +7,9 @@ from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLesson, LessonAttendance
+from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLesson, LessonAttendance, WaitingRoomEntry
 from .serializers import SubjectSerializer, LiveLessonSerializer
-from .services import create_or_get_meeting, issue_livekit_token
+from .services import create_or_get_meeting, issue_livekit_token, issue_livekit_guest_token
 
 class SubjectListView(generics.ListAPIView):
     serializer_class = SubjectSerializer
@@ -46,12 +46,7 @@ class PublicLessonJoinView(APIView):
         lesson = self._lesson(lesson_id)
         if not lesson:
             return Response({"detail":"Free lesson not found."}, status=status.HTTP_404_NOT_FOUND)
-        try:
-            return Response(self._connection(lesson, f"guest-{uuid.uuid4().hex[:16]}", "Science Hub Guest"))
-        except PermissionDenied as exc:
-            raise exc
-        except Exception:
-            return Response({"detail":"The classroom is not ready yet. Please try again shortly."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response({"detail": "Please enter through the classroom waiting room."}, status=status.HTTP_403_FORBIDDEN)
 
 class PublicLessonHostView(PublicLessonJoinView):
     def post(self, request, lesson_id):
@@ -115,3 +110,74 @@ class LessonJoinTokenView(APIView):
             attendance.join_count += 1
             attendance.save(update_fields=("last_seen_at", "join_count"))
         return Response({"lesson": LiveLessonSerializer(lesson).data, "role": "teacher" if is_teacher or user.is_staff else "student", **connection})
+
+
+def _verify_public_host_code(request):
+    supplied = str(request.data.get("host_code", ""))
+    expected = os.getenv("SCIENCE_HUB_HOST_CODE", "")
+    return bool(expected and secrets.compare_digest(supplied, expected))
+
+
+class PublicWaitingRoomRequestView(APIView):
+    permission_classes = [permissions.AllowAny]
+    def post(self, request, lesson_id):
+        lesson = PublicLessonJoinView()._lesson(lesson_id)
+        if not lesson:
+            return Response({"detail": "Free lesson not found."}, status=status.HTTP_404_NOT_FOUND)
+        if timezone.now() > lesson.ends_at + timedelta(minutes=30):
+            raise PermissionDenied("This lesson's waiting room is closed.")
+        name = str(request.data.get("name", "")).strip()[:120] or "Student"
+        entry = WaitingRoomEntry.objects.create(
+            lesson=lesson, participant_identity="guest-" + uuid.uuid4().hex[:20],
+            participant_name=name,
+        )
+        return Response({"request_id": str(entry.id), "status": entry.status}, status=status.HTTP_201_CREATED)
+
+
+class PublicWaitingRoomStatusView(APIView):
+    permission_classes = [permissions.AllowAny]
+    def get(self, request, lesson_id, request_id):
+        entry = WaitingRoomEntry.objects.select_related("lesson").filter(id=request_id, lesson_id=lesson_id).first()
+        if not entry:
+            return Response({"detail": "Waiting room request not found."}, status=status.HTTP_404_NOT_FOUND)
+        payload = {"status": entry.status, "participant_name": entry.participant_name}
+        if entry.status == WaitingRoomEntry.Status.ADMITTED:
+            try:
+                meeting = create_or_get_meeting(entry.lesson)
+                payload.update(issue_livekit_guest_token(entry.participant_identity, entry.participant_name, meeting))
+                payload.update({"role": "student", "lesson": LiveLessonSerializer(entry.lesson).data})
+            except Exception:
+                return Response({"detail": "Your place was approved, but the classroom is preparing. Please retry."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response(payload)
+
+
+class PublicWaitingRoomQueueView(APIView):
+    permission_classes = [permissions.AllowAny]
+    def post(self, request, lesson_id):
+        lesson = PublicLessonJoinView()._lesson(lesson_id)
+        if not lesson:
+            return Response({"detail": "Free lesson not found."}, status=status.HTTP_404_NOT_FOUND)
+        if not _verify_public_host_code(request):
+            return Response({"detail": "Host access code is incorrect."}, status=status.HTTP_403_FORBIDDEN)
+        entries = WaitingRoomEntry.objects.filter(lesson=lesson, status=WaitingRoomEntry.Status.WAITING).order_by("requested_at")
+        return Response({"requests": [{"id": str(e.id), "name": e.participant_name, "requested_at": e.requested_at} for e in entries]})
+
+
+class PublicWaitingRoomDecisionView(APIView):
+    permission_classes = [permissions.AllowAny]
+    def post(self, request, lesson_id, request_id):
+        lesson = PublicLessonJoinView()._lesson(lesson_id)
+        if not lesson:
+            return Response({"detail": "Free lesson not found."}, status=status.HTTP_404_NOT_FOUND)
+        if not _verify_public_host_code(request):
+            return Response({"detail": "Host access code is incorrect."}, status=status.HTTP_403_FORBIDDEN)
+        entry = WaitingRoomEntry.objects.filter(id=request_id, lesson=lesson, status=WaitingRoomEntry.Status.WAITING).first()
+        if not entry:
+            return Response({"detail": "This request is no longer waiting."}, status=status.HTTP_404_NOT_FOUND)
+        decision = request.data.get("decision")
+        if decision not in ("admit", "deny"):
+            return Response({"detail": "Decision must be admit or deny."}, status=status.HTTP_400_BAD_REQUEST)
+        entry.status = WaitingRoomEntry.Status.ADMITTED if decision == "admit" else WaitingRoomEntry.Status.DENIED
+        entry.decided_at = timezone.now()
+        entry.save(update_fields=("status", "decided_at"))
+        return Response({"id": str(entry.id), "status": entry.status})
