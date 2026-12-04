@@ -161,7 +161,7 @@ class PublicWaitingRoomStatusView(APIView):
             try:
                 meeting = create_or_get_meeting(entry.lesson)
                 payload.update(issue_livekit_guest_token(entry.participant_identity, entry.participant_name, meeting))
-                payload.update({"role": "student", "lesson": LiveLessonSerializer(entry.lesson).data})
+                payload.update({"role": "student", "teacher_identity": str(entry.lesson.teacher_id or ""), "lesson": LiveLessonSerializer(entry.lesson).data})
             except Exception:
                 return Response({"detail": "Your place was approved, but the classroom is preparing. Please retry."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         return Response(payload)
