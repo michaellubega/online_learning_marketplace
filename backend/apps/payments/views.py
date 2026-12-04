@@ -108,20 +108,27 @@ def marzpay_webhook(request):
         remote_status = str(tx.get("status") or data.get("status") or "").lower()
         amount_obj = tx.get("amount", {})
         remote_amount = amount_obj.get("raw") if isinstance(amount_obj, dict) else amount_obj
-        if remote_amount is not None and int(remote_amount) != payment.amount:
+        if remote_amount is None or int(remote_amount) != payment.amount:
             return HttpResponse(status=202)
-        currency = (amount_obj.get("currency") if isinstance(amount_obj, dict) else None) or tx.get("currency") or "UGX"
+        currency = (amount_obj.get("currency") if isinstance(amount_obj, dict) else None) or tx.get("currency")
         if str(currency).upper() != payment.currency:
             return HttpResponse(status=202)
         if transaction_uuid:
             payment.provider_transaction_id = str(transaction_uuid)
             payment.save(update_fields=("provider_transaction_id",))
         event_type = str(data.get("event_type") or payload.get("event_type") or "").lower()
-        if remote_status in ("completed", "complete", "successful", "success", "paid") or event_type.endswith(".completed"):
+        completed = remote_status in ("completed", "complete", "successful", "success", "paid")
+        failed = remote_status in ("failed", "failure")
+        cancelled = remote_status in ("cancelled", "canceled")
+        if signature_result is True:
+            completed = completed or event_type.endswith(".completed")
+            failed = failed or event_type.endswith(".failed")
+            cancelled = cancelled or event_type.endswith(".cancelled")
+        if completed:
             set_payment_status(payment, "completed", verified_payload)
-        elif remote_status in ("failed", "failure") or event_type.endswith(".failed"):
+        elif failed:
             set_payment_status(payment, "failed", verified_payload)
-        elif remote_status in ("cancelled", "canceled") or event_type.endswith(".cancelled"):
+        elif cancelled:
             set_payment_status(payment, "cancelled", verified_payload)
         else:
             payment.provider_payload = verified_payload
