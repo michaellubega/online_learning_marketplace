@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 
 type PublicLesson = { id:string; title:string; description:string; starts_at:string; duration_minutes:number; subject_name:string; is_free:boolean; is_public:boolean };
+type PublicLessonResponse = PublicLesson[] | { results?: PublicLesson[]; data?: PublicLesson[] };
 export default function FreeOrientation() {
  const router = useRouter();
  const [lesson,setLesson]=useState<PublicLesson|null>(null);
@@ -13,7 +14,9 @@ export default function FreeOrientation() {
  const loadLesson=useCallback(async():Promise<PublicLesson|null>=>{
   setLoading(true);setError("");
   try {
-   const items=await apiRequest<PublicLesson[]>("/classrooms/public-lessons/");
+   const payload=await apiRequest<PublicLessonResponse>("/classrooms/public-lessons/");
+   // Django REST Framework may return a paginated object instead of a bare array.
+   const items=Array.isArray(payload)?payload:(payload.results??payload.data??[]);
    const found=items[0]||null;
    setLesson(found);
    if(!found) setError("The free orientation link is being prepared. Please try again in a moment.");
