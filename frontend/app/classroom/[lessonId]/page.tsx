@@ -53,6 +53,17 @@ export default function ClassroomPage() {
       .finally(() => setLoading(false));
   }, [params.lessonId]);
 
+  async function decide(id:string, decision:"admit"|"deny") {
+    try {
+      await apiRequest("/classrooms/public-lessons/" + params.lessonId + "/waiting-room/" + id + "/decision/", {
+        method:"POST", body:JSON.stringify({host_code:hostCode, decision}),
+      });
+      await refreshQueue(hostCode);
+    } catch (err) {
+      setQueueMessage(err instanceof Error ? err.message : "Could not update the waiting room.");
+    }
+  }
+
   return (
     <>
       <SiteHeader />
