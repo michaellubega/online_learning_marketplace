@@ -78,8 +78,8 @@ class LessonListCreateView(generics.ListCreateAPIView):
         lessons = LiveLesson.objects.filter(status=LiveLesson.Status.SCHEDULED)
         if user.role == "student" and user_has_subscription_access(user):
             return lessons.select_related("subject", "teacher")
-        enrolled = SubjectEnrolment.objects.filter(student=user, status=SubjectEnrolment.Status.ACTIVE).values_list("subject_id", flat=True)
-        return lessons.filter(Q(is_free=True) | Q(subject_id__in=enrolled)).select_related("subject", "teacher")
+        # Paid lessons are unlocked only by an active subscription or VIP access.
+        return lessons.filter(is_free=True).select_related("subject", "teacher")
     def perform_create(self, serializer):
         user = self.request.user
         if user.role != "lecturer" or not SubjectTeachingAssignment.objects.filter(lecturer=user, subject_id=serializer.validated_data["subject"].id).exists():
@@ -98,11 +98,9 @@ class LessonJoinTokenView(APIView):
             return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
         user = request.user
         is_teacher = user.pk == lesson.teacher_id and SubjectTeachingAssignment.objects.filter(lecturer=user, subject=lesson.subject).exists()
-        is_student = (
-            lesson.is_free
-            or user_has_subscription_access(user)
-            or SubjectEnrolment.objects.filter(student=user, subject=lesson.subject, status=SubjectEnrolment.Status.ACTIVE).exists()
-        )
+        # Free lessons are open to every authenticated student; paid lessons
+        # require an active subscription or VIP entitlement.
+        is_student = user.role == "student" and (lesson.is_free or user_has_subscription_access(user))
         if not (is_teacher or is_student or user.is_staff):
             raise PermissionDenied("You must be the assigned teacher or have an active enrolment to join.")
         now = timezone.now()
