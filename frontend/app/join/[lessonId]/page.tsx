@@ -55,7 +55,7 @@ export default function GuestLessonJoinPage() {
     } finally {setSending(false);}
   }
 
-  return <><SiteHeader/><main className="page-shell">
+  return <>{!connection && <SiteHeader/>}<main className={connection ? "zoom-page-shell" : "page-shell"}>
     <div className="page-kicker">SCIENCE HUB · GUEST ACCESS</div>
     {connection ? <>
       <h1 className="page-title">{connection.lesson.title}</h1><p className="page-lead">{connection.lesson.subject_name} · You have been admitted.</p>
@@ -72,5 +72,5 @@ export default function GuestLessonJoinPage() {
       {error && <p className="notice">{error}</p>}
       <p className="muted" style={{marginTop:18}}><Link href="/">Return to Science Hub</Link></p>
     </section>}
-  </main><SiteFooter/></>;
+  </main>{!connection && <SiteFooter/>}</>;
 }
