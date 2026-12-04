@@ -21,7 +21,7 @@ Uganda-first multi-lecturer marketplace for live online education.
 - Docker Compose development environment
 - Product, architecture and implementation documentation
 
-Marketplace catalogue, lecturer onboarding workflow, payment gateway integrations, meeting authorization and finance ledger are future milestones. This repository is not production-ready yet.
+The lecturer application and manual approval workflow is now included. Marketplace catalogue, payment gateway integrations, meeting authorization and finance ledger remain future milestones. This repository is not production-ready yet.
 
 ## Run locally with Docker
 1. Install Docker Desktop or Docker Engine with Compose.
@@ -36,6 +36,17 @@ Frontend: http://localhost:3000
 Backend: http://localhost:8000  
 Swagger API docs: http://localhost:8000/api/schema/swagger-ui/  
 Django admin: http://localhost:8000/admin/
+
+## Lecturer onboarding API
+- `POST /api/v1/lecturers/applications/me/` — submit an application as multipart form data.
+- `GET /api/v1/lecturers/applications/me/` — view your application status.
+- `GET /api/v1/lecturers/applications/` — staff-only application queue.
+- `POST /api/v1/lecturers/applications/{application_id}/review/` — staff-only approval or rejection.
+- `GET /api/v1/lecturers/profile/me/` — retrieve the approved lecturer profile.
+
+Required application fields: `first_name`, `last_name`, `headline`, `biography`, `expertise`, `highest_qualification`, `years_experience`, `document_type` and `verification_document`. Documents must be PDF/JPG/PNG and no larger than 5 MB. Rejected applicants may correct and resubmit. The account remains a student until staff approval.
+
+Verification uploads are stored in a private server directory outside public media. Production deployment must keep that directory inaccessible to the public and provide protected backup/retention handling.
 
 ## Initial API
 - `POST /api/v1/auth/register/`
