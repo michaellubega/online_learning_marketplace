@@ -53,6 +53,13 @@ export default function ClassroomPage() {
       .finally(() => setLoading(false));
   }, [params.lessonId]);
 
+  useEffect(() => {
+    if (!showQueue || !hostCode.trim()) return;
+    refreshQueue(hostCode);
+    const timer = window.setInterval(() => refreshQueue(hostCode), 4000);
+    return () => window.clearInterval(timer);
+  }, [showQueue, hostCode, params.lessonId]);
+
   async function decide(id:string, decision:"admit"|"deny") {
     try {
       await apiRequest("/classrooms/public-lessons/" + params.lessonId + "/waiting-room/" + id + "/decision/", {
