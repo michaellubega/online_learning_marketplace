@@ -6,9 +6,9 @@ from django.core.management import call_command
 from django.db import connection
 from django.core.wsgi import get_wsgi_application
 
-# Render's configured Docker command launches Gunicorn directly, bypassing
-# backend/entrypoint.sh. Initialise the schema here so every deployment gets
-# the database ready before the API starts serving requests.
+# Render's configured Docker command launches Gunicorn directly, so the image
+# entrypoint is not executed. Build and apply the app migrations before the
+# API starts accepting requests.
 def initialise_database():
     lock_acquired = False
     try:
@@ -17,7 +17,15 @@ def initialise_database():
                 cursor.execute("SELECT pg_advisory_lock(918273645)")
             lock_acquired = True
 
-        call_command("migrate", run_syncdb=True, interactive=False, verbosity=1)
+        call_command(
+            "makemigrations",
+            "accounts",
+            "lecturers",
+            "classrooms",
+            interactive=False,
+            verbosity=1,
+        )
+        call_command("migrate", interactive=False, verbosity=1)
         call_command("seed_science_hub_orientation", verbosity=1)
     finally:
         if lock_acquired:
