@@ -30,7 +30,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const participants = useParticipants();
   const allTracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
   const [classroomView, setClassroomView] = useState<"teacher_only"|"everyone">("teacher_only");
-  const visibleTracks = role === "teacher" || classroomView === "everyone" ? allTracks : allTracks.filter(track => track.participant.isLocal || track.participant.identity === teacherIdentity);
+  const visibleTracks = role === "teacher" || classroomView === "everyone" ? allTracks : allTracks.filter(track => track.participant.identity === teacherIdentity);
   const [panel, setPanel] = useState<"reactions"|"info"|"participants"|null>(null);
   const [waiting, setWaiting] = useState<Array<{id:string;name:string}>>([]);
   const [moderationMessage,setModerationMessage] = useState("");
@@ -58,6 +58,8 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     if (role !== "teacher") return;
     const publishMode = () => room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"sciencehub-classroom-view",value:classroomView})), {reliable:true});
     void publishMode().catch(()=>{});
+    room.on(RoomEvent.ParticipantConnected, publishMode);
+    return () => { room.off(RoomEvent.ParticipantConnected, publishMode); };
   }, [room, role, classroomView]);
 
   async function changeClassroomView(value:"teacher_only"|"everyone") {
