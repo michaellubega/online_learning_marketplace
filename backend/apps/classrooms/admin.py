@@ -1,30 +1,79 @@
 from django.contrib import admin
-from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLesson, LiveMeeting, LessonAttendance, WaitingRoomEntry
+
+from .models import (
+    LessonAttendance,
+    LiveLesson,
+    LiveMeeting,
+    Subject,
+    SubjectEnrolment,
+    WaitingRoomEntry,
+)
+
 
 @admin.register(Subject)
 class SubjectAdmin(admin.ModelAdmin):
-    list_display = ("name", "code", "level", "is_active")
+    list_display = ("name", "code", "level", "is_active", "created_at")
     list_filter = ("level", "is_active")
-    search_fields = ("name", "code")
+    search_fields = ("name", "code", "description")
+    ordering = ("name",)
+    list_editable = ("is_active",)
+    list_per_page = 30
 
-@admin.register(SubjectTeachingAssignment)
-class AssignmentAdmin(admin.ModelAdmin):
-    list_display = ("subject", "lecturer", "assigned_at")
-    search_fields = ("subject__name", "lecturer__email")
 
 @admin.register(SubjectEnrolment)
 class EnrolmentAdmin(admin.ModelAdmin):
     list_display = ("student", "subject", "status", "enrolled_at")
-    list_filter = ("status", "subject")
-    search_fields = ("student__email", "subject__name")
+    list_filter = ("status", "subject", "enrolled_at")
+    search_fields = ("student__email", "student__phone_number", "subject__name")
+    autocomplete_fields = ("student", "subject")
+    date_hierarchy = "enrolled_at"
+    list_per_page = 30
+
 
 @admin.register(LiveLesson)
 class LiveLessonAdmin(admin.ModelAdmin):
-    list_display = ("title", "subject", "teacher", "starts_at", "duration_minutes", "status")
-    list_filter = ("status", "subject")
-    search_fields = ("title", "teacher__email")
+    list_display = (
+        "title",
+        "subject",
+        "teacher",
+        "starts_at",
+        "duration_minutes",
+        "status",
+        "is_free",
+        "is_public",
+    )
+    list_filter = ("status", "subject", "is_free", "is_public", "starts_at")
+    search_fields = ("title", "description", "teacher__email", "subject__name")
+    autocomplete_fields = ("subject", "teacher")
+    date_hierarchy = "starts_at"
+    list_editable = ("status", "is_free", "is_public")
+    list_per_page = 30
 
-admin.site.register(LiveMeeting)
-admin.site.register(LessonAttendance)
 
-admin.site.register(WaitingRoomEntry)
+@admin.register(LiveMeeting)
+class LiveMeetingAdmin(admin.ModelAdmin):
+    list_display = ("lesson", "provider", "room_name", "status", "created_at", "ended_at")
+    list_filter = ("provider", "status", "created_at")
+    search_fields = ("lesson__title", "room_name")
+    readonly_fields = ("created_at",)
+    list_per_page = 30
+
+
+@admin.register(LessonAttendance)
+class LessonAttendanceAdmin(admin.ModelAdmin):
+    list_display = ("lesson", "user", "first_joined_at", "last_seen_at", "join_count")
+    list_filter = ("first_joined_at", "lesson__subject")
+    search_fields = ("lesson__title", "user__email", "user__phone_number")
+    autocomplete_fields = ("lesson", "user")
+    date_hierarchy = "first_joined_at"
+    list_per_page = 50
+
+
+@admin.register(WaitingRoomEntry)
+class WaitingRoomEntryAdmin(admin.ModelAdmin):
+    list_display = ("participant_name", "lesson", "status", "requested_at", "decided_at")
+    list_filter = ("status", "requested_at", "lesson__subject")
+    search_fields = ("participant_name", "participant_identity", "lesson__title")
+    readonly_fields = ("id", "participant_identity", "requested_at", "decided_at")
+    date_hierarchy = "requested_at"
+    list_per_page = 30
