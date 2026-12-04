@@ -41,7 +41,7 @@ class PublicLessonJoinView(APIView):
         server_url, key, secret = os.getenv("LIVEKIT_URL"), os.getenv("LIVEKIT_API_KEY"), os.getenv("LIVEKIT_API_SECRET")
         if not all((server_url, key, secret)):
             raise RuntimeError("LiveKit is not configured.")
-        grants = api.VideoGrants(room_join=True, room=meeting.room_name, can_publish=True, can_subscribe=True, can_publish_data=True, room_admin=host)
+        grants = api.VideoGrants(room_join=True, room=meeting.room_name, can_publish=host, can_subscribe=True, can_publish_data=True, room_admin=host)
         token = api.AccessToken(key, secret).with_identity(identity).with_name(name).with_grants(grants).to_jwt()
         return {"provider":"livekit","server_url":server_url,"room_name":meeting.room_name,"token":token,"role":"host" if host else "student","lesson":LiveLessonSerializer(lesson).data}
     def post(self, request, lesson_id):
