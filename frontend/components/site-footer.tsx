@@ -8,7 +8,7 @@ export default function SiteFooter(){
  return <footer className="site-footer"><div className="footer-inner">
   <Link className="brand footer-brand" href="/"><span className="brand-mark">L</span><span className="brand-name">LiveLearn</span></Link>
   <p>Live learning, led by people who know their subject.</p>
-  <div className="footer-links"><Link href="/courses">Explore classes</Link>{!signedIn&&<Link href="/login">Sign in</Link>}</div>
+  <div className="footer-links"><Link href="/courses">Explore classes</Link><a href="https://github.com/michaellubega/online_learning_marketplace/releases/latest/download/LiveLearn-Android.apk">Download Android app</a>{!signedIn&&<Link href="/login">Sign in</Link>}</div>
   <small>© {new Date().getFullYear()} LiveLearn.</small>
  </div></footer>;
 }
