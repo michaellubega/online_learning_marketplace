@@ -61,7 +61,8 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const activeSpeakerTracks = activeSpeakerIdentity
     ? visibleTracks.filter(track => track.participant.identity === activeSpeakerIdentity)
     : [];
-  const stageTracks = activeSpeakerTracks.length ? activeSpeakerTracks : visibleTracks;
+  const screenShareTracks = visibleTracks.filter(track => track.source === Track.Source.ScreenShare);
+  const stageTracks = screenShareTracks.length ? screenShareTracks : activeSpeakerTracks.length ? activeSpeakerTracks : visibleTracks;
   const [panel, setPanel] = useState<"reactions"|"info"|"participants"|null>(null);
   const [waiting, setWaiting] = useState<Array<{id:string;name:string}>>([]);
   const [waitingLoading, setWaitingLoading] = useState(false);
@@ -71,8 +72,8 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const [cameraOn,setCameraOn] = useState(true);
   const [screenShareOn,setScreenShareOn] = useState(false);
   const [screenShareNoticeVisible,setScreenShareNoticeVisible] = useState(true);
-  // Detect the real browser API; Android Chrome may not expose screen capture.
-  const screenShareSupported = typeof window !== "undefined" && window.isSecureContext && typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
+  // Android app uses native MediaProjection; browsers use getDisplayMedia.
+  const screenShareSupported = typeof window !== "undefined" && ((role === "teacher" && Boolean(window.LiveLearnNative)) || (window.isSecureContext && typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function"));
   const [reaction, setReaction] = useState("");
   const [toast, setToast] = useState("");
   const [privateMessages,setPrivateMessages] = useState<Array<{id:string;from:string;text:string}>>([]);
