@@ -8,10 +8,24 @@ from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLesson, LessonAttendance, WaitingRoomEntry
+from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLesson, LiveMeeting, LessonAttendance, WaitingRoomEntry
 from .serializers import SubjectSerializer, LiveLessonSerializer
 from .services import create_or_get_meeting, issue_livekit_token, issue_livekit_guest_token, remove_livekit_participant, set_livekit_participant_publish_permission
 from apps.payments.services import user_has_subscription_access
+
+
+def _complete_expired_lessons():
+    """Close scheduled lessons at their exact configured end time."""
+    now = timezone.now()
+    expired_ids = []
+    for lesson in LiveLesson.objects.filter(status=LiveLesson.Status.SCHEDULED).only("id", "starts_at", "duration_minutes").iterator():
+        if lesson.ends_at <= now:
+            expired_ids.append(lesson.id)
+    if expired_ids:
+        LiveLesson.objects.filter(id__in=expired_ids, status=LiveLesson.Status.SCHEDULED).update(status=LiveLesson.Status.COMPLETED)
+        LiveMeeting.objects.filter(lesson_id__in=expired_ids, status=LiveMeeting.Status.CREATED).update(
+            status=LiveMeeting.Status.ENDED, ended_at=now
+        )
 
 class SubjectListView(generics.ListAPIView):
     serializer_class = SubjectSerializer
@@ -22,18 +36,22 @@ class PublicLessonListView(generics.ListAPIView):
     serializer_class = LiveLessonSerializer
     permission_classes = [permissions.AllowAny]
     def get_queryset(self):
+        _complete_expired_lessons()
         return LiveLesson.objects.filter(is_public=True, is_free=True, status=LiveLesson.Status.SCHEDULED).filter(Q(is_general_meeting=True) | Q(starts_at__date=timezone.localdate())).select_related("subject", "teacher")
 
 class PublicLessonJoinView(APIView):
     permission_classes = [permissions.AllowAny]
     def _lesson(self, lesson_id):
+        _complete_expired_lessons()
         return LiveLesson.objects.select_related("subject", "teacher").filter(id=lesson_id, is_public=True, is_free=True, status=LiveLesson.Status.SCHEDULED).first()
     def _connection(self, lesson, identity, name, host=False):
         now = timezone.now()
         # Public free sessions may be opened early by the host on the scheduled Kampala date.
         # This lets the host start the room before the advertised start time without changing the timetable.
         same_local_day = timezone.localdate(now) == timezone.localdate(lesson.starts_at)
-        if not lesson.is_general_meeting and ((now < lesson.starts_at - timedelta(minutes=15) and not same_local_day) or now > lesson.ends_at + timedelta(minutes=30)):
+        if now >= lesson.ends_at:
+            raise PermissionDenied("This lesson has ended. Its classroom link is no longer available.")
+        if not lesson.is_general_meeting and now < lesson.starts_at - timedelta(minutes=15) and not same_local_day:
             raise PermissionDenied("This free lesson is not within its joining window.")
         meeting = create_or_get_meeting(lesson)
         from livekit import api
@@ -70,6 +88,7 @@ class LessonListCreateView(generics.ListCreateAPIView):
     serializer_class = LiveLessonSerializer
     permission_classes = [permissions.IsAuthenticated]
     def get_queryset(self):
+        _complete_expired_lessons()
         user = self.request.user
         if user.is_staff or user.role == "admin":
             return LiveLesson.objects.select_related("subject", "teacher")
@@ -99,6 +118,7 @@ class LessonListCreateView(generics.ListCreateAPIView):
 class LessonJoinTokenView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     def post(self, request, lesson_id):
+        _complete_expired_lessons()
         lesson = LiveLesson.objects.select_related("subject", "teacher").filter(id=lesson_id, status=LiveLesson.Status.SCHEDULED).first()
         if not lesson:
             return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
@@ -113,7 +133,10 @@ class LessonJoinTokenView(APIView):
         if not (is_teacher or is_student or user.is_staff):
             raise PermissionDenied("You must be this lesson's teacher or have an active subscription/VIP entitlement to join.")
         now = timezone.now()
-        if not lesson.is_general_meeting and (now < lesson.starts_at - timedelta(minutes=15) or now > lesson.ends_at + timedelta(minutes=30)):
+        if now >= lesson.ends_at:
+            _complete_expired_lessons()
+            raise PermissionDenied("This lesson has ended. Its classroom link is no longer available.")
+        if not lesson.is_general_meeting and now < lesson.starts_at - timedelta(minutes=15):
             raise PermissionDenied("This classroom is not within its scheduled join window.")
         try:
             meeting = create_or_get_meeting(lesson)
@@ -140,8 +163,9 @@ class PublicWaitingRoomRequestView(APIView):
         lesson = PublicLessonJoinView()._lesson(lesson_id)
         if not lesson:
             return Response({"detail": "Free lesson not found."}, status=status.HTTP_404_NOT_FOUND)
-        if not lesson.is_general_meeting and timezone.now() > lesson.ends_at + timedelta(minutes=30):
-            raise PermissionDenied("This lesson's waiting room is closed.")
+        if timezone.now() >= lesson.ends_at:
+            _complete_expired_lessons()
+            raise PermissionDenied("This lesson has ended. Its waiting room is closed.")
         name = str(request.data.get("name", "")).strip()[:120] or "Student"
         entry = WaitingRoomEntry.objects.create(
             lesson=lesson, participant_identity="guest-" + uuid.uuid4().hex[:20],
@@ -153,6 +177,7 @@ class PublicWaitingRoomRequestView(APIView):
 class PublicWaitingRoomStatusView(APIView):
     permission_classes = [permissions.AllowAny]
     def get(self, request, lesson_id, request_id):
+        _complete_expired_lessons()
         entry = WaitingRoomEntry.objects.select_related("lesson").filter(id=request_id, lesson_id=lesson_id).first()
         if not entry:
             return Response({"detail": "Waiting room request not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -202,6 +227,7 @@ class PublicWaitingRoomDecisionView(APIView):
 class TeacherWaitingRoomQueueView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     def get(self, request, lesson_id):
+        _complete_expired_lessons()
         lesson = LiveLesson.objects.filter(id=lesson_id).first()
         if not lesson:
             return Response({"detail":"Lesson not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -213,6 +239,7 @@ class TeacherWaitingRoomQueueView(APIView):
 class TeacherWaitingRoomDecisionView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     def post(self, request, lesson_id, request_id):
+        _complete_expired_lessons()
         lesson = LiveLesson.objects.filter(id=lesson_id).first()
         if not lesson:
             return Response({"detail":"Lesson not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -232,6 +259,7 @@ class TeacherWaitingRoomDecisionView(APIView):
 class TeacherMoveParticipantToWaitingRoomView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     def post(self, request, lesson_id):
+        _complete_expired_lessons()
         lesson = LiveLesson.objects.select_related("teacher").filter(id=lesson_id, status=LiveLesson.Status.SCHEDULED).first()
         if not lesson:
             return Response({"detail":"Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
@@ -264,6 +292,7 @@ class TeacherMoveParticipantToWaitingRoomView(APIView):
 class TeacherSpeakingPermissionView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     def post(self, request, lesson_id):
+        _complete_expired_lessons()
         lesson = LiveLesson.objects.filter(id=lesson_id, status=LiveLesson.Status.SCHEDULED).first()
         if not lesson:
             return Response({"detail":"Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
