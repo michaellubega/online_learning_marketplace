@@ -45,11 +45,13 @@ def initialise_database():
         # This app's existing production tables predate formal migrations.
         # Ensure newly introduced moderation tables are created even when
         # makemigrations reports no migration-state changes in the deployed image.
-        from apps.classrooms.models import WaitingRoomEntry
+        from apps.classrooms.models import WaitingRoomEntry, ClassroomMessage
         existing_tables = set(connection.introspection.table_names())
-        if WaitingRoomEntry._meta.db_table not in existing_tables:
-            with connection.schema_editor() as schema_editor:
-                schema_editor.create_model(WaitingRoomEntry)
+        for model in (WaitingRoomEntry, ClassroomMessage):
+            if model._meta.db_table not in existing_tables:
+                with connection.schema_editor() as schema_editor:
+                    schema_editor.create_model(model)
+                existing_tables.add(model._meta.db_table)
 
         # Remove the retired public orientation lesson from existing databases.
         # This is deliberately targeted so ordinary lessons and General Meetings remain untouched.
