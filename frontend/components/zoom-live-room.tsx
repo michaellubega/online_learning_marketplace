@@ -64,6 +64,13 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const screenShareSupported = typeof window !== "undefined" && window.isSecureContext && typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
   const [reaction, setReaction] = useState("");
   const [toast, setToast] = useState("");
+  const [privateMessages,setPrivateMessages] = useState<Array<{id:string;from:string;text:string}>>([]);
+  const [handRaises,setHandRaises] = useState<Array<{identity:string;name:string}>>([]);
+  const [messageDraft,setMessageDraft] = useState("");
+  const [announcementDraft,setAnnouncementDraft] = useState("");
+  const [announcements,setAnnouncements] = useState<Array<{id:string;from:string;text:string}>>([]);
+  const [handRaised,setHandRaised] = useState(false);
+  const [messageStatus,setMessageStatus] = useState("");
 
   useEffect(() => {
     const onData = (payload: Uint8Array, participant?: Participant) => {
@@ -87,6 +94,24 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
           if (participant?.identity !== teacherIdentity || (message.value !== "teacher_only" && message.value !== "everyone")) return;
           setClassroomView(message.value);
           return;
+        }
+        if (message?.type === "livelearn-private-message" && role === "teacher" && typeof message.text === "string" && participant) {
+          setPrivateMessages(prev=>[{id:String(Date.now())+participant.identity,from:participant.name||participant.identity,text:message.text},...prev].slice(0,50));
+          setToast("Private message from "+(participant.name||"a learner"));
+          window.setTimeout(()=>setToast(""),3000);
+          return;
+        }
+        if (message?.type === "livelearn-hand-raise" && role === "teacher" && participant) {
+          setHandRaises(prev=>message.raised?(prev.some(x=>x.identity===participant.identity)?prev:[...prev,{identity:participant.identity,name:participant.name||participant.identity}]):prev.filter(x=>x.identity!==participant.identity));
+          if(message.raised){setToast((participant.name||"A learner")+" raised a hand");window.setTimeout(()=>setToast(""),3000);}
+          return;
+        }
+        if (message?.type === "livelearn-hand-ack" && role === "student") {
+          setHandRaised(false);setToast("The host acknowledged your hand.");window.setTimeout(()=>setToast(""),3000);return;
+        }
+        if (message?.type === "livelearn-announcement" && role === "student" && typeof message.text === "string") {
+          setAnnouncements(prev=>[{id:String(Date.now()),from:"Host",text:message.text},...prev].slice(0,20));
+          setToast("Host announcement: "+message.text);window.setTimeout(()=>setToast(""),5000);return;
         }
         if (message?.type === "sciencehub-reaction" && typeof message.value === "string") {
           setReaction(message.value);
@@ -163,6 +188,36 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     catch { setToast("Could not update the classroom view."); }
   }
 
+  async function sendPrivateMessage() {
+    const text=messageDraft.trim();if(!text)return;
+    try {
+      if(room.state!=="connected")throw new Error("You are not connected. Rejoin and try again.");
+      await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"livelearn-private-message",text})),{reliable:true,destinationIdentities:[teacherIdentity]});
+      setMessageDraft("");setMessageStatus("Message sent privately to the host.");
+    } catch(err){setMessageStatus(err instanceof Error?err.message:"Could not send your message.");}
+  }
+  async function raiseOrLowerHand() {
+    try {
+      if(room.state!=="connected")throw new Error("You are not connected. Rejoin and try again.");
+      const next=!handRaised;
+      await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"livelearn-hand-raise",raised:next})),{reliable:true,destinationIdentities:[teacherIdentity]});
+      setHandRaised(next);setToast(next?"Your hand is raised. The host has been notified.":"You lowered your hand.");window.setTimeout(()=>setToast(""),2600);
+    } catch(err){setToast(err instanceof Error?err.message:"Could not update your hand.");}
+  }
+  async function acknowledgeHand(identity:string) {
+    try {await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"livelearn-hand-ack"})),{reliable:true,destinationIdentities:[identity]});setHandRaises(prev=>prev.filter(x=>x.identity!==identity));}
+    catch{setToast("Could not acknowledge that hand raise.");}
+  }
+  async function sharePrivateMessage(item:{id:string;from:string;text:string}) {
+    try {await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"livelearn-announcement",text:item.from+": "+item.text})),{reliable:true});setToast("Message shared with everyone.");window.setTimeout(()=>setToast(""),2500);}
+    catch{setToast("Could not share the message.");}
+  }
+  async function sendAnnouncement() {
+    const text=announcementDraft.trim();if(!text)return;
+    try {await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"livelearn-announcement",text})),{reliable:true});setAnnouncementDraft("");setToast("Announcement sent to everyone.");window.setTimeout(()=>setToast(""),2500);}
+    catch{setToast("Could not send the announcement.");}
+  }
+
   async function sendReaction(value:string) {
     try {
       if (room.state !== "connected") {
@@ -228,6 +283,14 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       .zoom-primary-controls{display:flex;align-items:center;gap:6px;flex:0 0 auto;white-space:nowrap}
       .zoom-primary-controls button{width:38px;height:38px;min-width:38px;padding:0;display:grid;place-items:center;border:1px solid #555d69;border-radius:10px;background:#303640;color:#fff;cursor:pointer}
       .zoom-primary-controls button.zoom-control-active{background:#6901e7;border-color:#6901e7}
+      .zoom-hand-count{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-left:4px;padding:0 4px;border-radius:99px;background:#e34b62;color:white;font-size:10px;font-weight:800}
+      .zoom-host-inbox,.zoom-host-announcement,.zoom-hand-raises,.zoom-student-announcements{display:grid;gap:10px;margin-top:18px}
+      .zoom-host-inbox h3,.zoom-host-announcement h3,.zoom-hand-raises h3,.zoom-student-announcements h3{margin:0;color:#fff;font-size:14px}
+      .zoom-host-announcement textarea,.zoom-private-message-input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #4a5260;border-radius:10px;background:#20252d;color:#fff;font:inherit;resize:vertical}
+      .zoom-host-announcement button{min-height:38px;padding:0 14px;border:0;border-radius:9px;background:#6901e7;color:#fff;font-weight:800}
+      .zoom-host-announcement button:disabled,.zoom-copy-link:disabled{opacity:.5;cursor:not-allowed}
+      .zoom-student-announcements>div{padding:10px;border:1px solid #424a56;border-radius:10px;background:#292e36}
+      .zoom-student-announcements p{margin:5px 0 0;color:#d8dee8;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
       .zoom-primary-controls button.zoom-control-off{background:#b52f45;border-color:#b52f45}
       .zoom-primary-controls button.zoom-control-leave{width:auto;min-width:62px;padding:0 12px;background:#b52f45;border-color:#b52f45;font-weight:700}
       .zoom-primary-controls svg{width:18px;height:18px}
@@ -272,7 +335,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         {role==="student" && <span className="zoom-view-mode-label">{classroomView==="teacher_only"?"Teacher view":"Group view"}</span>}
         <span className="zoom-participant-count">♧ {participants.length}</span>
         <button type="button" onClick={onToggleFullscreen} aria-label={isFullscreen?"Exit fullscreen":"Enter fullscreen"} title={isFullscreen?"Exit fullscreen":"Enter fullscreen"}>{isFullscreen?"⤢":"⛶"}</button>
-        {role==="teacher" && <button type="button" onClick={()=>{setPanel(panel==="participants"?null:"participants");loadWaitingRoom();}} aria-label="Manage participants">♧</button>}
+        {role==="teacher" && <button type="button" onClick={()=>{setPanel(panel==="participants"?null:"participants");loadWaitingRoom();}} aria-label="Manage participants">♧{handRaises.length>0 && <span className="zoom-hand-count">{handRaises.length}</span>}</button>}
         {role==="teacher" ? <button type="button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Meeting information">ⓘ</button> : <button type="button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Type a message to the host" title="Message the host">✉</button>}
       </div>
     </div>
@@ -286,7 +349,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     </div>
 
     <div className="zoom-quick-reaction" aria-label="Quick reactions">
-      {role === "student" && <button type="button" className="zoom-hand-button" onClick={()=>sendReaction("✋")}>✋ <span>Raise hand</span></button>}
+      {role === "student" && <button type="button" className="zoom-hand-button" onClick={raiseOrLowerHand}>{handRaised?"✋ Lower hand":"✋ Raise hand"}</button>}
       {["🎉","👍","❤️","😂","😮"].map(value=><button type="button" key={value} onClick={()=>sendReaction(value)} aria-label={"Send "+value}>{value}</button>)}
       <button type="button" onClick={()=>setPanel(panel==="reactions"?null:"reactions")} aria-label="More reactions">•••</button>
     </div>
@@ -311,6 +374,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         <button type="button" className="zoom-sheet-close" onClick={()=>setPanel(null)}>×</button>
         <h2>Participants · {participants.length}</h2>
         <p className="zoom-moderation-help">Invite a learner to discuss to give them microphone and camera access. Their voice and video will then be available to the class. You can end their turn at any time.</p>
+        {handRaises.length>0 && <div className="zoom-hand-raises"><h3>Raised hands · {handRaises.length}</h3>{handRaises.map(item=><div className="zoom-moderation-row" key={item.identity}><span><strong>{item.name}</strong><small style={{display:"block",opacity:.7,marginTop:3}}>Requested to speak</small></span><div><button type="button" onClick={()=>acknowledgeHand(item.identity)}>Acknowledge</button><button type="button" onClick={()=>setSpeakingPermission(item.identity,true)}>Invite to discuss</button></div></div>)}</div>}
         <div className="zoom-moderation-list">
           {participants.filter(p=>!p.isLocal).map(p=><div className="zoom-moderation-row" key={p.identity}>
             <span><strong>{p.name||p.identity}</strong><small style={{display:"block",opacity:.7,marginTop:3}}>{speakerPermissions[p.identity]?"Participating · mic and camera enabled":"Listening · mic and camera locked"}</small></span><div><button type="button" onClick={()=>setSpeakingPermission(p.identity,!speakerPermissions[p.identity])}>{speakerPermissions[p.identity]?"End discussion":"Invite to discuss"}</button><button type="button" onClick={()=>moveToWaitingRoom({identity:p.identity,name:p.name})}>Move to waiting room</button></div>
@@ -319,6 +383,10 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         </div>
         <div className="zoom-waiting-header"><div><h3 className="zoom-waiting-heading">Waiting room</h3><p>{waiting.length} {waiting.length===1?"person":"people"} waiting to join</p></div><button type="button" className="zoom-refresh-waiting" onClick={loadWaitingRoom} disabled={waitingLoading} aria-label="Refresh waiting room" title="Refresh waiting room"><span className={waitingLoading?"is-spinning":""}>↻</span></button></div>
         {waitingLoading && waiting.length===0 ? <div className="zoom-waiting-empty">Checking for people waiting…</div> : waiting.length===0 ? <div className="zoom-waiting-empty"><span className="zoom-waiting-empty-icon">✓</span><strong>No one is waiting</strong><small>New join requests will appear here.</small></div> : <div className="zoom-waiting-list">{waiting.map(entry=><div className="zoom-waiting-card" key={entry.id}><div className="zoom-waiting-person"><span className="zoom-waiting-avatar">{(entry.name||"P").trim().charAt(0).toUpperCase()}</span><div><strong>{entry.name||"Participant"}</strong><small>Waiting for approval</small></div></div><div className="zoom-waiting-actions"><button type="button" className="zoom-waiting-admit" onClick={()=>decideWaiting(entry.id,"admit")}>Admit</button><button type="button" className="zoom-waiting-remove" onClick={()=>decideWaiting(entry.id,"deny")}>Remove</button></div></div>)}</div>}
+        <div className="zoom-host-inbox"><h3>Private messages · {privateMessages.length}</h3>
+          {privateMessages.length===0?<p className="muted">Private messages from learners will appear here.</p>:privateMessages.map(item=><div className="zoom-moderation-row" key={item.id}><span><strong>{item.from}</strong><small style={{display:"block",marginTop:4,whiteSpace:"normal"}}>{item.text}</small></span><div><button type="button" onClick={()=>sharePrivateMessage(item)}>Share with class</button></div></div>)}
+        </div>
+        <div className="zoom-host-announcement"><h3>Announcement to everyone</h3><textarea value={announcementDraft} onChange={event=>setAnnouncementDraft(event.target.value)} placeholder="Write an announcement for all participants…" rows={3}/><button type="button" onClick={sendAnnouncement} disabled={!announcementDraft.trim()}>Send announcement</button></div>
         {moderationMessage && <p className="zoom-moderation-message" role="status">{moderationMessage}</p>}
       </section>
     </div>}
@@ -327,6 +395,13 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       <section className="zoom-sheet zoom-info-sheet" onClick={event=>event.stopPropagation()}>
         <div className="zoom-sheet-handle" />
         <button type="button" className="zoom-sheet-close" onClick={()=>setPanel(null)}>×</button>
+        {role==="student" ? <>
+          <h2>Message the host</h2><p className="zoom-moderation-help">Your message is private and visible only to the host.</p>
+          <textarea className="zoom-private-message-input" value={messageDraft} onChange={event=>setMessageDraft(event.target.value)} placeholder="Type a message to the host…" rows={4} maxLength={1000}/>
+          <button type="button" className="zoom-copy-link" onClick={sendPrivateMessage} disabled={!messageDraft.trim()}>Send privately</button>
+          {messageStatus && <p role="status" className="zoom-moderation-message">{messageStatus}</p>}
+          {announcements.length>0 && <div className="zoom-student-announcements"><h3>Host announcements</h3>{announcements.map(item=><div key={item.id}><strong>{item.from}</strong><p>{item.text}</p></div>)}</div>}
+        </> : <>
         <h2>Meeting info</h2>
         <h3>{title}</h3>
         <button type="button" className="zoom-copy-link" onClick={copyMeetingLink}>Copy meeting link</button>
@@ -334,8 +409,9 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
           <dt>Subject</dt><dd>{subject}</dd>
           
           <dt>Participants</dt><dd>{participants.length}</dd>
-          <dt>Platform</dt><dd>Science Hub Live Classroom</dd>
+          <dt>Platform</dt><dd>LiveLearn Classroom</dd>
         </dl>
+        </>}
       </section>
     </div>}
   </>;
