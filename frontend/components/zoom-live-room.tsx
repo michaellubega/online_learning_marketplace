@@ -141,6 +141,16 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
           setClassroomView(message.value);
           return;
         }
+        if (message?.type === "livelearn-private-message" && role === "teacher" && typeof message.text === "string" && participant) {
+          setPrivateMessages(prev=>[{id:String(Date.now())+participant.identity,from:participant.name||participant.identity,text:message.text},...prev].slice(0,50));
+          setToast("Private message from "+(participant.name||"a learner"));
+          window.setTimeout(()=>setToast(""),3000);
+          return;
+        }
+        if (message?.type === "livelearn-announcement" && role === "student" && typeof message.text === "string") {
+          setAnnouncements(prev=>[{id:String(Date.now()),from:"Host",text:message.text},...prev].slice(0,20));
+          setToast("Host announcement: "+message.text);window.setTimeout(()=>setToast(""),5000);return;
+        }
         if (message?.type === "livelearn-hand-raise" && role === "teacher" && participant) {
           setHandRaises(prev=>message.raised?(prev.some(x=>x.identity===participant.identity)?prev:[...prev,{identity:participant.identity,name:participant.name||participant.identity}]):prev.filter(x=>x.identity!==participant.identity));
           if(message.raised){setToast((participant.name||"A learner")+" raised a hand");window.setTimeout(()=>setToast(""),3000);}
@@ -270,7 +280,19 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         method:"POST",body:JSON.stringify({kind:"private",text})
       },true);
       setMessageDraft("");setMessageStatus("Message delivered privately to the host.");
-    } catch(err){setMessageStatus(err instanceof Error?err.message:"Could not send your message.");}
+    } catch(err){
+      // Public guest learners may not have an account-backed session. Keep a
+      // session-only LiveKit fallback for them; signed-in users use saved messages.
+      try {
+        await room.localParticipant.publishData(
+          new TextEncoder().encode(JSON.stringify({type:"livelearn-private-message",text})),
+          {reliable:true,destinationIdentities:[teacherIdentity]}
+        );
+        setMessageDraft("");setMessageStatus("Sent privately to the host for this session.");
+      } catch {
+        setMessageStatus(err instanceof Error?err.message:"Could not send your message.");
+      }
+    }
   }
   async function raiseOrLowerHand() {
     try {
@@ -299,7 +321,17 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         method:"POST",body:JSON.stringify({kind:"announcement",text})
       },true);
       setAnnouncementDraft("");setToast("Announcement sent to everyone.");window.setTimeout(()=>setToast(""),2500);
-    } catch(err){setToast(err instanceof Error?err.message:"Could not send the announcement.");}
+    } catch(err){
+      try {
+        await room.localParticipant.publishData(
+          new TextEncoder().encode(JSON.stringify({type:"livelearn-announcement",text})),
+          {reliable:true}
+        );
+        setAnnouncementDraft("");setToast("Announcement sent to connected learners for this session.");
+      } catch {
+        setToast(err instanceof Error?err.message:"Could not send the announcement.");
+      }
+    }
   }
 
   async function sendReaction(value:string) {
