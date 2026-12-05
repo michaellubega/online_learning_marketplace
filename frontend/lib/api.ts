@@ -1,4 +1,4 @@
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "https://learning-marketplace-api-v2.onrender.com/api/v1").replace(/\/$/, "");
+const API_BASE = "/api/backend";
 
 export function getAccessToken() {
   if (typeof window === "undefined") return null;
