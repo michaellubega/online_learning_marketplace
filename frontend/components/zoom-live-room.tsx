@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   LiveKitRoom,
   VideoConference,
@@ -27,6 +28,7 @@ type Props = {
 
 function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherIdentity, onToggleFullscreen, isFullscreen }: Omit<Props,"serverUrl"|"token"> & {onToggleFullscreen:()=>void;isFullscreen:boolean}) {
   const room = useRoomContext();
+  const router = useRouter();
   const participants = useParticipants();
   const allTracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
   const [classroomView, setClassroomView] = useState<"teacher_only"|"everyone">("teacher_only");
@@ -158,6 +160,16 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     catch(err) { setModerationMessage(err instanceof Error?err.message:"Could not update waiting-room request."); }
   }
 
+  async function leaveClassroom() {
+    const confirmed = window.confirm("Leave this live classroom?");
+    if (!confirmed) return;
+    try {
+      await room.disconnect();
+    } finally {
+      router.push(role === "teacher" ? "/lecturer" : "/dashboard");
+    }
+  }
+
   async function copyMeetingLink() {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -178,6 +190,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         {role==="teacher" && <select aria-label="Learner screen mode" value={classroomView} onChange={event=>changeClassroomView(event.target.value as "teacher_only"|"everyone")} className="zoom-view-mode-select"><option value="teacher_only">Teacher only</option><option value="everyone">Show everyone</option></select>}
         {role==="student" && <><span className="zoom-view-mode-label">{classroomView==="teacher_only"?"Teacher view":"Group view"}</span><button type="button" disabled={!speakingAllowed} onClick={toggleStudentMicrophone} className="zoom-student-mic-button" title={!speakingAllowed?"The teacher has not opened discussion yet":microphoneOn?"Mute microphone":"Turn on microphone"}>{microphoneOn?"Mute mic":speakingAllowed?"Join discussion":"Mic locked"}</button></>}
         <button type="button" className="zoom-screen-share-button" disabled={!screenShareSupported || (role==="student" && !speakingAllowed)} onClick={toggleScreenShare} title={!screenShareSupported?"Screen capture is not available in this browser/device. Try desktop Chrome or Edge.":role==="student" && !speakingAllowed?"The teacher must allow participation first":screenShareOn?"Stop sharing screen":"Share your screen"}>{screenShareOn?"Stop sharing":screenShareSupported?"Share screen":"Screen share unavailable"}</button>
+        <button type="button" className="zoom-leave-button" onClick={leaveClassroom} title="Leave this live classroom">Leave</button>
         <span className="zoom-participant-count">♧ {participants.length}</span>
         <button type="button" onClick={onToggleFullscreen} aria-label={isFullscreen?"Exit fullscreen":"Enter fullscreen"} title={isFullscreen?"Exit fullscreen":"Enter fullscreen"}>{isFullscreen?"⤢":"⛶"}</button>
         {role==="teacher" && <button type="button" onClick={()=>{setPanel(panel==="participants"?null:"participants");loadWaitingRoom();}} aria-label="Manage participants">♧</button>}
