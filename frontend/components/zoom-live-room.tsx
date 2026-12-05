@@ -261,7 +261,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     try {
       await apiRequest(`/classrooms/lessons/${lessonId}/participants/speaking-permission/`,{method:"POST",body:JSON.stringify({participant_identity:identity,allow})},true);
       setSpeakerPermissions(prev=>({...prev,[identity]:allow}));
-      await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"sciencehub-speaking-permission",identity,allow})),{reliable:true});
+      await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"sciencehub-speaking-permission",identity,allow})),{reliable:true,destinationIdentities:[identity]});
       setToast(allow?"Learner may now participate.":"Learner microphone permission revoked.");
       window.setTimeout(()=>setToast(""),2200);
     } catch(err) { setToast(err instanceof Error?err.message:"Could not update speaking permission."); }
@@ -270,10 +270,24 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   async function requestDevicePermissions() {
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) throw new Error("Open this lesson using its secure HTTPS address.");
-      const stream = await navigator.mediaDevices.getUserMedia({audio:true,video:true});
-      stream.getTracks().forEach(track => track.stop());
+      // Request each device independently. A denied camera must not prevent
+      // microphone permission (or vice versa) from being granted.
+      const results = await Promise.allSettled([
+        navigator.mediaDevices.getUserMedia({audio:true}),
+        navigator.mediaDevices.getUserMedia({video:true})
+      ]);
+      let granted = 0;
+      results.forEach(result => {
+        if (result.status === "fulfilled") {
+          granted += 1;
+          result.value.getTracks().forEach(track => track.stop());
+        }
+      });
+      if (granted === 0) throw new Error("Neither device was granted. Check Android app permissions and browser site settings.");
       setDevicePermissionsReady(true);
-      setToast("Camera and microphone permissions are ready. The teacher can now invite you to speak.");
+      setToast(granted === 2
+        ? "Microphone and camera access are ready. They remain off until you accept an invitation."
+        : "One device was allowed. You can still join; check the denied device permission if needed.");
       window.setTimeout(() => setToast(""), 4500);
     } catch (err) {
       const detail = err instanceof Error ? err.message : "Permission was not granted.";
@@ -354,34 +368,44 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
 
   async function acceptSpeakingInvitation() {
     try {
-      if (!devicePermissionsReady) {
-        if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
-          throw new Error("Open this lesson using its secure HTTPS address.");
-        }
-        const permissionStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-        permissionStream.getTracks().forEach(track => track.stop());
-        setDevicePermissionsReady(true);
+      if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
+        throw new Error("Open this lesson using its secure HTTPS address.");
       }
-      // Only the learner's explicit tap starts local capture and publishing.
+      // The invitation was granted by the teacher on the server. The learner's
+      // tap is the explicit consent to publish. Try devices independently so
+      // one unavailable camera cannot disable a working microphone.
       setInvitationAccepted(true);
-      await room.localParticipant.setMicrophoneEnabled(true);
-      setMicrophoneOn(true);
-      await room.localParticipant.setCameraEnabled(true);
-      setCameraOn(true);
+      const outcomes = await Promise.allSettled([
+        room.localParticipant.setMicrophoneEnabled(true),
+        room.localParticipant.setCameraEnabled(true)
+      ]);
+      const micReady = outcomes[0].status === "fulfilled";
+      const cameraReady = outcomes[1].status === "fulfilled";
+      setMicrophoneOn(micReady && room.localParticipant.isMicrophoneEnabled);
+      setCameraOn(cameraReady && room.localParticipant.isCameraEnabled);
+      if (!micReady && !cameraReady) {
+        setInvitationAccepted(false);
+        throw new Error("Both devices were blocked. Check Android app permissions and Chrome site permissions, then try again.");
+      }
       setInvitationPending(false);
-      setToast("You joined the discussion. Your microphone and camera are on.");
+      setToast(micReady && cameraReady
+        ? "You joined the discussion. Your microphone and camera are on."
+        : micReady
+          ? "You joined with your microphone. Camera access was denied; check camera permissions."
+          : "You joined with your camera. Microphone access was denied; check microphone permissions.");
       window.setTimeout(() => setToast(""), 3500);
     } catch (err) {
       // If either device fails, stop both so a partially enabled learner
       // never remains live after the invitation flow reports an error.
-      await room.localParticipant.setMicrophoneEnabled(false).catch(() => {});
-      await room.localParticipant.setCameraEnabled(false).catch(() => {});
-      setMicrophoneOn(false);
-      setCameraOn(false);
-      setInvitationAccepted(false);
-      setInvitationPending(true);
+      // Preserve a successfully enabled device; the failed device can be
+      // retried from its own control after permissions are corrected.
+      setMicrophoneOn(room.localParticipant.isMicrophoneEnabled);
+      setCameraOn(room.localParticipant.isCameraEnabled);
+      const anyDeviceOn = room.localParticipant.isMicrophoneEnabled || room.localParticipant.isCameraEnabled;
+      setInvitationAccepted(anyDeviceOn);
+      setInvitationPending(!anyDeviceOn);
       const detail = err instanceof Error ? err.message : "Device permission was denied.";
-      setToast("Could not enable your devices: " + detail + ". Check browser permissions and try again.");
+      setToast("Device access issue: " + detail + ". Check Android app permissions and Chrome site permissions.");
     }
   }
 
@@ -552,7 +576,12 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   }
 
   return <>
-    <style jsx global>{`\n      .zoom-permission-backdrop{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:22px;background:rgba(5,8,15,.78);backdrop-filter:blur(5px)}
+    <style jsx global>{`\n      .zoom-permission-backdrop{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:16px;background:rgba(5,8,15,.78);backdrop-filter:blur(5px);overflow-y:auto}
+      .zoom-permission-card{width:min(100%,390px)!important;max-height:calc(100dvh - 32px);overflow-y:auto;padding:22px 20px!important;border-radius:18px!important}
+      .zoom-permission-card h2{font-size:clamp(18px,4.8vw,22px);line-height:1.2}
+      .zoom-permission-card p{font-size:14px;line-height:1.45}
+      .zoom-permission-card button{font-size:14px;min-height:48px}
+      @media(max-width:700px){.zoom-meeting-top{gap:6px;padding:7px 9px}.zoom-primary-controls{width:100%;justify-content:center;gap:7px}.zoom-primary-controls button.zoom-media-control{width:58px;min-width:58px;height:48px}.zoom-meeting-title{flex:1 1 100%;width:100%}.zoom-top-actions{width:100%;justify-content:flex-start}.zoom-screen-share-notice{display:none}.zoom-quick-reaction{position:relative;z-index:5;max-width:100%;overflow-x:auto;flex-wrap:nowrap;padding:7px 9px}.zoom-quick-reaction>button{flex:0 0 auto}.zoom-call-stage{min-height:0;overflow:hidden}}
       .zoom-permission-card{box-sizing:border-box;width:min(100%,420px);padding:26px 22px;border:1px solid #5a4a78;border-radius:20px;background:#20242d;color:#fff;text-align:center;box-shadow:0 22px 70px rgba(0,0,0,.45)}
       .zoom-permission-symbol{width:48px;height:48px;display:grid;place-items:center;margin:0 auto 14px;border-radius:50%;background:#40246c;color:#d8c2ff;font-size:24px}
       .zoom-permission-card h2{margin:0 0 10px;font-size:20px}
@@ -622,7 +651,6 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
 
     <div className="zoom-meeting-top">
       <div className="zoom-primary-controls" aria-label="Call controls">
-        {role==="student" && !devicePermissionsReady && <button type="button" className="zoom-device-permission-button" onClick={requestDevicePermissions} title="Allow camera and microphone access">Allow devices</button>}
         <button type="button" disabled={role==="student" && (!speakingAllowed || !invitationAccepted)} className={"zoom-media-control "+(microphoneOn?"zoom-control-active":"zoom-control-off")} onClick={toggleMicrophone} aria-label={microphoneOn?"Mute microphone":"Turn microphone on"} title={microphoneOn?"Mute microphone":"Turn microphone on"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>{!microphoneOn && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>}</svg><span>{microphoneOn?"Mic on":"Mic off"}</span></button>
         <button type="button" disabled={role==="student" && (!speakingAllowed || !invitationAccepted)} className={"zoom-media-control "+(cameraOn?"zoom-control-active":"zoom-control-off")} onClick={toggleCamera} aria-label={cameraOn?"Turn camera off":"Turn camera on"} title={cameraOn?"Turn camera off":"Turn camera on"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="m16 10 5-3v10l-5-3z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/>{!cameraOn && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>}</svg><span>{cameraOn?"Cam on":"Cam off"}</span></button>
         <button type="button" className={"zoom-screen-share-button"+(screenShareOn?" is-sharing":"")} disabled={!screenShareSupported || (role==="student"&&!speakingAllowed)} onClick={toggleScreenShare} aria-label={screenShareOn?"Stop sharing screen":"Share screen"} title={!screenShareSupported?"Screen sharing is not available on this device":role==="student"&&!speakingAllowed?"The teacher must allow participation first":screenShareOn?"Stop sharing screen":"Share screen"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M8 21h8M12 17v4M9 10l3-3 3 3M12 7v7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
@@ -642,7 +670,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       </div>
     </div>
 
-    {!screenShareSupported && screenShareNoticeVisible && <div className="zoom-screen-share-notice" role="status"><span>Screen sharing is not supported by this browser environment. You can still join, watch, use your camera and microphone. To share a screen, open this lesson in desktop Chrome or Edge.</span><button type="button" className="zoom-screen-share-notice-close" aria-label="Dismiss screen sharing message" onClick={()=>setScreenShareNoticeVisible(false)}>×</button></div>}
+    {role==="teacher" && !screenShareSupported && screenShareNoticeVisible && <div className="zoom-screen-share-notice" role="status"><span>Screen sharing is not supported by this browser environment. You can still join, watch, use your camera and microphone. To share a screen, open this lesson in desktop Chrome or Edge.</span><button type="button" className="zoom-screen-share-notice-close" aria-label="Dismiss screen sharing message" onClick={()=>setScreenShareNoticeVisible(false)}>×</button></div>}
 
     <div className={"zoom-call-stage"+(stageScreenShareTracks.length?" zoom-screen-stage":"")}>
       <GridLayout tracks={stageTracks}><ParticipantTile /></GridLayout>
