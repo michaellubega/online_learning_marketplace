@@ -140,10 +140,11 @@ class MainActivity : AppCompatActivity() {
                 screenRoom = room
                 notifyWebScreenState(true, "Your phone screen is now visible to the class.")
             } catch (error: Exception) {
-                if (createdRoom != null) {
+                val failedRoom = createdRoom
+                if (failedRoom != null) {
                     withContext(Dispatchers.IO) {
-                        try { createdRoom.disconnect() } catch (_: Exception) {}
-                        try { createdRoom.release() } catch (_: Exception) {}
+                        try { failedRoom.disconnect() } catch (_: Exception) {}
+                        try { failedRoom.release() } catch (_: Exception) {}
                     }
                 }
                 screenRoom = null
