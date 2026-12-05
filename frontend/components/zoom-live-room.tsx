@@ -63,9 +63,22 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     ? visibleTracks.filter(track => track.participant.identity === activeSpeakerIdentity)
     : [];
   const screenShareTracks = visibleTracks.filter(track => track.source === Track.Source.ScreenShare);
-  // Only one screen track should occupy the stage. A grid of multiple screen tracks
-  // creates the mirrored/overlapping display seen after Android reconnects.
-  const stageTracks = screenShareTracks.length ? [screenShareTracks[0]] : activeSpeakerTracks.length ? activeSpeakerTracks : visibleTracks;
+  // Never render a screen-share stream back onto the display that is currently
+  // being captured. Android MediaProjection captures the whole display, so showing
+  // the native "-screen" participant here feeds the encoded video back into itself.
+  // Other participants still receive and render the published track normally.
+  const stageScreenShareTracks = screenShareOn
+    ? screenShareTracks.filter(track =>
+        track.participant.identity !== room.localParticipant.identity &&
+        !track.participant.identity.endsWith("-screen")
+      )
+    : screenShareTracks;
+  // Show only one screen share when viewing another participant's presentation.
+  const stageTracks = stageScreenShareTracks.length
+    ? [stageScreenShareTracks[0]]
+    : activeSpeakerTracks.length
+      ? activeSpeakerTracks
+      : visibleTracks.filter(track => track.source !== Track.Source.ScreenShare);
   const [panel, setPanel] = useState<"reactions"|"info"|"participants"|null>(null);
   const [waiting, setWaiting] = useState<Array<{id:string;name:string}>>([]);
   const [waitingLoading, setWaitingLoading] = useState(false);
