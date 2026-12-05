@@ -236,7 +236,7 @@
 .zoom-call-stage{height:calc(100% - 68px);min-height:0;position:relative;background:#080a0d}
 .zoom-call-stage .lk-video-conference{height:100%;background:#080a0d}
 .zoom-call-stage .lk-video-conference-inner{height:100%}
-.zoom-call-stage .lk-grid-layout{padding:12px;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));align-content:center}
+.zoom-call-stage .lk-grid-layout{padding:12px;gap:10px;grid-template-columns:minmax(0,1fr);align-content:stretch}
 .zoom-call-stage .lk-participant-tile{border-radius:15px;overflow:hidden;background:#22252b;border:1px solid #30343c}
 .zoom-call-stage .lk-participant-tile video{object-fit:cover}
 .zoom-call-stage .lk-participant-placeholder{background:#292d33}
@@ -276,7 +276,7 @@
  .zoom-meeting-title strong{font-size:12px;max-width:210px}
  .zoom-meeting-title small{font-size:9px}
  .zoom-call-stage{height:calc(100% - 58px)}
- .zoom-call-stage .lk-grid-layout{padding:7px;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .zoom-call-stage .lk-grid-layout{padding:7px;gap:7px;grid-template-columns:minmax(0,1fr)}
  .zoom-call-stage .lk-participant-tile{border-radius:12px;min-height:145px}
  .zoom-call-stage .lk-control-bar{padding:8px 5px;gap:5px;flex-wrap:wrap}
  .zoom-quick-reaction{bottom:91px;gap:2px;padding:5px 7px}
