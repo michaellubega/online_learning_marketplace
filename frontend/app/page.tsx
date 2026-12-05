@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { getAccessToken, apiRequest } from "@/lib/api";
 import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
@@ -15,11 +16,15 @@ const benefits = [
 ];
 export default function HomePage() {
  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+ const router = useRouter();
  const [liveLessons, setLiveLessons] = useState<PublicLesson[]>([]);
  useEffect(() => {
-   setSignedIn(Boolean(getAccessToken()));
+   const authenticated = Boolean(getAccessToken());
+   setSignedIn(authenticated);
+   if (authenticated) router.replace("/dashboard");
    apiRequest<PublicLesson[]>("/classrooms/public-lessons/").then(setLiveLessons).catch(() => setLiveLessons([]));
- }, []);
+ }, [router]);
+ if (signedIn === null || signedIn === true) return null;
  return <><SiteHeader/><main>
   <section className="hero-section"><div className="hero-inner"><div className="hero-copy"><div className="eyebrow"><span className="eyebrow-dot"/> LIVE LEARNING, OPEN TO EVERYONE</div><h1>Knowledge is closer than <span>you think.</span></h1><p className="hero-description">Discover live online learning led by people who know their subject. Build skills, ask questions and learn with purpose — wherever you are.</p><div className="hero-actions"><Link className="button" href="/courses">Explore classes <span>→</span></Link><Link className="button button-outline" href="/lecturer/apply">Become a lecturer</Link></div><div className="hero-proof"><div className="proof-avatars"><span>M</span><span>A</span><span>J</span></div><p><strong>For curious minds.</strong><br/>Built for learners and educators.</p></div></div>
   <div className="hero-art" aria-label="Illustration of online learning"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-window"><div className="art-top"><i/><i/><i/><span>YOUR NEXT CHAPTER</span></div><div className="art-content"><div className="art-label">LEARN SOMETHING NEW</div><div className="art-heading">Small steps.<br/><em>Big possibilities.</em></div><div className="art-lines"><b/><b/><b/></div><div className="art-bottom"><span>LIVE CLASS</span><strong>You're invited ↗</strong></div></div></div><div className="float-card float-top"><span className="float-icon">✦</span><div><strong>Learn with purpose</strong><small>One lesson at a time</small></div></div><div className="float-card float-bottom"><span className="float-icon float-green">◎</span><div><strong>Your next skill</strong><small>Starts right here</small></div></div></div></div></section>
