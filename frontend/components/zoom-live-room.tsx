@@ -77,9 +77,11 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   // Show only one screen share when viewing another participant's presentation.
   const stageTracks = stageScreenShareTracks.length
     ? [stageScreenShareTracks[0]]
-    : activeSpeakerTracks.length
-      ? activeSpeakerTracks
-      : visibleTracks.filter(track => track.source !== Track.Source.ScreenShare);
+    : classroomView === "everyone"
+      ? visibleTracks.filter(track => track.source === Track.Source.Camera)
+      : activeSpeakerTracks.length
+        ? activeSpeakerTracks
+        : visibleTracks.filter(track => track.source !== Track.Source.ScreenShare);
   // Keep the learner's own camera visible during screen sharing, without
   // rendering the local screen-share track back into its own captured display.
   const learnerSelfViewTracks = role === "student" && screenShareOn
