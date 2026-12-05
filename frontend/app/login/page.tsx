@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
-import { apiRequest,saveTokens,getAccessToken } from "@/lib/api";
+import { apiRequest,saveTokens,getAccessToken,clearTokens } from "@/lib/api";
 export default function LoginPage(){
  const [error,setError]=useState("");const [busy,setBusy]=useState(false);const [showPassword,setShowPassword]=useState(false);const router=useRouter();
- useEffect(()=>{if(getAccessToken())router.replace("/dashboard");},[router]);
+ useEffect(()=>{let active=true;const token=getAccessToken();if(token){apiRequest("/auth/me/",{},true).then(()=>{if(active)router.replace("/dashboard");}).catch(()=>{clearTokens();});}return()=>{active=false;};},[router]);
  async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();setError("");setBusy(true);const data=new FormData(e.currentTarget);
  try{const tokens=await apiRequest<{access:string;refresh:string}>("/auth/token/",{method:"POST",body:JSON.stringify({email:data.get("email"),password:data.get("password")})});saveTokens(tokens.access,tokens.refresh);router.push("/dashboard");}
  catch(err){setError(err instanceof Error?err.message:"Unable to sign in. Check your details.");}finally{setBusy(false);}}
