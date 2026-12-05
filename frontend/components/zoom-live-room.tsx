@@ -32,7 +32,10 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const participants = useParticipants();
   const allTracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
   const [classroomView, setClassroomView] = useState<"teacher_only"|"everyone">("teacher_only");
-  const visibleTracks = role === "teacher" || classroomView === "everyone" ? allTracks : allTracks.filter(track => track.participant.identity === teacherIdentity);
+  const [speakerPermissions,setSpeakerPermissions] = useState<Record<string,boolean>>({});
+  const visibleTracks = role === "teacher" || classroomView === "everyone"
+    ? allTracks
+    : allTracks.filter(track => track.participant.identity === teacherIdentity || speakerPermissions[track.participant.identity] === true);
   const [activeSpeakerIdentity, setActiveSpeakerIdentity] = useState<string | null>(null);
   useEffect(() => {
     const onActiveSpeakersChanged = (speakers: Participant[]) => {
@@ -59,7 +62,6 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const [screenShareNoticeVisible,setScreenShareNoticeVisible] = useState(true);
   // Detect the real browser API; Android Chrome may not expose screen capture.
   const screenShareSupported = typeof window !== "undefined" && window.isSecureContext && typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
-  const [speakerPermissions,setSpeakerPermissions] = useState<Record<string,boolean>>({});
   const [reaction, setReaction] = useState("");
   const [toast, setToast] = useState("");
 
