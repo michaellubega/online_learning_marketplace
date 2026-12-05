@@ -1,7 +1,14 @@
+"use client";
 import Link from "next/link";
-export default function SiteFooter(){return <footer className="site-footer"><div className="footer-inner">
- <Link className="brand footer-brand" href="/"><span className="brand-mark">O</span><span className="brand-name">Online Learning Marketplace</span></Link>
- <p>Live learning, led by people who know their subject.</p>
- <div className="footer-links"><Link href="/courses">Explore classes</Link><Link href="/login">Sign in</Link></div>
- <small>© {new Date().getFullYear()} Online Learning Marketplace.</small>
- </div></footer>;}
+import { useEffect, useState } from "react";
+import { getAccessToken } from "@/lib/api";
+export default function SiteFooter(){
+ const [signedIn,setSignedIn]=useState(false);
+ useEffect(()=>setSignedIn(Boolean(getAccessToken())),[]);
+ return <footer className="site-footer"><div className="footer-inner">
+  <Link className="brand footer-brand" href="/"><span className="brand-mark">L</span><span className="brand-name">LiveLearn</span></Link>
+  <p>Live learning, led by people who know their subject.</p>
+  <div className="footer-links"><Link href="/courses">Explore classes</Link>{!signedIn&&<Link href="/login">Sign in</Link>}</div>
+  <small>© {new Date().getFullYear()} LiveLearn.</small>
+ </div></footer>;
+}
