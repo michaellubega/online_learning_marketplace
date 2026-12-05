@@ -230,6 +230,26 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     }
   },[room,role]);
 
+  // Keep the visible controls in sync with LiveKit's actual published tracks,
+  // including permission failures, device changes, and teacher revocations.
+  useEffect(() => {
+    const syncMediaState = () => {
+      setMicrophoneOn(room.localParticipant.isMicrophoneEnabled);
+      setCameraOn(room.localParticipant.isCameraEnabled);
+    };
+    room.on(RoomEvent.LocalTrackPublished, syncMediaState);
+    room.on(RoomEvent.LocalTrackUnpublished, syncMediaState);
+    room.on(RoomEvent.TrackMuted, syncMediaState);
+    room.on(RoomEvent.TrackUnmuted, syncMediaState);
+    syncMediaState();
+    return () => {
+      room.off(RoomEvent.LocalTrackPublished, syncMediaState);
+      room.off(RoomEvent.LocalTrackUnpublished, syncMediaState);
+      room.off(RoomEvent.TrackMuted, syncMediaState);
+      room.off(RoomEvent.TrackUnmuted, syncMediaState);
+    };
+  }, [room]);
+
   useEffect(() => {
     if (role !== "teacher") return;
     const publishMode = () => room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"sciencehub-classroom-view",value:classroomView})), {reliable:true});
@@ -494,6 +514,14 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       .zoom-primary-controls{display:flex;align-items:center;gap:6px;flex:0 0 auto;white-space:nowrap}
       .zoom-primary-controls button{width:38px;height:38px;min-width:38px;padding:0;display:grid;place-items:center;border:1px solid #555d69;border-radius:10px;background:#303640;color:#fff;cursor:pointer}
       .zoom-primary-controls button.zoom-control-active{background:#6901e7;border-color:#6901e7}
+      .zoom-primary-controls button.zoom-media-control{width:54px;min-width:54px;height:46px;gap:2px;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;font-weight:800;line-height:1}
+      .zoom-primary-controls button.zoom-media-control svg{width:21px;height:21px}
+      .zoom-primary-controls button.zoom-media-control:disabled{opacity:.58;cursor:not-allowed;filter:saturate(.55)}
+      .zoom-quick-reaction{display:flex;align-items:center;gap:8px;min-width:0}
+      .zoom-quick-reaction .zoom-message-button{margin-left:auto;min-width:76px;height:42px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #8050d5;border-radius:12px;background:#40246c;color:#fff;font-size:12px;font-weight:800;cursor:pointer}
+      .zoom-quick-reaction .zoom-message-button svg{width:19px;height:19px;flex:none}
+      .zoom-quick-reaction .zoom-message-button span{display:inline}
+      @media(max-width:700px){.zoom-primary-controls button.zoom-media-control{width:48px;min-width:48px;height:44px}.zoom-quick-reaction{gap:6px}.zoom-quick-reaction .zoom-message-button{margin-left:auto;min-width:70px;height:40px;padding:0 9px}}
       .zoom-hand-count{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-left:4px;padding:0 4px;border-radius:99px;background:#e34b62;color:white;font-size:10px;font-weight:800}
       .zoom-host-inbox,.zoom-host-announcement,.zoom-hand-raises,.zoom-student-announcements{display:grid;gap:10px;margin-top:18px}
       .zoom-host-inbox h3,.zoom-host-announcement h3,.zoom-hand-raises h3,.zoom-student-announcements h3{margin:0;color:#fff;font-size:14px}
@@ -543,8 +571,8 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     <div className="zoom-meeting-top">
       <div className="zoom-primary-controls" aria-label="Call controls">
         {role==="student" && !devicePermissionsReady && <button type="button" className="zoom-device-permission-button" onClick={requestDevicePermissions} title="Allow camera and microphone access">Allow devices</button>}
-        <button type="button" className={microphoneOn?"zoom-control-active":"zoom-control-off"} onClick={toggleMicrophone} disabled={role==="student"&&!speakingAllowed} aria-label={microphoneOn?"Mute microphone":"Unmute microphone"} title={role==="student"&&!speakingAllowed?"Microphone locked by teacher":microphoneOn?"Mute microphone":"Unmute microphone"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg></button>
-        <button type="button" className={cameraOn?"zoom-control-active":"zoom-control-off"} onClick={toggleCamera} disabled={role==="student"&&!speakingAllowed} aria-label={cameraOn?"Turn camera off":"Turn camera on"} title={role==="student"&&!speakingAllowed?"Camera locked until the host invites you to discuss":cameraOn?"Turn camera off":"Turn camera on"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="m16 10 5-3v10l-5-3z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/></svg></button>
+        <button type="button" className={"zoom-media-control "+(microphoneOn?"zoom-control-active":"zoom-control-off")} onClick={toggleMicrophone} disabled={role==="student"&&!speakingAllowed} aria-label={microphoneOn?"Mute microphone":"Turn microphone on"} title={role==="student"&&!speakingAllowed?"The teacher must invite you before you can use your microphone":microphoneOn?"Mute microphone":"Turn microphone on"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>{!microphoneOn && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>}</svg><span>{microphoneOn?"Mic on":"Mic off"}</span></button>
+        <button type="button" className={"zoom-media-control "+(cameraOn?"zoom-control-active":"zoom-control-off")} onClick={toggleCamera} disabled={role==="student"&&!speakingAllowed} aria-label={cameraOn?"Turn camera off":"Turn camera on"} title={role==="student"&&!speakingAllowed?"The teacher must invite you before you can use your camera":cameraOn?"Turn camera off":"Turn camera on"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="m16 10 5-3v10l-5-3z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/>{!cameraOn && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>}</svg><span>{cameraOn?"Cam on":"Cam off"}</span></button>
         <button type="button" className={"zoom-screen-share-button"+(screenShareOn?" is-sharing":"")} disabled={!screenShareSupported || (role==="student"&&!speakingAllowed)} onClick={toggleScreenShare} aria-label={screenShareOn?"Stop sharing screen":"Share screen"} title={!screenShareSupported?"Screen sharing is not available on this device":role==="student"&&!speakingAllowed?"The teacher must allow participation first":screenShareOn?"Stop sharing screen":"Share screen"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M8 21h8M12 17v4M9 10l3-3 3 3M12 7v7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
         <button type="button" className="zoom-control-leave" onClick={leaveClassroom} title="Leave this live classroom">Leave</button>
       </div>
@@ -573,10 +601,11 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     <div className="zoom-quick-reaction" aria-label="Quick reactions">
       {role === "student" && <>
         <button type="button" className="zoom-hand-button" onClick={raiseOrLowerHand} aria-label={handRaised?"Lower hand":"Raise hand"} title={handRaised?"Lower hand":"Raise hand"}>{handRaised?"✋":"✋"}</button>
-        <button type="button" className="zoom-message-button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Message the host" title="Message the host">✉</button>
+        
       </>}
       {["🎉","👍","❤️","😂","😮"].map(value=><button type="button" key={value} onClick={()=>sendReaction(value)} aria-label={"Send "+value}>{value}</button>)}
       <button type="button" onClick={()=>setPanel(panel==="reactions"?null:"reactions")} aria-label="More reactions">•••</button>
+      {role === "student" && <button type="button" className="zoom-message-button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Message the host" title="Message the host"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v11H9l-5 3v-14Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M7.5 9h9M7.5 13h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg><span>Message</span></button>}
     </div>
 
     {panel==="reactions" && <div className="zoom-sheet-backdrop" onClick={()=>setPanel(null)}>
