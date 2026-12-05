@@ -12,7 +12,14 @@ type Subject = { id: string; name: string; code: string; assigned_teacher: { id:
 type Lesson = { id: string; title: string; subject_name: string | null; is_general_meeting: boolean; starts_at: string; duration_minutes: number; is_free: boolean; status: string };
 type Learner = { id: string; first_name: string; last_name: string; email: string; display_name: string };
 
-function getLatestAvailableLesson(items: Lesson[]) {\n  return items\n    .filter(isLessonStillAvailable)\n    .sort((a, b) => new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime())\n    .slice(0, 1);\n}\n\nfunction isLessonStillAvailable(lesson: Lesson) {
+function getLatestAvailableLesson(items: Lesson[]) {
+  return items
+    .filter(isLessonStillAvailable)
+    .sort((a, b) => new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime())
+    .slice(0, 1);
+}
+
+function isLessonStillAvailable(lesson: Lesson) {
   const endsAt = new Date(lesson.starts_at).getTime() + lesson.duration_minutes * 60_000;
   return lesson.status === "scheduled" && Date.now() < endsAt;
 }
