@@ -50,6 +50,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const stageTracks = activeSpeakerTracks.length ? activeSpeakerTracks : visibleTracks;
   const [panel, setPanel] = useState<"reactions"|"info"|"participants"|null>(null);
   const [waiting, setWaiting] = useState<Array<{id:string;name:string}>>([]);
+  const [waitingLoading, setWaitingLoading] = useState(false);
   const [moderationMessage,setModerationMessage] = useState("");
   const [speakingAllowed,setSpeakingAllowed] = useState(false);
   const [microphoneOn,setMicrophoneOn] = useState(false);
@@ -173,8 +174,10 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   }
 
   async function loadWaitingRoom() {
+    setWaitingLoading(true);
     try { const result=await apiRequest<{requests:Array<{id:string;name:string}>}>(`/classrooms/lessons/${lessonId}/waiting-room/queue/`,{method:"GET"},true); setWaiting(result.requests); setModerationMessage(""); }
     catch(err) { setModerationMessage(err instanceof Error?err.message:"Could not load the waiting room."); }
+    finally { setWaitingLoading(false); }
   }
   async function moveToWaitingRoom(participant:{identity:string;name?:string}) {
     try { await apiRequest(`/classrooms/lessons/${lessonId}/participants/waiting-room/`,{method:"POST",body:JSON.stringify({participant_identity:participant.identity,participant_name:participant.name||"Participant"})},true); setModerationMessage(`${participant.name||"Participant"} was moved to the waiting room.`); await loadWaitingRoom(); }
@@ -206,6 +209,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   }
 
   return <>
+    <style jsx global>{`\n      .zoom-top-actions{gap:8px!important;flex-wrap:nowrap;min-width:0}\n      .zoom-top-actions .zoom-screen-share-button{width:38px!important;min-width:38px!important;height:38px!important;padding:0!important;display:grid;place-items:center;border-radius:11px!important}\n      .zoom-screen-share-button svg{width:19px;height:19px}\n      .zoom-top-actions .zoom-screen-share-button.is-sharing{background:#b52f45!important;border-color:#b52f45!important}\n      .zoom-waiting-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 12px}\n      .zoom-waiting-header>div{min-width:0}\n      .zoom-waiting-heading{font-size:16px!important;margin:0 0 5px!important}\n      .zoom-waiting-header p{margin:0;color:#aeb6c2;font-size:11px}\n      .zoom-refresh-waiting{width:38px;height:38px;display:grid;place-items:center;margin:0;padding:0;font-size:22px!important;border-radius:11px!important}\n      .zoom-refresh-waiting:disabled{opacity:.55;cursor:wait}\n      .zoom-refresh-waiting span.is-spinning{display:block;animation:zoom-wait-spin .8s linear infinite}\n      @keyframes zoom-wait-spin{to{transform:rotate(360deg)}}\n      .zoom-waiting-list{display:grid;gap:9px}\n      .zoom-waiting-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #3c424c;border-radius:14px;background:#292e36}\n      .zoom-waiting-person{display:flex;align-items:center;gap:10px;min-width:0}\n      .zoom-waiting-avatar{width:39px;height:39px;flex:none;display:grid;place-items:center;border-radius:50%;background:#45346a;color:#d8c2ff;font-weight:800;font-size:15px}\n      .zoom-waiting-person strong,.zoom-waiting-person small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n      .zoom-waiting-person strong{font-size:12px;color:#fff}\n      .zoom-waiting-person small{font-size:10px;color:#aeb6c2;margin-top:4px}\n      .zoom-waiting-actions{display:flex;gap:7px;flex:none}\n      .zoom-waiting-actions button{min-height:36px;padding:0 13px;border:1px solid #535c69;border-radius:9px;background:#343b46;color:#fff;font-size:10px;font-weight:800;cursor:pointer}\n      .zoom-waiting-actions .zoom-waiting-admit{background:#6901e7;border-color:#6901e7}\n      .zoom-waiting-empty{min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:20px;border:1px dashed #4a515d;border-radius:14px;background:#292e36;color:#c7ced8;text-align:center;font-size:11px}\n      .zoom-waiting-empty-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:#1f513e;color:#83e0b2;font-size:17px}\n      .zoom-waiting-empty strong{font-size:12px;color:#fff}\n      .zoom-waiting-empty small{font-size:10px;color:#aeb6c2}\n      @media(max-width:700px){.zoom-top-actions{gap:4px!important}.zoom-top-actions .zoom-screen-share-button{width:30px!important;min-width:30px!important;height:30px!important}.zoom-screen-share-button svg{width:16px;height:16px}.zoom-waiting-card{align-items:flex-start;flex-direction:column}.zoom-waiting-actions{width:100%}.zoom-waiting-actions button{flex:1}}\n    `}</style>
     <div className="zoom-meeting-top">
       <div className="zoom-meeting-title">
         <span className="zoom-live-dot" />
@@ -214,7 +218,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       <div className="zoom-top-actions">
         {role==="teacher" && <select aria-label="Learner screen mode" value={classroomView} onChange={event=>changeClassroomView(event.target.value as "teacher_only"|"everyone")} className="zoom-view-mode-select"><option value="teacher_only">Teacher only</option><option value="everyone">Show everyone</option></select>}
         {role==="student" && <><span className="zoom-view-mode-label">{classroomView==="teacher_only"?"Teacher view":"Group view"}</span><button type="button" disabled={!speakingAllowed} onClick={toggleStudentMicrophone} className="zoom-student-mic-button" title={!speakingAllowed?"The teacher has not opened discussion yet":microphoneOn?"Mute microphone":"Turn on microphone"}>{microphoneOn?"Mute mic":speakingAllowed?"Join discussion":"Mic locked"}</button></>}
-        <button type="button" className="zoom-screen-share-button" disabled={!screenShareSupported || (role==="student" && !speakingAllowed)} onClick={toggleScreenShare} title={!screenShareSupported?"Screen capture is not available in this browser/device. Try desktop Chrome or Edge.":role==="student" && !speakingAllowed?"The teacher must allow participation first":screenShareOn?"Stop sharing screen":"Share your screen"}>{screenShareOn?"Stop sharing":screenShareSupported?"Share screen":"Screen share unavailable"}</button>
+        <button type="button" className={"zoom-screen-share-button"+(screenShareOn?" is-sharing":"")} disabled={!screenShareSupported || (role==="student" && !speakingAllowed)} onClick={toggleScreenShare} aria-label={screenShareOn?"Stop sharing screen":"Share screen"} title={!screenShareSupported?"Screen capture is not available in this browser/device. Try desktop Chrome or Edge.":role==="student" && !speakingAllowed?"The teacher must allow participation first":screenShareOn?"Stop sharing screen":"Share screen"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M8 21h8M12 17v4M9 10l3-3 3 3M12 7v7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
         <button type="button" className="zoom-leave-button" onClick={leaveClassroom} title="Leave this live classroom">Leave</button>
         <span className="zoom-participant-count">♧ {participants.length}</span>
         <button type="button" onClick={onToggleFullscreen} aria-label={isFullscreen?"Exit fullscreen":"Enter fullscreen"} title={isFullscreen?"Exit fullscreen":"Enter fullscreen"}>{isFullscreen?"⤢":"⛶"}</button>
@@ -263,11 +267,8 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
           </div>)}
           {participants.filter(p=>!p.isLocal).length===0 && <p className="muted">No other participants are connected.</p>}
         </div>
-        <h3 className="zoom-waiting-heading">Waiting room · {waiting.length}</h3>
-        <button type="button" className="zoom-refresh-waiting" onClick={loadWaitingRoom}>Refresh waiting room</button>
-        {waiting.map(entry=><div className="zoom-moderation-row" key={entry.id}>
-          <span>{entry.name}</span><div><button type="button" onClick={()=>decideWaiting(entry.id,"admit")}>Admit</button><button type="button" onClick={()=>decideWaiting(entry.id,"deny")}>Remove</button></div>
-        </div>)}
+        <div className="zoom-waiting-header"><div><h3 className="zoom-waiting-heading">Waiting room</h3><p>{waiting.length} {waiting.length===1?"person":"people"} waiting to join</p></div><button type="button" className="zoom-refresh-waiting" onClick={loadWaitingRoom} disabled={waitingLoading} aria-label="Refresh waiting room" title="Refresh waiting room"><span className={waitingLoading?"is-spinning":""}>↻</span></button></div>
+        {waitingLoading && waiting.length===0 ? <div className="zoom-waiting-empty">Checking for people waiting…</div> : waiting.length===0 ? <div className="zoom-waiting-empty"><span className="zoom-waiting-empty-icon">✓</span><strong>No one is waiting</strong><small>New join requests will appear here.</small></div> : <div className="zoom-waiting-list">{waiting.map(entry=><div className="zoom-waiting-card" key={entry.id}><div className="zoom-waiting-person"><span className="zoom-waiting-avatar">{(entry.name||"P").trim().charAt(0).toUpperCase()}</span><div><strong>{entry.name||"Participant"}</strong><small>Waiting for approval</small></div></div><div className="zoom-waiting-actions"><button type="button" className="zoom-waiting-admit" onClick={()=>decideWaiting(entry.id,"admit")}>Admit</button><button type="button" className="zoom-waiting-remove" onClick={()=>decideWaiting(entry.id,"deny")}>Remove</button></div></div>)}</div>}
         {moderationMessage && <p className="zoom-moderation-message" role="status">{moderationMessage}</p>}
       </section>
     </div>}
@@ -281,7 +282,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         <button type="button" className="zoom-copy-link" onClick={copyMeetingLink}>Copy meeting link</button>
         <dl>
           <dt>Subject</dt><dd>{subject}</dd>
-          <dt>Meeting room</dt><dd>{roomName}</dd>
+          
           <dt>Participants</dt><dd>{participants.length}</dd>
           <dt>Platform</dt><dd>Science Hub Live Classroom</dd>
         </dl>
