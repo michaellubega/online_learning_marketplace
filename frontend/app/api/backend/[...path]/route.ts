@@ -5,8 +5,8 @@ type RouteContext = { params: Promise<{ path: string[] }> };
 async function proxy(request: Request, context: RouteContext) {
   const { path } = await context.params;
   const incoming = new URL(request.url);
-  const upstreamPath = path.map(encodeURIComponent).join("/").replace(/\\/$/, "");
-  const target = new URL(`/api/v1/${upstreamPath}/`, API_ORIGIN);
+  const upstreamPath = path.map(encodeURIComponent).join("/");
+  const target = new URL(`/api/v1/${upstreamPath}${upstreamPath.endsWith("/") ? "" : "/"}`, API_ORIGIN);
   target.search = incoming.search;
 
   const headers = new Headers();
