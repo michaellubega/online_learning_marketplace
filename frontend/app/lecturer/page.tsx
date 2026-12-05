@@ -12,6 +12,11 @@ type Subject = { id: string; name: string; code: string; assigned_teacher: { id:
 type Lesson = { id: string; title: string; subject_name: string | null; is_general_meeting: boolean; starts_at: string; duration_minutes: number; is_free: boolean; status: string };
 type Learner = { id: string; first_name: string; last_name: string; email: string; display_name: string };
 
+function isLessonStillAvailable(lesson: Lesson) {
+  const endsAt = new Date(lesson.starts_at).getTime() + lesson.duration_minutes * 60_000;
+  return lesson.status === "scheduled" && Date.now() < endsAt;
+}
+
 export default function LecturerWorkspacePage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -37,7 +42,7 @@ export default function LecturerWorkspacePage() {
     ]);
     // Teachers may teach any active subject; no administrator assignment is required.
     setSubjects(allSubjects);
-    setLessons(lessonData.filter(item => item.status === "scheduled"));
+    setLessons(lessonData.filter(isLessonStillAvailable));
     setLearners(learnerData.learners);
     setSubjectId(previous => allSubjects.some(item => item.id === previous) ? previous : allSubjects[0]?.id || "");
     setMessage("");
@@ -50,6 +55,21 @@ export default function LecturerWorkspacePage() {
       if (/token|credential|auth/i.test(String(error))) clearTokens();
     });
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    // Refresh server status and hide expired links even when the workspace stays open.
+    const refreshLessons = async () => {
+      try {
+        const latest = await apiRequest<Lesson[]>("/classrooms/lessons/", {}, true);
+        setLessons(latest.filter(isLessonStillAvailable));
+      } catch {
+        // Keep the current workspace state if a temporary refresh fails.
+      }
+    };
+    const timer = window.setInterval(refreshLessons, 10_000);
+    return () => window.clearInterval(timer);
+  }, [user]);
 
   const filtered = useMemo(() => learners.filter(learner =>
     [learner.display_name, learner.email].join(" ").toLowerCase().includes(search.toLowerCase())
