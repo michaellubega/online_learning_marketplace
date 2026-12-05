@@ -130,17 +130,19 @@ class MainActivity : AppCompatActivity() {
             try {
                 val room = withContext(Dispatchers.IO) {
                     LiveKit.create(applicationContext).also { room ->
-                        // Keep the capture size predictable for text-based teaching and avoid
-                        // attempting to encode the phone's full native display resolution.
+                        // Capture at 1080p/30 FPS for sharper slides, code, and small on-screen text.
+                        // Android may negotiate lower effective quality when device or network
+                        // conditions cannot sustain the target settings.
                         room.screenShareTrackCaptureDefaults = LocalVideoTrackOptions(
                             isScreencast = true,
-                            captureParams = ScreenSharePresets.H720_FPS15.capture
+                            captureParams = ScreenSharePresets.H1080_FPS30.capture
                         )
-                        // Use the matching screen-share bitrate preset and avoid
-                        // extra simulcast layers competing for mobile CPU/bandwidth.
+                        // Match the 1080p/30 FPS capture with its 5 Mbps screen-share
+                        // encoding preset. Keep simulcast off to reduce mobile CPU overhead.
                         room.screenShareTrackPublishDefaults = VideoTrackPublishDefaults(
-                            videoEncoding = ScreenSharePresets.H720_FPS15.encoding,
-                            simulcast = false
+                            videoEncoding = ScreenSharePresets.H1080_FPS30.encoding,
+                            simulcast = false,
+                            degradationPreference = org.webrtc.RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
                         )
                         room.connect(credentials.serverUrl, credentials.token)
                     }
