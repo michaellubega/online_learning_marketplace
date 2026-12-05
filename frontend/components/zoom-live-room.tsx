@@ -308,6 +308,14 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       .zoom-host-inbox,.zoom-host-announcement,.zoom-hand-raises,.zoom-student-announcements{display:grid;gap:10px;margin-top:18px}
       .zoom-host-inbox h3,.zoom-host-announcement h3,.zoom-hand-raises h3,.zoom-student-announcements h3{margin:0;color:#fff;font-size:14px}
       .zoom-host-announcement textarea,.zoom-private-message-input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #4a5260;border-radius:10px;background:#20252d;color:#fff;font:inherit;resize:vertical}
+      .zoom-chat-composer{position:sticky;bottom:0;z-index:5;display:flex;align-items:flex-end;gap:9px;margin:18px -4px 0;padding:10px 4px max(10px,env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.08);background:#20242b}
+      .zoom-chat-composer .zoom-private-message-input{flex:1;min-width:0;min-height:44px;max-height:132px;padding:12px 15px;border:1px solid #4a5260;border-radius:24px;background:#303640;line-height:1.4;resize:none;overflow-y:auto;outline:none}
+      .zoom-chat-composer .zoom-private-message-input:focus{border-color:#8b5cf6;box-shadow:0 0 0 2px rgba(105,1,231,.18)}
+      .zoom-chat-send{width:44px;height:44px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:#6901e7;color:#fff;cursor:pointer}
+      .zoom-chat-send svg{width:21px;height:21px}
+      .zoom-chat-send:disabled{background:#555b66;color:#aab0bb;cursor:not-allowed}
+      .zoom-info-sheet:has(.zoom-chat-composer){padding-bottom:0;overscroll-behavior:contain}
+      @media(max-width:700px){.zoom-chat-composer{margin-top:14px}.zoom-chat-composer .zoom-private-message-input{font-size:16px}}
       .zoom-host-announcement button{min-height:38px;padding:0 14px;border:0;border-radius:9px;background:#6901e7;color:#fff;font-weight:800}
       .zoom-host-announcement button:disabled,.zoom-copy-link:disabled{opacity:.5;cursor:not-allowed}
       .zoom-student-announcements>div{padding:10px;border:1px solid #424a56;border-radius:10px;background:#292e36}
@@ -418,8 +426,10 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         <button type="button" className="zoom-sheet-close" onClick={()=>setPanel(null)}>×</button>
         {role==="student" ? <>
           <h2>Message the host</h2><p className="zoom-moderation-help">Your message is private and visible only to the host.</p>
-          <textarea className="zoom-private-message-input" value={messageDraft} onChange={event=>setMessageDraft(event.target.value)} placeholder="Type a message to the host…" rows={4} maxLength={1000}/>
-          <button type="button" className="zoom-copy-link" onClick={sendPrivateMessage} disabled={!messageDraft.trim()}>Send privately</button>
+          <div className="zoom-chat-composer">
+            <textarea className="zoom-private-message-input" value={messageDraft} onChange={event=>setMessageDraft(event.target.value)} placeholder="Message the host…" rows={1} maxLength={1000} aria-label="Message the host"/>
+            <button type="button" className="zoom-chat-send" onClick={sendPrivateMessage} disabled={!messageDraft.trim()} aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
+          </div>
           {messageStatus && <p role="status" className="zoom-moderation-message">{messageStatus}</p>}
           {announcements.length>0 && <div className="zoom-student-announcements"><h3>Host announcements</h3>{announcements.map(item=><div key={item.id}><strong>{item.from}</strong><p>{item.text}</p></div>)}</div>}
         </> : <>
