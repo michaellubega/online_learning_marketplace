@@ -320,7 +320,7 @@ export default function ZoomLiveRoom(props:Props) {
   }
 
   return <div ref={roomElement} className={"zoom-live-room"+(isFullscreen?" zoom-is-fullscreen":"")}>
-    <LiveKitRoom serverUrl={props.serverUrl} token={props.token} connect audio video data-l options={{adaptiveStream:true,dynacast:true}} style={{height:"100%"}}>
+    <LiveKitRoom serverUrl={props.serverUrl} token={props.token} connect video data-l audio={props.role === "teacher"} options={{adaptiveStream:true,dynacast:true}} style={{height:"100%"}}>
       <ZoomMeetingChrome title={props.title} subject={props.subject} roomName={props.roomName} lessonId={props.lessonId} role={props.role} teacherIdentity={props.teacherIdentity} onToggleFullscreen={toggleFullscreen} isFullscreen={isFullscreen}/>
       <RoomAudioRenderer />
     </LiveKitRoom>
