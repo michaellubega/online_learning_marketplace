@@ -681,7 +681,104 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         .zoom-screen-share-button svg{width:17px;height:17px}
         .zoom-top-actions .zoom-leave-button{padding:0 10px}
         .zoom-participant-count{font-size:11px}
-      }\n      .zoom-top-actions .zoom-screen-share-button{width:38px!important;min-width:38px!important;height:38px!important;padding:0!important;display:grid;place-items:center;border-radius:11px!important}\n      .zoom-screen-share-button svg{width:19px;height:19px}\n      .zoom-top-actions .zoom-screen-share-button.is-sharing{background:#b52f45!important;border-color:#b52f45!important}\n      .zoom-sharing-banner{position:relative;z-index:30;display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:8px 14px;background:#173d2e;border-bottom:1px solid #347b59;color:#e9fff2;font-size:13px;font-weight:700}\n      .zoom-sharing-indicator{width:9px;height:9px;flex:none;border-radius:50%;background:#38d98a;box-shadow:0 0 0 4px rgba(56,217,138,.16)}\n      .zoom-sharing-banner button{margin-left:8px;min-height:32px;padding:0 13px;border:1px solid #ff8792;border-radius:8px;background:#b52f45;color:#fff;font-size:11px;font-weight:800;cursor:pointer}\n      .zoom-moderation-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #3c424c;border-radius:12px;background:#292e36;color:#fff}\n      .zoom-moderation-row>span{min-width:0;overflow-wrap:anywhere;font-size:12px}\n      .zoom-moderation-row>div{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}\n      .zoom-moderation-row button{min-height:34px;padding:0 11px;border:1px solid #6901e7;border-radius:9px;background:#6901e7;color:#fff;font-size:10px;font-weight:800;cursor:pointer}\n      .zoom-moderation-row button+button{background:#343b46;border-color:#535c69}\n      .zoom-waiting-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 12px}\n      .zoom-waiting-header>div{min-width:0}\n      .zoom-waiting-heading{font-size:16px!important;margin:0 0 5px!important}\n      .zoom-waiting-header p{margin:0;color:#aeb6c2;font-size:11px}\n      .zoom-refresh-waiting{width:38px;height:38px;display:grid;place-items:center;margin:0;padding:0;font-size:22px!important;border-radius:11px!important}\n      .zoom-refresh-waiting:disabled{opacity:.55;cursor:wait}\n      .zoom-refresh-waiting span.is-spinning{display:block;animation:zoom-wait-spin .8s linear infinite}\n      @keyframes zoom-wait-spin{to{transform:rotate(360deg)}}\n      .zoom-waiting-list{display:grid;gap:9px}\n      .zoom-waiting-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #3c424c;border-radius:14px;background:#292e36}\n      .zoom-waiting-person{display:flex;align-items:center;gap:10px;min-width:0}\n      .zoom-waiting-avatar{width:39px;height:39px;flex:none;display:grid;place-items:center;border-radius:50%;background:#45346a;color:#d8c2ff;font-weight:800;font-size:15px}\n      .zoom-waiting-person strong,.zoom-waiting-person small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n      .zoom-waiting-person strong{font-size:12px;color:#fff}\n      .zoom-waiting-person small{font-size:10px;color:#aeb6c2;margin-top:4px}\n      .zoom-waiting-actions{display:flex;gap:7px;flex:none}\n      .zoom-waiting-actions button{min-height:36px;padding:0 13px;border:1px solid #535c69;border-radius:9px;background:#343b46;color:#fff;font-size:10px;font-weight:800;cursor:pointer}\n      .zoom-waiting-actions .zoom-waiting-admit{background:#6901e7;border-color:#6901e7}\n      .zoom-waiting-empty{min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:20px;border:1px dashed #4a515d;border-radius:14px;background:#292e36;color:#c7ced8;text-align:center;font-size:11px}\n      .zoom-waiting-empty-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:#1f513e;color:#83e0b2;font-size:17px}\n      .zoom-waiting-empty strong{font-size:12px;color:#fff}\n      .zoom-waiting-empty small{font-size:10px;color:#aeb6c2}\n      @media(max-width:700px){.zoom-top-actions{gap:4px!important}.zoom-top-actions .zoom-screen-share-button{width:30px!important;min-width:30px!important;height:30px!important}.zoom-screen-share-button svg{width:16px;height:16px}.zoom-waiting-card{align-items:flex-start;flex-direction:column}.zoom-waiting-actions{width:100%}.zoom-waiting-actions button{flex:1}.zoom-moderation-row{align-items:flex-start;flex-direction:column}.zoom-moderation-row>div{width:100%;justify-content:stretch}.zoom-moderation-row button{flex:1}}\n      /* Keep the full toolbar inside the visible classroom header. */\n      .zoom-meeting-top{box-sizing:border-box!important;display:flex!important;position:relative!important;width:100%!important;max-width:100%!important;height:auto!important;min-height:68px!important;flex-wrap:nowrap!important;overflow:visible!important;gap:10px!important;padding:6px 10px!important;align-items:center!important;justify-content:flex-start!important}\n      .zoom-primary-controls{position:relative!important;z-index:20!important;display:flex!important;visibility:visible!important;opacity:1!important;flex:0 0 auto!important;width:auto!important;min-width:max-content!important;justify-content:flex-start!important;margin:0!important} .zoom-primary-controls button{visibility:visible!important;opacity:1!important;flex-shrink:0!important}\n      .zoom-top-actions{position:relative!important;z-index:20!important;display:flex!important;visibility:visible!important;opacity:1!important;flex:1 1 auto!important;width:auto!important;min-width:0!important;max-width:100%!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:visible!important;justify-content:flex-end!important}\n      .zoom-top-actions>*{flex:0 0 auto!important}\n      @media(max-width:700px){\n        .zoom-meeting-top{height:auto!important;min-height:0!important;padding:7px 8px!important;display:flex!important;flex-wrap:wrap!important;align-content:flex-start!important;justify-content:flex-start!important;gap:7px!important}\n        .zoom-primary-controls{order:1!important;width:100%!important;flex:0 0 100%!important;justify-content:flex-start!important;gap:7px!important;margin:0!important;padding:0!important}\n        .zoom-primary-controls button.zoom-media-control{width:48px!important;min-width:48px!important;height:42px!important}\n        .zoom-meeting-title{display:none!important}\n        .zoom-top-actions{order:2!important;width:100%!important;flex:0 0 100%!important;justify-content:flex-start!important;gap:9px!important;overflow-x:auto!important;overflow-y:hidden!important;padding:2px 0!important;scrollbar-width:none}\n        .zoom-top-actions::-webkit-scrollbar{display:none}\n        .zoom-top-actions>*{flex:0 0 auto!important}\n        .zoom-top-actions button,.zoom-top-actions select{min-height:32px!important}\n        .zoom-top-actions .zoom-view-mode-select{max-width:125px!important}\n        .zoom-call-stage{height:calc(100% - 104px)!important}\n      }\n    `}</style>
+      }\n      .zoom-top-actions .zoom-screen-share-button{width:38px!important;min-width:38px!important;height:38px!important;padding:0!important;display:grid;place-items:center;border-radius:11px!important}\n      .zoom-screen-share-button svg{width:19px;height:19px}\n      .zoom-top-actions .zoom-screen-share-button.is-sharing{background:#b52f45!important;border-color:#b52f45!important}\n      .zoom-sharing-banner{position:relative;z-index:30;display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:8px 14px;background:#173d2e;border-bottom:1px solid #347b59;color:#e9fff2;font-size:13px;font-weight:700}\n      .zoom-sharing-indicator{width:9px;height:9px;flex:none;border-radius:50%;background:#38d98a;box-shadow:0 0 0 4px rgba(56,217,138,.16)}\n      .zoom-sharing-banner button{margin-left:8px;min-height:32px;padding:0 13px;border:1px solid #ff8792;border-radius:8px;background:#b52f45;color:#fff;font-size:11px;font-weight:800;cursor:pointer}\n      .zoom-moderation-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #3c424c;border-radius:12px;background:#292e36;color:#fff}\n      .zoom-moderation-row>span{min-width:0;overflow-wrap:anywhere;font-size:12px}\n      .zoom-moderation-row>div{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}\n      .zoom-moderation-row button{min-height:34px;padding:0 11px;border:1px solid #6901e7;border-radius:9px;background:#6901e7;color:#fff;font-size:10px;font-weight:800;cursor:pointer}\n      .zoom-moderation-row button+button{background:#343b46;border-color:#535c69}\n      .zoom-waiting-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 12px}\n      .zoom-waiting-header>div{min-width:0}\n      .zoom-waiting-heading{font-size:16px!important;margin:0 0 5px!important}\n      .zoom-waiting-header p{margin:0;color:#aeb6c2;font-size:11px}\n      .zoom-refresh-waiting{width:38px;height:38px;display:grid;place-items:center;margin:0;padding:0;font-size:22px!important;border-radius:11px!important}\n      .zoom-refresh-waiting:disabled{opacity:.55;cursor:wait}\n      .zoom-refresh-waiting span.is-spinning{display:block;animation:zoom-wait-spin .8s linear infinite}\n      @keyframes zoom-wait-spin{to{transform:rotate(360deg)}}\n      .zoom-waiting-list{display:grid;gap:9px}\n      .zoom-waiting-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #3c424c;border-radius:14px;background:#292e36}\n      .zoom-waiting-person{display:flex;align-items:center;gap:10px;min-width:0}\n      .zoom-waiting-avatar{width:39px;height:39px;flex:none;display:grid;place-items:center;border-radius:50%;background:#45346a;color:#d8c2ff;font-weight:800;font-size:15px}\n      .zoom-waiting-person strong,.zoom-waiting-person small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n      .zoom-waiting-person strong{font-size:12px;color:#fff}\n      .zoom-waiting-person small{font-size:10px;color:#aeb6c2;margin-top:4px}\n      .zoom-waiting-actions{display:flex;gap:7px;flex:none}\n      .zoom-waiting-actions button{min-height:36px;padding:0 13px;border:1px solid #535c69;border-radius:9px;background:#343b46;color:#fff;font-size:10px;font-weight:800;cursor:pointer}\n      .zoom-waiting-actions .zoom-waiting-admit{background:#6901e7;border-color:#6901e7}\n      .zoom-waiting-empty{min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:20px;border:1px dashed #4a515d;border-radius:14px;background:#292e36;color:#c7ced8;text-align:center;font-size:11px}\n      .zoom-waiting-empty-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:#1f513e;color:#83e0b2;font-size:17px}\n      .zoom-waiting-empty strong{font-size:12px;color:#fff}\n      .zoom-waiting-empty small{font-size:10px;color:#aeb6c2}\n      @media(max-width:700px){.zoom-top-actions{gap:4px!important}.zoom-top-actions .zoom-screen-share-button{width:30px!important;min-width:30px!important;height:30px!important}.zoom-screen-share-button svg{width:16px;height:16px}.zoom-waiting-card{align-items:flex-start;flex-direction:column}.zoom-waiting-actions{width:100%}.zoom-waiting-actions button{flex:1}.zoom-moderation-row{align-items:flex-start;flex-direction:column}.zoom-moderation-row>div{width:100%;justify-content:stretch}.zoom-moderation-row button{flex:1}}\n      /* Keep the full toolbar inside the visible classroom header. */\n      .zoom-meeting-top{box-sizing:border-box!important;display:flex!important;position:relative!important;width:100%!important;max-width:100%!important;height:auto!important;min-height:68px!important;flex-wrap:nowrap!important;overflow:visible!important;gap:10px!important;padding:6px 10px!important;align-items:center!important;justify-content:flex-start!important}\n      .zoom-primary-controls{position:relative!important;z-index:20!important;display:flex!important;visibility:visible!important;opacity:1!important;flex:0 0 auto!important;width:auto!important;min-width:max-content!important;justify-content:flex-start!important;margin:0!important} .zoom-primary-controls button{visibility:visible!important;opacity:1!important;flex-shrink:0!important}\n      .zoom-top-actions{position:relative!important;z-index:20!important;display:flex!important;visibility:visible!important;opacity:1!important;flex:1 1 auto!important;width:auto!important;min-width:0!important;max-width:100%!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:visible!important;justify-content:flex-end!important}\n      .zoom-top-actions>*{flex:0 0 auto!important}\n      @media(max-width:700px){\n        .zoom-meeting-top{height:auto!important;min-height:0!important;padding:7px 8px!important;display:flex!important;flex-wrap:wrap!important;align-content:flex-start!important;justify-content:flex-start!important;gap:7px!important}\n        .zoom-primary-controls{order:1!important;width:100%!important;flex:0 0 100%!important;justify-content:flex-start!important;gap:7px!important;margin:0!important;padding:0!important}\n        .zoom-primary-controls button.zoom-media-control{width:48px!important;min-width:48px!important;height:42px!important}\n        .zoom-meeting-title{display:none!important}\n        .zoom-top-actions{order:2!important;width:100%!important;flex:0 0 100%!important;justify-content:flex-start!important;gap:9px!important;overflow-x:auto!important;overflow-y:hidden!important;padding:2px 0!important;scrollbar-width:none}\n        .zoom-top-actions::-webkit-scrollbar{display:none}\n        .zoom-top-actions>*{flex:0 0 auto!important}\n        .zoom-top-actions button,.zoom-top-actions select{min-height:32px!important}\n        .zoom-top-actions .zoom-view-mode-select{max-width:125px!important}\n        .zoom-call-stage{height:calc(100% - 104px)!important}\n      }\n
+      /* Desktop: reserve a separate grid column for each toolbar region.
+         This prevents the right-side actions from wrapping underneath the title
+         or being covered by the video stage. */
+      @media(min-width:701px){
+        .zoom-meeting-top{
+          display:grid!important;
+          grid-template-columns:max-content minmax(0,1fr) max-content!important;
+          grid-template-rows:minmax(54px,auto)!important;
+          align-items:center!important;
+          justify-content:stretch!important;
+          gap:10px!important;
+          width:100%!important;
+          min-width:0!important;
+          height:auto!important;
+          min-height:68px!important;
+          padding:6px 12px!important;
+          overflow:visible!important;
+          position:relative!important;
+          z-index:5!important;
+        }
+        .zoom-primary-controls{
+          grid-column:1!important;
+          grid-row:1!important;
+          justify-self:start!important;
+          align-self:center!important;
+          width:max-content!important;
+          min-width:max-content!important;
+          max-width:100%!important;
+          flex:none!important;
+          position:relative!important;
+          z-index:30!important;
+        }
+        .zoom-meeting-title{
+          grid-column:2!important;
+          grid-row:1!important;
+          justify-self:stretch!important;
+          align-self:center!important;
+          width:100%!important;
+          min-width:0!important;
+          flex:none!important;
+          display:flex!important;
+          justify-content:center!important;
+          position:relative!important;
+          z-index:10!important;
+        }
+        .zoom-top-actions{
+          grid-column:3!important;
+          grid-row:1!important;
+          justify-self:end!important;
+          align-self:center!important;
+          display:flex!important;
+          flex:none!important;
+          width:max-content!important;
+          min-width:max-content!important;
+          max-width:100%!important;
+          flex-wrap:nowrap!important;
+          justify-content:flex-end!important;
+          align-items:center!important;
+          gap:8px!important;
+          overflow:visible!important;
+          position:relative!important;
+          z-index:30!important;
+        }
+        .zoom-top-actions>*{flex:0 0 auto!important;visibility:visible!important;opacity:1!important}
+        .zoom-top-actions button{
+          display:inline-flex!important;
+          align-items:center!important;
+          justify-content:center!important;
+          width:38px!important;
+          min-width:38px!important;
+          height:38px!important;
+          min-height:38px!important;
+          visibility:visible!important;
+          opacity:1!important;
+          position:relative!important;
+          z-index:31!important;
+        }
+      }
+      @media(min-width:701px) and (max-width:980px){
+        .zoom-meeting-top{grid-template-columns:max-content minmax(0,1fr) max-content!important;gap:6px!important;padding-left:7px!important;padding-right:7px!important}
+        .zoom-meeting-title{display:none!important}
+        .zoom-top-actions{gap:5px!important}
+        .zoom-participant-count{display:none!important}
+        .zoom-top-actions .zoom-view-mode-select{max-width:105px!important;font-size:10px!important}
+      }
+      @media(max-width:700px){
+        .zoom-meeting-top{
+          display:grid!important;
+          grid-template-columns:minmax(0,1fr)!important;
+          grid-template-rows:auto auto!important;
+          align-content:start!important;
+          justify-items:stretch!important;
+        }
+        .zoom-primary-controls{grid-column:1!important;grid-row:1!important}
+        .zoom-top-actions{grid-column:1!important;grid-row:2!important;justify-self:start!important}
+      }
+    `}</style>
     {role==="student" && !devicePermissionsReady && !invitationPending && <div className="zoom-permission-backdrop" role="dialog" aria-modal="true" aria-labelledby="zoom-device-permission-title"><section className="zoom-permission-card"><div className="zoom-permission-symbol">●</div><h2 id="zoom-device-permission-title">Set up your microphone and camera</h2><p>Allow LiveLearn to access your devices now. They will remain muted and your video will not be shared unless the teacher invites you and you accept.</p><button type="button" onClick={requestDevicePermissions}>Allow microphone and camera</button><small>You can still watch the lesson if you do not allow access.</small></section></div>}
     {role==="student" && invitationPending && <div className="zoom-permission-backdrop" role="dialog" aria-modal="true" aria-labelledby="zoom-invitation-title"><section className="zoom-permission-card"><div className="zoom-permission-symbol">✦</div><h2 id="zoom-invitation-title">You are invited to participate</h2><p>The teacher has invited you to join the discussion. Accept to turn on your microphone and camera so the class can hear and see you.</p><button type="button" onClick={acceptSpeakingInvitation}>Join discussion · enable mic and camera</button><button type="button" className="zoom-permission-secondary" onClick={declineSpeakingInvitation}>Not now — keep listening</button><small>Your devices will not be shared until you accept.</small></section></div>}
     {role==="teacher" && screenShareOn && <div className="zoom-sharing-banner" role="status" aria-live="polite"><span className="zoom-sharing-indicator" /> <strong>You are sharing your screen</strong><button type="button" onClick={toggleScreenShare}>Stop sharing</button></div>}
