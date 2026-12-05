@@ -155,6 +155,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
               setCameraOn(false);
               setToast("The teacher ended your turn. Your microphone and camera are off.");
               window.setTimeout(() => setToast(""), 3000);
+            }
           }
           return;
         }
