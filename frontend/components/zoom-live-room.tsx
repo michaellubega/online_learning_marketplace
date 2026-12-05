@@ -365,7 +365,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         <span className="zoom-participant-count">♧ {participants.length}</span>
         <button type="button" onClick={onToggleFullscreen} aria-label={isFullscreen?"Exit fullscreen":"Enter fullscreen"} title={isFullscreen?"Exit fullscreen":"Enter fullscreen"}>{isFullscreen?"⤢":"⛶"}</button>
         {role==="teacher" && <button type="button" onClick={()=>{setPanel(panel==="participants"?null:"participants");loadWaitingRoom();}} aria-label="Manage participants">♧{handRaises.length>0 && <span className="zoom-hand-count">{handRaises.length}</span>}</button>}
-        {role==="teacher" ? <button type="button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Meeting information">ⓘ</button> : <button type="button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Type a message to the host" title="Message the host">✉</button>}
+        {role==="teacher" && <button type="button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Meeting information">ⓘ</button>}
       </div>
     </div>
 
@@ -378,7 +378,10 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     </div>
 
     <div className="zoom-quick-reaction" aria-label="Quick reactions">
-      {role === "student" && <button type="button" className="zoom-hand-button" onClick={raiseOrLowerHand}>{handRaised?"✋ Lower hand":"✋ Raise hand"}</button>}
+      {role === "student" && <>
+        <button type="button" className="zoom-hand-button" onClick={raiseOrLowerHand} aria-label={handRaised?"Lower hand":"Raise hand"} title={handRaised?"Lower hand":"Raise hand"}>{handRaised?"✋":"✋"}</button>
+        <button type="button" className="zoom-message-button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Message the host" title="Message the host">✉</button>
+      </>}
       {["🎉","👍","❤️","😂","😮"].map(value=><button type="button" key={value} onClick={()=>sendReaction(value)} aria-label={"Send "+value}>{value}</button>)}
       <button type="button" onClick={()=>setPanel(panel==="reactions"?null:"reactions")} aria-label="More reactions">•••</button>
     </div>
