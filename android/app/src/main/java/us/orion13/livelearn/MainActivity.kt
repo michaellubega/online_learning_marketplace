@@ -15,10 +15,15 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import io.livekit.android.LiveKit
 import io.livekit.android.room.Room
 import io.livekit.android.room.track.screencapture.ScreenCaptureParams
+import io.livekit.android.room.track.LocalVideoTrackOptions
+import io.livekit.android.room.track.ScreenSharePresets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,6 +36,7 @@ class MainActivity : AppCompatActivity() {
     private var pendingCapture: CaptureCredentials? = null
     private var screenRoom: Room? = null
     private var pendingWebPermission: PermissionRequest? = null
+    private var immersiveMode = false
 
     private val screenCaptureLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -122,7 +128,15 @@ class MainActivity : AppCompatActivity() {
             var createdRoom: Room? = null
             try {
                 val room = withContext(Dispatchers.IO) {
-                    LiveKit.create(applicationContext).also { it.connect(credentials.serverUrl, credentials.token) }
+                    LiveKit.create(applicationContext).also { room ->
+                        // Keep the capture size predictable for text-based teaching and avoid
+                        // attempting to encode the phone's full native display resolution.
+                        room.screenShareTrackCaptureDefaults = LocalVideoTrackOptions(
+                            isScreencast = true,
+                            captureParams = ScreenSharePresets.H720_FPS15.capture
+                        )
+                        room.connect(credentials.serverUrl, credentials.token)
+                    }
                 }
                 createdRoom = room
                 val params = ScreenCaptureParams(permissionData, onStop = {
@@ -187,9 +201,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setImmersiveMode(enabled: Boolean) {
+        immersiveMode = enabled
+        WindowCompat.setDecorFitsSystemWindows(window, !enabled)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        if (enabled) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) webView.goBack() else super.onBackPressed()
+        if (immersiveMode) {
+            setImmersiveMode(false)
+        } else if (::webView.isInitialized && webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            super.onBackPressed()
+        }
     }
 
     override fun onDestroy() {
@@ -201,6 +233,7 @@ class MainActivity : AppCompatActivity() {
                 try { room.release() } catch (_: Exception) {}
             }
         }
+        if (immersiveMode) setImmersiveMode(false)
         if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
     }
@@ -214,6 +247,11 @@ class MainActivity : AppCompatActivity() {
         @android.webkit.JavascriptInterface
         fun stopScreenShare() {
             runOnUiThread { stopNativeScreenShare() }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun setFullscreen(enabled: Boolean) {
+            runOnUiThread { setImmersiveMode(enabled) }
         }
     }
 
