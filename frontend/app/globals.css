@@ -225,6 +225,16 @@
 .zoom-live-room>div,.zoom-live-room .lk-room-container{height:100%!important}
 .zoom-live-room [data-lk-theme=default]{--lk-bg:#080a0d;--lk-fg:#f7f8fa;--lk-control-bg:#202328;--lk-control-fg:#f7f8fa;--lk-accent:#6901e7;height:100%;background:#080a0d;color:#f7f8fa}
 .zoom-meeting-top{height:68px;display:flex;align-items:center;justify-content:space-between;gap:15px;padding:0 22px;background:#101318;border-bottom:1px solid #24282e}
+.zoom-primary-controls{display:flex;align-items:center;justify-content:flex-start;gap:7px;flex:0 0 auto;min-width:max-content}
+.zoom-primary-controls button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:38px;height:38px;padding:0 9px;border:1px solid #3a3f47;border-radius:10px;background:#22262c;color:#fff;font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer}
+.zoom-primary-controls button svg{width:18px;height:18px;flex:none}
+.zoom-primary-controls .zoom-media-control.zoom-control-active{background:#173d31;border-color:#27865f}
+.zoom-primary-controls .zoom-media-control.zoom-control-off{background:#3a252b;border-color:#75404a}
+.zoom-primary-controls .zoom-screen-share-button{width:38px;height:38px;min-width:38px;padding:0;border:1px solid #6901e7;border-radius:10px;background:#6901e7;color:#fff}
+.zoom-primary-controls .zoom-control-leave{background:#8e2935;border-color:#b83c4b}
+.zoom-primary-controls button:disabled{opacity:.55;cursor:not-allowed}
+.zoom-meeting-title{flex:1 1 auto;min-width:0;justify-content:center}
+
 .zoom-meeting-title{display:flex;align-items:center;gap:12px;min-width:0}
 .zoom-live-dot{width:9px;height:9px;border-radius:50%;background:#ed4261;box-shadow:0 0 0 4px #ed426122;flex:none}
 .zoom-meeting-title strong,.zoom-meeting-title small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -273,6 +283,14 @@
  .zoom-page-shell{padding:0!important}
  .zoom-live-room{height:100dvh;min-height:480px}
  .zoom-meeting-top{height:58px;min-height:58px;padding:0 8px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:5px}
+ .zoom-primary-controls{gap:3px;flex:0 0 auto;min-width:0}
+ .zoom-primary-controls button{min-width:30px;width:30px;height:32px;padding:0 3px;border-radius:8px;gap:0}
+ .zoom-primary-controls button svg{width:17px;height:17px}
+ .zoom-primary-controls .zoom-media-control span{display:none}
+ .zoom-primary-controls .zoom-screen-share-button{min-width:30px;width:30px;height:32px}
+ .zoom-primary-controls .zoom-control-leave{min-width:38px;width:38px;height:32px;font-size:9px;padding:0 3px}
+ .zoom-meeting-title{display:none}
+
  .zoom-meeting-title{flex:0 1 54px;min-width:0;gap:5px}
  .zoom-meeting-title strong{font-size:10px;max-width:54px}
  .zoom-meeting-title small{display:none}
