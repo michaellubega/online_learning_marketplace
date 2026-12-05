@@ -113,6 +113,7 @@ export default function AdminDashboardPage(){
                   <span className="status-pill">{s.role==="lecturer"?"Teacher":s.is_vip?"VIP access":"Standard access"}</span>
                 </div>
                 {s.role==="student"&&<div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}>
+                  <button className="admin-primary-button" disabled={!!busy} onClick={()=>{if(window.confirm("Promote "+(s.first_name||s.email)+" to teacher? This will give the account teacher privileges and access to the teacher workspace.")){runAction("promote-"+s.id,{action:"promote_student_to_teacher",user_id:s.id},"Student promoted to teacher. Teacher privileges are now active.");}}}>Make teacher</button>
                   <button className="admin-text-button" disabled={!!busy} onClick={()=>runAction("vip-"+s.id,{action:"set_vip",user_id:s.id,is_vip:!s.is_vip},s.is_vip?"VIP access removed.":"VIP access granted.")}>{s.is_vip?"Remove VIP access":"Grant VIP access"}</button>
                   <select id={"plan-"+s.id} defaultValue="1" aria-label={"Subscription duration for "+s.email}><option value="1">1 month · UGX 50,000</option><option value="2">2 months · UGX 100,000</option></select>
                   <button className="admin-primary-button" disabled={!!busy} onClick={()=>{const el=document.getElementById("plan-"+s.id) as HTMLSelectElement|null;runAction("sub-"+s.id,{action:"grant_subscription",user_id:s.id,months:Number(el?.value||1)},"Subscription access granted.");}}>Grant subscription</button>
