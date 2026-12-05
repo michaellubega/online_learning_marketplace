@@ -12,7 +12,7 @@ import {
   ParticipantTile,
   useTracks,
 } from "@livekit/components-react";
-import { RoomEvent, Track, type Participant } from "livekit-client";
+import { AudioPresets, RoomEvent, Track, VideoPresets, type Participant } from "livekit-client";
 import { apiRequest } from "@/lib/api";
 
 type NativeScreenShareBridge = {
@@ -673,7 +673,40 @@ export default function ZoomLiveRoom(props:Props) {
   }
 
   return <div ref={roomElement} className={"zoom-live-room"+(isFullscreen?" zoom-is-fullscreen":"")}>
-    <LiveKitRoom serverUrl={props.serverUrl} token={props.token} connect video data-l audio={props.role === "teacher"} options={{adaptiveStream:true,dynacast:true}} style={{height:"100%"}}>
+    <LiveKitRoom
+      serverUrl={props.serverUrl}
+      token={props.token}
+      connect
+      video
+      data-l
+      audio={props.role === "teacher"}
+      options={{
+        adaptiveStream: true,
+        dynacast: true,
+        videoCaptureDefaults: {
+          resolution: VideoPresets.h720.resolution,
+        },
+        audioCaptureDefaults: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+        publishDefaults: {
+          // Clearer 720p camera video with lower-resolution simulcast layers
+          // available to participants on slower mobile connections.
+          videoEncoding: { maxBitrate: 2_500_000, maxFramerate: 30 },
+          videoSimulcastLayers: [VideoPresets.h360, VideoPresets.h540],
+          // Prioritize readable text and slides during screen sharing.
+          screenShareEncoding: { maxBitrate: 5_000_000, maxFramerate: 30 },
+          degradationPreference: "maintain-resolution",
+          // Higher-fidelity voice audio than the default preset.
+          audioPreset: AudioPresets.musicHighQuality,
+          dtx: true,
+          red: true,
+        },
+      }}
+      style={{height:"100%"}}
+    >
       <ZoomMeetingChrome title={props.title} subject={props.subject} roomName={props.roomName} lessonId={props.lessonId} role={props.role} teacherIdentity={props.teacherIdentity} onToggleFullscreen={toggleFullscreen} isFullscreen={isFullscreen}/>
       <RoomAudioRenderer />
     </LiveKitRoom>
