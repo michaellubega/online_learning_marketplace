@@ -24,6 +24,7 @@ import io.livekit.android.room.Room
 import io.livekit.android.room.track.screencapture.ScreenCaptureParams
 import io.livekit.android.room.track.LocalVideoTrackOptions
 import io.livekit.android.room.track.ScreenSharePresets
+import io.livekit.android.room.participant.VideoTrackPublishDefaults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -134,6 +135,12 @@ class MainActivity : AppCompatActivity() {
                         room.screenShareTrackCaptureDefaults = LocalVideoTrackOptions(
                             isScreencast = true,
                             captureParams = ScreenSharePresets.H720_FPS15.capture
+                        )
+                        // Use the matching screen-share bitrate preset and avoid
+                        // extra simulcast layers competing for mobile CPU/bandwidth.
+                        room.screenShareTrackPublishDefaults = VideoTrackPublishDefaults(
+                            videoEncoding = ScreenSharePresets.H720_FPS15.encoding,
+                            simulcast = false
                         )
                         room.connect(credentials.serverUrl, credentials.token)
                     }
