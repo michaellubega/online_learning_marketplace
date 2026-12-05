@@ -181,6 +181,8 @@ class PublicWaitingRoomStatusView(APIView):
         entry = WaitingRoomEntry.objects.select_related("lesson").filter(id=request_id, lesson_id=lesson_id).first()
         if not entry:
             return Response({"detail": "Waiting room request not found."}, status=status.HTTP_404_NOT_FOUND)
+        if entry.lesson.status != LiveLesson.Status.SCHEDULED or entry.lesson.ends_at <= timezone.now():
+            return Response({"detail": "This lesson has ended. Its classroom link is no longer available."}, status=status.HTTP_410_GONE)
         payload = {"status": entry.status, "participant_name": entry.participant_name}
         if entry.status == WaitingRoomEntry.Status.ADMITTED:
             try:
@@ -231,6 +233,8 @@ class TeacherWaitingRoomQueueView(APIView):
         lesson = LiveLesson.objects.filter(id=lesson_id).first()
         if not lesson:
             return Response({"detail":"Lesson not found."}, status=status.HTTP_404_NOT_FOUND)
+        if lesson.status != LiveLesson.Status.SCHEDULED:
+            return Response({"detail":"This lesson has ended; its waiting room is closed."}, status=status.HTTP_410_GONE)
         if request.user.pk != lesson.teacher_id and not request.user.is_staff:
             raise PermissionDenied("Only this lesson's teacher can manage its waiting room.")
         entries = WaitingRoomEntry.objects.filter(lesson=lesson, status=WaitingRoomEntry.Status.WAITING).order_by("requested_at")
