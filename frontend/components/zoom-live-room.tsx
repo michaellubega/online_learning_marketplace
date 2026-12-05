@@ -80,6 +80,11 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     : activeSpeakerTracks.length
       ? activeSpeakerTracks
       : visibleTracks.filter(track => track.source !== Track.Source.ScreenShare);
+  // Keep the learner's own camera visible during screen sharing, without
+  // rendering the local screen-share track back into its own captured display.
+  const learnerSelfViewTracks = role === "student" && screenShareOn
+    ? allTracks.filter(track => track.participant.identity === room.localParticipant.identity && track.source === Track.Source.Camera)
+    : [];
   const [panel, setPanel] = useState<"reactions"|"info"|"participants"|null>(null);
   const [waiting, setWaiting] = useState<Array<{id:string;name:string}>>([]);
   const [waitingLoading, setWaitingLoading] = useState(false);
@@ -778,6 +783,12 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         .zoom-primary-controls{grid-column:1!important;grid-row:1!important}
         .zoom-top-actions{grid-column:1!important;grid-row:2!important;justify-self:start!important}
       }
+
+      .zoom-learner-self-view{position:absolute!important;right:18px!important;bottom:18px!important;z-index:40!important;width:clamp(112px,20vw,220px)!important;aspect-ratio:4/3!important;overflow:hidden!important;border:2px solid rgba(255,255,255,.85)!important;border-radius:12px!important;background:#111!important;box-shadow:0 5px 22px rgba(0,0,0,.45)!important}
+      .zoom-learner-self-view [data-lk-participant-tile],.zoom-learner-self-view .lk-participant-tile{width:100%!important;height:100%!important;border-radius:10px!important}
+      .zoom-learner-self-view video{object-fit:cover!important}
+      .zoom-learner-self-view>span{position:absolute!important;left:7px!important;bottom:6px!important;z-index:3!important;padding:2px 7px!important;border-radius:5px!important;background:rgba(0,0,0,.65)!important;color:#fff!important;font-size:11px!important}
+      @media(max-width:700px){.zoom-learner-self-view{right:10px!important;bottom:10px!important;width:108px!important}}
     `}</style>
     {role==="student" && !devicePermissionsReady && !invitationPending && <div className="zoom-permission-backdrop" role="dialog" aria-modal="true" aria-labelledby="zoom-device-permission-title"><section className="zoom-permission-card"><div className="zoom-permission-symbol">●</div><h2 id="zoom-device-permission-title">Set up your microphone and camera</h2><p>Allow LiveLearn to access your devices now. They will remain muted and your video will not be shared unless the teacher invites you and you accept.</p><button type="button" onClick={requestDevicePermissions}>Allow microphone and camera</button><small>You can still watch the lesson if you do not allow access.</small></section></div>}
     {role==="student" && invitationPending && <div className="zoom-permission-backdrop" role="dialog" aria-modal="true" aria-labelledby="zoom-invitation-title"><section className="zoom-permission-card"><div className="zoom-permission-symbol">✦</div><h2 id="zoom-invitation-title">You are invited to participate</h2><p>The teacher has invited you to join the discussion. Accept to turn on your microphone and camera so the class can hear and see you.</p><button type="button" onClick={acceptSpeakingInvitation}>Join discussion · enable mic and camera</button><button type="button" className="zoom-permission-secondary" onClick={declineSpeakingInvitation}>Not now — keep listening</button><small>Your devices will not be shared until you accept.</small></section></div>}
@@ -808,6 +819,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
 
     <div className={"zoom-call-stage"+(stageScreenShareTracks.length?" zoom-screen-stage":"")}>
       <GridLayout tracks={stageTracks}><ParticipantTile /></GridLayout>
+      {learnerSelfViewTracks.length > 0 && <div className="zoom-learner-self-view" aria-label="Your camera preview while sharing"><GridLayout tracks={learnerSelfViewTracks}><ParticipantTile /></GridLayout><span>You</span></div>}
       {reaction && <div className="zoom-reaction-float" aria-live="polite">{reaction}</div>}
       {toast && <div className="zoom-call-toast" role="status">{toast}</div>}
     </div>
