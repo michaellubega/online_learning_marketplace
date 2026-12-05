@@ -355,3 +355,25 @@
 /* Clear leave action in the live classroom toolbar. */
 .zoom-top-actions .zoom-leave-button{width:auto;min-width:58px;height:36px;padding:0 12px;border:1px solid #dc4545;border-radius:9px;background:#dc4545;color:#fff;font-size:11px;font-weight:800;white-space:nowrap}
 .zoom-top-actions .zoom-leave-button:hover{background:#bd3030;border-color:#bd3030}
+
+
+/* Native Android fullscreen and single-screen presentation */
+.zoom-live-room.zoom-is-fullscreen{
+ position:fixed!important;inset:0!important;z-index:99999!important;
+ width:100vw!important;height:100dvh!important;min-height:100dvh!important;
+ overflow:hidden!important;background:#080a0d!important;
+}
+.zoom-live-room.zoom-is-fullscreen .zoom-call-stage{height:calc(100dvh - 68px)!important;min-height:0!important}
+.zoom-call-stage.zoom-screen-stage{display:flex;align-items:stretch;justify-content:center;overflow:hidden;background:#050608}
+.zoom-call-stage.zoom-screen-stage .lk-grid-layout{
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ width:100%!important;height:100%!important;padding:0!important;gap:0!important;
+ grid-template-columns:minmax(0,1fr)!important;
+}
+.zoom-call-stage.zoom-screen-stage .lk-participant-tile{
+ flex:1 1 100%!important;width:100%!important;height:100%!important;min-height:0!important;
+ max-width:100%!important;border-radius:0!important;background:#050608!important;
+}
+.zoom-call-stage.zoom-screen-stage .lk-participant-tile video{
+ width:100%!important;height:100%!important;object-fit:contain!important;
+}
