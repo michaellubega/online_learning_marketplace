@@ -65,8 +65,10 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     const onData = (payload: Uint8Array, participant?: Participant) => {
       try {
         const message = JSON.parse(new TextDecoder().decode(payload));
-        if (message?.type === "sciencehub-speaking-permission" && typeof message.identity === "string" && typeof message.allow === "boolean") { setSpeakerPermissions(prev=>({...prev,[message.identity]:message.allow})); if(message.identity===room.localParticipant.identity){setSpeakingAllowed(message.allow); if(!message.allow){void room.localParticipant.setMicrophoneEnabled(false);setMicrophoneOn(false);}} return; }
-        if (message?.type === "sciencehub-classroom-view" && (message.value === "teacher_only" || message.value === "everyone")) { setClassroomView(message.value); return; }
+        if (message?.type === "sciencehub-speaking-permission") {
+          if (participant?.identity !== teacherIdentity || typeof message.identity !== "string" || typeof message.allow !== "boolean") return; setSpeakerPermissions(prev=>({...prev,[message.identity]:message.allow})); if(message.identity===room.localParticipant.identity){setSpeakingAllowed(message.allow); if(!message.allow){void room.localParticipant.setMicrophoneEnabled(false);setMicrophoneOn(false);}} return; }
+        if (message?.type === "sciencehub-classroom-view") {
+          if (participant?.identity !== teacherIdentity || (message.value !== "teacher_only" && message.value !== "everyone")) return; setClassroomView(message.value); return; }
         if (message?.type === "sciencehub-reaction" && typeof message.value === "string") {
           setReaction(message.value);
           setToast((participant?.name || "A participant") + " reacted " + message.value);
