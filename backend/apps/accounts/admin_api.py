@@ -21,6 +21,7 @@ from apps.payments.models import (
     SubscriptionCycle,
 )
 from apps.payments.services import activate_subscription
+from apps.lecturers.models import LecturerProfile
 
 User = get_user_model()
 ADMIN_EMAIL = "michaeldieve@gmail.com"
@@ -147,6 +148,28 @@ class AdminManagementView(APIView):
             user.is_active = bool(request.data.get("is_active"))
             user.save(update_fields=("is_active",))
             return Response({"detail": "Teacher account status updated.", "is_active": user.is_active})
+
+        if action == "promote_student_to_teacher":
+            if user.role != User.Role.STUDENT:
+                return Response({"detail": "Only student accounts can be promoted to teacher."}, status=400)
+            with transaction.atomic():
+                user.role = User.Role.LECTURER
+                user.save(update_fields=("role",))
+                LecturerProfile.objects.get_or_create(
+                    user=user,
+                    defaults={
+                        "headline": "Teacher",
+                        "biography": "Teacher profile pending completion.",
+                        "expertise": "To be updated",
+                        "highest_qualification": "Not provided",
+                        "years_experience": 0,
+                    },
+                )
+            return Response({
+                "detail": "Student account promoted to teacher. Teacher privileges are now active.",
+                "id": str(user.id),
+                "role": user.role,
+            })
 
         if user.role != User.Role.STUDENT:
             return Response({"detail": "This action is only available for student accounts."}, status=400)
