@@ -85,6 +85,8 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const [waitingLoading, setWaitingLoading] = useState(false);
   const [moderationMessage,setModerationMessage] = useState("");
   const [speakingAllowed,setSpeakingAllowed] = useState(false);
+  const [invitationPending,setInvitationPending] = useState(false);
+  const [invitationAccepted,setInvitationAccepted] = useState(false);
   const [devicePermissionsReady,setDevicePermissionsReady] = useState(false);
   const [microphoneOn,setMicrophoneOn] = useState(false);
   const [cameraOn,setCameraOn] = useState(false);
@@ -141,7 +143,12 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
           setSpeakerPermissions(prev => ({ ...prev, [message.identity]: message.allow }));
           if (message.identity === room.localParticipant.identity) {
             setSpeakingAllowed(message.allow);
-            if (!message.allow) {
+            if (message.allow) {
+              setInvitationPending(true);
+              setInvitationAccepted(false);
+            } else {
+              setInvitationPending(false);
+              setInvitationAccepted(false);
               void room.localParticipant.setMicrophoneEnabled(false).catch(() => {});
               void room.localParticipant.setCameraEnabled(false).catch(() => {});
               setMicrophoneOn(false);
@@ -284,8 +291,10 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   }
 
   async function toggleMicrophone() {
-// Let LiveKit enforce the server-side publish permission. Do not block
-    // the control on a possibly missed invitation data packet.
+    if (role === "student" && (!speakingAllowed || !invitationAccepted)) {
+      setToast("Wait for the teacher to invite you, then accept the invitation.");
+      return;
+    }
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
         throw new Error("Open the lesson using its secure HTTPS address in Chrome.");
@@ -317,7 +326,10 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     }
   }
   async function toggleCamera() {
-// LiveKit's participant publish permission remains the authoritative gate.
+    if (role === "student" && (!speakingAllowed || !invitationAccepted)) {
+      setToast("Wait for the teacher to invite you, then accept the invitation.");
+      return;
+    }
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
         throw new Error("Open the lesson using its secure HTTPS address in Chrome.");
@@ -348,8 +360,41 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     }
   }
 
+  async function acceptSpeakingInvitation() {
+    try {
+      if (!devicePermissionsReady) {
+        if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
+          throw new Error("Open this lesson using its secure HTTPS address.");
+        }
+        const permissionStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        permissionStream.getTracks().forEach(track => track.stop());
+        setDevicePermissionsReady(true);
+      }
+      // Only the learner's explicit tap starts local capture and publishing.
+      setInvitationAccepted(true);
+      await room.localParticipant.setMicrophoneEnabled(true);
+      setMicrophoneOn(true);
+      await room.localParticipant.setCameraEnabled(true);
+      setCameraOn(true);
+      setInvitationPending(false);
+      setToast("You joined the discussion. Your microphone and camera are on.");
+      window.setTimeout(() => setToast(""), 3500);
+    } catch (err) {
+      setInvitationAccepted(false);
+      const detail = err instanceof Error ? err.message : "Device permission was denied.";
+      setToast("Could not enable your devices: " + detail + ". Check browser permissions and try again.");
+    }
+  }
+
+  function declineSpeakingInvitation() {
+    setInvitationPending(false);
+    setInvitationAccepted(false);
+    setToast("You are still listening. You can accept if the teacher invites you again.");
+    window.setTimeout(() => setToast(""), 3500);
+  }
+
   async function toggleScreenShare() {
-    if (role === "student" && !speakingAllowed) {
+    if (role === "student" && (!speakingAllowed || !invitationAccepted)) {
       setToast("The teacher must allow you to participate before you can share your screen.");
       return;
     }
@@ -508,7 +553,15 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   }
 
   return <>
-    <style jsx global>{`\n      .zoom-meeting-top{display:flex;align-items:center;justify-content:flex-start;gap:10px;flex-wrap:wrap;min-width:0}
+    <style jsx global>{`\n      .zoom-permission-backdrop{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:22px;background:rgba(5,8,15,.78);backdrop-filter:blur(5px)}
+      .zoom-permission-card{box-sizing:border-box;width:min(100%,420px);padding:26px 22px;border:1px solid #5a4a78;border-radius:20px;background:#20242d;color:#fff;text-align:center;box-shadow:0 22px 70px rgba(0,0,0,.45)}
+      .zoom-permission-symbol{width:48px;height:48px;display:grid;place-items:center;margin:0 auto 14px;border-radius:50%;background:#40246c;color:#d8c2ff;font-size:24px}
+      .zoom-permission-card h2{margin:0 0 10px;font-size:20px}
+      .zoom-permission-card p{margin:0 0 20px;color:#c5cbd5;font-size:13px;line-height:1.55}
+      .zoom-permission-card button{width:100%;min-height:46px;padding:10px 14px;border:0;border-radius:11px;background:#6901e7;color:#fff;font-size:13px;font-weight:800;cursor:pointer}
+      .zoom-permission-card button.zoom-permission-secondary{margin-top:9px;border:1px solid #555d69;background:#303640}
+      .zoom-permission-card small{display:block;margin-top:13px;color:#aeb6c2;font-size:11px;line-height:1.45}
+      .zoom-meeting-top{display:flex;align-items:center;justify-content:flex-start;gap:10px;flex-wrap:wrap;min-width:0}
       .zoom-primary-controls{display:flex;align-items:center;gap:6px;flex:0 0 auto;white-space:nowrap}
       .zoom-primary-controls button{width:38px;height:38px;min-width:38px;padding:0;display:grid;place-items:center;border:1px solid #555d69;border-radius:10px;background:#303640;color:#fff;cursor:pointer}
       .zoom-primary-controls button.zoom-control-active{background:#6901e7;border-color:#6901e7}
@@ -564,13 +617,15 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         .zoom-top-actions .zoom-leave-button{padding:0 10px}
         .zoom-participant-count{font-size:11px}
       }\n      .zoom-top-actions .zoom-screen-share-button{width:38px!important;min-width:38px!important;height:38px!important;padding:0!important;display:grid;place-items:center;border-radius:11px!important}\n      .zoom-screen-share-button svg{width:19px;height:19px}\n      .zoom-top-actions .zoom-screen-share-button.is-sharing{background:#b52f45!important;border-color:#b52f45!important}\n      .zoom-sharing-banner{position:relative;z-index:30;display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:8px 14px;background:#173d2e;border-bottom:1px solid #347b59;color:#e9fff2;font-size:13px;font-weight:700}\n      .zoom-sharing-indicator{width:9px;height:9px;flex:none;border-radius:50%;background:#38d98a;box-shadow:0 0 0 4px rgba(56,217,138,.16)}\n      .zoom-sharing-banner button{margin-left:8px;min-height:32px;padding:0 13px;border:1px solid #ff8792;border-radius:8px;background:#b52f45;color:#fff;font-size:11px;font-weight:800;cursor:pointer}\n      .zoom-moderation-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #3c424c;border-radius:12px;background:#292e36;color:#fff}\n      .zoom-moderation-row>span{min-width:0;overflow-wrap:anywhere;font-size:12px}\n      .zoom-moderation-row>div{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}\n      .zoom-moderation-row button{min-height:34px;padding:0 11px;border:1px solid #6901e7;border-radius:9px;background:#6901e7;color:#fff;font-size:10px;font-weight:800;cursor:pointer}\n      .zoom-moderation-row button+button{background:#343b46;border-color:#535c69}\n      .zoom-waiting-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 12px}\n      .zoom-waiting-header>div{min-width:0}\n      .zoom-waiting-heading{font-size:16px!important;margin:0 0 5px!important}\n      .zoom-waiting-header p{margin:0;color:#aeb6c2;font-size:11px}\n      .zoom-refresh-waiting{width:38px;height:38px;display:grid;place-items:center;margin:0;padding:0;font-size:22px!important;border-radius:11px!important}\n      .zoom-refresh-waiting:disabled{opacity:.55;cursor:wait}\n      .zoom-refresh-waiting span.is-spinning{display:block;animation:zoom-wait-spin .8s linear infinite}\n      @keyframes zoom-wait-spin{to{transform:rotate(360deg)}}\n      .zoom-waiting-list{display:grid;gap:9px}\n      .zoom-waiting-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #3c424c;border-radius:14px;background:#292e36}\n      .zoom-waiting-person{display:flex;align-items:center;gap:10px;min-width:0}\n      .zoom-waiting-avatar{width:39px;height:39px;flex:none;display:grid;place-items:center;border-radius:50%;background:#45346a;color:#d8c2ff;font-weight:800;font-size:15px}\n      .zoom-waiting-person strong,.zoom-waiting-person small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n      .zoom-waiting-person strong{font-size:12px;color:#fff}\n      .zoom-waiting-person small{font-size:10px;color:#aeb6c2;margin-top:4px}\n      .zoom-waiting-actions{display:flex;gap:7px;flex:none}\n      .zoom-waiting-actions button{min-height:36px;padding:0 13px;border:1px solid #535c69;border-radius:9px;background:#343b46;color:#fff;font-size:10px;font-weight:800;cursor:pointer}\n      .zoom-waiting-actions .zoom-waiting-admit{background:#6901e7;border-color:#6901e7}\n      .zoom-waiting-empty{min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:20px;border:1px dashed #4a515d;border-radius:14px;background:#292e36;color:#c7ced8;text-align:center;font-size:11px}\n      .zoom-waiting-empty-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:#1f513e;color:#83e0b2;font-size:17px}\n      .zoom-waiting-empty strong{font-size:12px;color:#fff}\n      .zoom-waiting-empty small{font-size:10px;color:#aeb6c2}\n      @media(max-width:700px){.zoom-top-actions{gap:4px!important}.zoom-top-actions .zoom-screen-share-button{width:30px!important;min-width:30px!important;height:30px!important}.zoom-screen-share-button svg{width:16px;height:16px}.zoom-waiting-card{align-items:flex-start;flex-direction:column}.zoom-waiting-actions{width:100%}.zoom-waiting-actions button{flex:1}.zoom-moderation-row{align-items:flex-start;flex-direction:column}.zoom-moderation-row>div{width:100%;justify-content:stretch}.zoom-moderation-row button{flex:1}}\n    `}</style>
+    {role==="student" && !devicePermissionsReady && <div className="zoom-permission-backdrop" role="dialog" aria-modal="true" aria-labelledby="zoom-device-permission-title"><section className="zoom-permission-card"><div className="zoom-permission-symbol">●</div><h2 id="zoom-device-permission-title">Set up your microphone and camera</h2><p>Allow LiveLearn to access your devices now. They will remain muted and your video will not be shared unless the teacher invites you and you accept.</p><button type="button" onClick={requestDevicePermissions}>Allow microphone and camera</button><small>You can still watch the lesson if you do not allow access.</small></section></div>}
+    {role==="student" && invitationPending && <div className="zoom-permission-backdrop" role="dialog" aria-modal="true" aria-labelledby="zoom-invitation-title"><section className="zoom-permission-card"><div className="zoom-permission-symbol">✦</div><h2 id="zoom-invitation-title">You are invited to participate</h2><p>The teacher has invited you to join the discussion. Accept to turn on your microphone and camera so the class can hear and see you.</p><button type="button" onClick={acceptSpeakingInvitation}>Join discussion · enable mic and camera</button><button type="button" className="zoom-permission-secondary" onClick={declineSpeakingInvitation}>Not now — keep listening</button><small>Your devices will not be shared until you accept.</small></section></div>}
     {role==="teacher" && screenShareOn && <div className="zoom-sharing-banner" role="status" aria-live="polite"><span className="zoom-sharing-indicator" /> <strong>You are sharing your screen</strong><button type="button" onClick={toggleScreenShare}>Stop sharing</button></div>}
 
     <div className="zoom-meeting-top">
       <div className="zoom-primary-controls" aria-label="Call controls">
         {role==="student" && !devicePermissionsReady && <button type="button" className="zoom-device-permission-button" onClick={requestDevicePermissions} title="Allow camera and microphone access">Allow devices</button>}
-        <button type="button" className={"zoom-media-control "+(microphoneOn?"zoom-control-active":"zoom-control-off")} onClick={toggleMicrophone} aria-label={microphoneOn?"Mute microphone":"Turn microphone on"} title={microphoneOn?"Mute microphone":"Turn microphone on"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>{!microphoneOn && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>}</svg><span>{microphoneOn?"Mic on":"Mic off"}</span></button>
-        <button type="button" className={"zoom-media-control "+(cameraOn?"zoom-control-active":"zoom-control-off")} onClick={toggleCamera} aria-label={cameraOn?"Turn camera off":"Turn camera on"} title={cameraOn?"Turn camera off":"Turn camera on"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="m16 10 5-3v10l-5-3z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/>{!cameraOn && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>}</svg><span>{cameraOn?"Cam on":"Cam off"}</span></button>
+        <button type="button" disabled={role==="student" && (!speakingAllowed || !invitationAccepted)} className={"zoom-media-control "+(microphoneOn?"zoom-control-active":"zoom-control-off")} onClick={toggleMicrophone} aria-label={microphoneOn?"Mute microphone":"Turn microphone on"} title={microphoneOn?"Mute microphone":"Turn microphone on"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>{!microphoneOn && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>}</svg><span>{microphoneOn?"Mic on":"Mic off"}</span></button>
+        <button type="button" disabled={role==="student" && (!speakingAllowed || !invitationAccepted)} className={"zoom-media-control "+(cameraOn?"zoom-control-active":"zoom-control-off")} onClick={toggleCamera} aria-label={cameraOn?"Turn camera off":"Turn camera on"} title={cameraOn?"Turn camera off":"Turn camera on"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="m16 10 5-3v10l-5-3z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/>{!cameraOn && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>}</svg><span>{cameraOn?"Cam on":"Cam off"}</span></button>
         <button type="button" className={"zoom-screen-share-button"+(screenShareOn?" is-sharing":"")} disabled={!screenShareSupported || (role==="student"&&!speakingAllowed)} onClick={toggleScreenShare} aria-label={screenShareOn?"Stop sharing screen":"Share screen"} title={!screenShareSupported?"Screen sharing is not available on this device":role==="student"&&!speakingAllowed?"The teacher must allow participation first":screenShareOn?"Stop sharing screen":"Share screen"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M8 21h8M12 17v4M9 10l3-3 3 3M12 7v7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
         <button type="button" className="zoom-control-leave" onClick={leaveClassroom} title="Leave this live classroom">Leave</button>
       </div>
