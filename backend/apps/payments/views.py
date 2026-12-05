@@ -30,6 +30,9 @@ class SubscriptionStatusView(APIView):
 class CreateSubscriptionPaymentView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     def post(self, request):
+        return Response({"detail": "Online payments are temporarily unavailable."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+        # Retained below for a future reactivation after payment-provider approval.
         if getattr(request.user, "role", "") != "student":
             return Response({"detail": "Only student accounts can purchase subscriptions."}, status=status.HTTP_403_FORBIDDEN)
         try:
