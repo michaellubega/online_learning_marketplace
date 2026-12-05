@@ -649,6 +649,11 @@ export default function ZoomLiveRoom(props:Props) {
         setIsFullscreen(next);
         return;
       }
+      if (isIOS) {
+        setIsFullscreen(value => !value);
+        setFullscreenError("Expanded classroom view is active. iPhone Safari does not support native webpage fullscreen.");
+        return;
+      }
       if (document.fullscreenElement) {
         await document.exitFullscreen();
       } else if (roomElement.current?.requestFullscreen) {
