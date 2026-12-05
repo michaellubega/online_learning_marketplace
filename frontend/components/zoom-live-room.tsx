@@ -31,6 +31,21 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const allTracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
   const [classroomView, setClassroomView] = useState<"teacher_only"|"everyone">("teacher_only");
   const visibleTracks = role === "teacher" || classroomView === "everyone" ? allTracks : allTracks.filter(track => track.participant.identity === teacherIdentity);
+  const [activeSpeakerIdentity, setActiveSpeakerIdentity] = useState<string | null>(null);
+  useEffect(() => {
+    const onActiveSpeakersChanged = (speakers: Participant[]) => {
+      const visibleSpeaker = speakers.find(speaker =>
+        visibleTracks.some(track => track.participant.identity === speaker.identity)
+      );
+      setActiveSpeakerIdentity(visibleSpeaker?.identity ?? null);
+    };
+    room.on(RoomEvent.ActiveSpeakersChanged, onActiveSpeakersChanged);
+    return () => { room.off(RoomEvent.ActiveSpeakersChanged, onActiveSpeakersChanged); };
+  }, [room, visibleTracks]);
+  const activeSpeakerTracks = activeSpeakerIdentity
+    ? visibleTracks.filter(track => track.participant.identity === activeSpeakerIdentity)
+    : [];
+  const stageTracks = activeSpeakerTracks.length ? activeSpeakerTracks : visibleTracks;
   const [panel, setPanel] = useState<"reactions"|"info"|"participants"|null>(null);
   const [waiting, setWaiting] = useState<Array<{id:string;name:string}>>([]);
   const [moderationMessage,setModerationMessage] = useState("");
@@ -149,13 +164,13 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     </div>
 
     <div className="zoom-call-stage">
-      <GridLayout tracks={visibleTracks}><ParticipantTile /></GridLayout>
+      <GridLayout tracks={stageTracks}><ParticipantTile /></GridLayout>
       {reaction && <div className="zoom-reaction-float" aria-live="polite">{reaction}</div>}
       {toast && <div className="zoom-call-toast" role="status">{toast}</div>}
     </div>
 
     <div className="zoom-quick-reaction" aria-label="Quick reactions">
-      <button type="button" className="zoom-hand-button" onClick={()=>sendReaction("✋")}>✋ <span>Raise hand</span></button>
+      {role === "student" && <button type="button" className="zoom-hand-button" onClick={()=>sendReaction("✋")}>✋ <span>Raise hand</span></button>}
       {["🎉","👍","❤️","😂","😮"].map(value=><button type="button" key={value} onClick={()=>sendReaction(value)} aria-label={"Send "+value}>{value}</button>)}
       <button type="button" onClick={()=>setPanel(panel==="reactions"?null:"reactions")} aria-label="More reactions">•••</button>
     </div>
@@ -165,7 +180,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         <div className="zoom-sheet-handle" />
         <button type="button" className="zoom-sheet-close" onClick={()=>setPanel(null)}>×</button>
         <h2>Reactions</h2>
-        <button className="zoom-sheet-raise" type="button" onClick={()=>sendReaction("✋")}>✋ Raise hand</button>
+        {role === "student" && <button className="zoom-sheet-raise" type="button" onClick={()=>sendReaction("✋")}>✋ Raise hand</button>}
         <div className="zoom-reaction-grid">
           {["✅","❌","⏪","⏩","☕","👏","👍","❤️","😂","😮","🎉","👀","🙏","💡"].map(value=>
             <button type="button" key={value} onClick={()=>sendReaction(value)}>{value}</button>
