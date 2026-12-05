@@ -95,6 +95,10 @@ def set_livekit_participant_publish_permission(meeting, identity, can_publish):
                         can_subscribe=True,
                         can_publish=can_publish,
                         can_publish_data=True,
+                        can_publish_sources=(
+                            [api.TrackSource.MICROPHONE, api.TrackSource.CAMERA]
+                            if can_publish else []
+                        ),
                     ),
                 )
             )
