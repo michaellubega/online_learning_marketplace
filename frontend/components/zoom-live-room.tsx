@@ -52,6 +52,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const [speakingAllowed,setSpeakingAllowed] = useState(false);
   const [microphoneOn,setMicrophoneOn] = useState(false);
   const [screenShareOn,setScreenShareOn] = useState(false);
+  const screenShareSupported = typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
   const [speakerPermissions,setSpeakerPermissions] = useState<Record<string,boolean>>({});
   const [reaction, setReaction] = useState("");
   const [toast, setToast] = useState("");
@@ -114,7 +115,10 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       setToast(!screenShareOn ? "You are sharing your screen." : "Screen sharing stopped.");
       window.setTimeout(() => setToast(""), 2200);
     } catch {
-      setToast("Screen sharing could not start. Check browser support and screen-capture permission.");
+      setToast(screenShareSupported
+        ? "Screen sharing was blocked. Check browser permissions and try again."
+        : "This browser/device does not support screen sharing. Please join from desktop Chrome or Edge.");
+      window.setTimeout(() => setToast(""), 4200);
     }
   }
 
