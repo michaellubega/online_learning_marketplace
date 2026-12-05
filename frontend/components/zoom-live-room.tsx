@@ -45,6 +45,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const allTracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
   const [classroomView, setClassroomView] = useState<"teacher_only"|"everyone">("teacher_only");
   const [speakerPermissions,setSpeakerPermissions] = useState<Record<string,boolean>>({});
+  const [screenShareOn,setScreenShareOn] = useState(false);
   const visibleTracks = role === "teacher" || classroomView === "everyone"
     ? allTracks
     : allTracks.filter(track => track.participant.identity === teacherIdentity || track.participant.identity === `${teacherIdentity}-screen` || speakerPermissions[track.participant.identity] === true);
@@ -86,7 +87,6 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const [speakingAllowed,setSpeakingAllowed] = useState(false);
   const [microphoneOn,setMicrophoneOn] = useState(false);
   const [cameraOn,setCameraOn] = useState(true);
-  const [screenShareOn,setScreenShareOn] = useState(false);
   const [screenShareNoticeVisible,setScreenShareNoticeVisible] = useState(true);
   // Android app uses native MediaProjection; browsers use getDisplayMedia.
   const screenShareSupported = typeof window !== "undefined" && ((role === "teacher" && Boolean(window.LiveLearnNative)) || (window.isSecureContext && typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function"));
