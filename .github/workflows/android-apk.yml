@@ -5,7 +5,8 @@ on:
     paths:
       - "android/**"
       - "backend/apps/classrooms/**"
-      - "frontend/components/zoom-live-room.tsx"
+      - "frontend/**"
+      - "backend/apps/**"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 permissions:
