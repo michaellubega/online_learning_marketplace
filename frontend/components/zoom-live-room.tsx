@@ -54,6 +54,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const [speakingAllowed,setSpeakingAllowed] = useState(false);
   const [microphoneOn,setMicrophoneOn] = useState(false);
   const [screenShareOn,setScreenShareOn] = useState(false);
+  const [screenShareNoticeVisible,setScreenShareNoticeVisible] = useState(true);
   // Detect the real browser API; Android Chrome may not expose screen capture.
   const screenShareSupported = typeof window !== "undefined" && window.isSecureContext && typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
   const [speakerPermissions,setSpeakerPermissions] = useState<Record<string,boolean>>({});
