@@ -3,6 +3,7 @@ import secrets
 import uuid
 from datetime import timedelta
 from django.utils import timezone
+from django.db import transaction
 from django.db.models import Q
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -10,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLesson, LiveMeeting, LessonAttendance, WaitingRoomEntry
 from .serializers import SubjectSerializer, LiveLessonSerializer
-from .services import create_or_get_meeting, issue_livekit_token, issue_livekit_guest_token, remove_livekit_participant, set_livekit_participant_publish_permission
+from .services import create_or_get_meeting, issue_livekit_token, issue_livekit_guest_token, remove_livekit_participant, set_livekit_participant_publish_permission, end_livekit_room
 from apps.payments.services import user_has_subscription_access
 
 
@@ -97,6 +98,7 @@ class LessonListCreateView(generics.ListCreateAPIView):
         # Every learner can discover every scheduled lesson. The join-token
         # endpoint below is the authority that gates paid classrooms.
         return LiveLesson.objects.filter(status=LiveLesson.Status.SCHEDULED).select_related("subject", "teacher")
+    @transaction.atomic
     def perform_create(self, serializer):
         user = self.request.user
         if user.role != "lecturer":
@@ -111,6 +113,29 @@ class LessonListCreateView(generics.ListCreateAPIView):
             raise ValidationError({"starts_at": "A lesson cannot be scheduled in the past."})
         if not 15 <= serializer.validated_data["duration_minutes"] <= 180:
             raise ValidationError({"duration_minutes": "Lesson duration must be between 15 and 180 minutes."})
+        # A teacher has one active classroom at a time. Close their previous
+        # in-progress lesson before creating the new one; retain records for admin history.
+        now = timezone.now()
+        previous_lessons = list(
+            LiveLesson.objects.select_for_update()
+            .filter(teacher=user, status=LiveLesson.Status.SCHEDULED, starts_at__lte=now)
+            .select_related("meeting")
+        )
+        for previous in previous_lessons:
+            meeting = getattr(previous, "meeting", None)
+            if meeting and meeting.status == LiveMeeting.Status.CREATED:
+                try:
+                    end_livekit_room(meeting.room_name)
+                except Exception:
+                    # Database access is still revoked below even if the video provider
+                    # is temporarily unavailable; report operational issues in logs.
+                    import logging
+                    logging.getLogger(__name__).exception("Could not close previous LiveKit room %s", meeting.room_name)
+                meeting.status = LiveMeeting.Status.ENDED
+                meeting.ended_at = now
+                meeting.save(update_fields=("status", "ended_at"))
+            previous.status = LiveLesson.Status.COMPLETED
+            previous.save(update_fields=("status",))
         # Free teacher-started classes are public so guests can discover and request entry; paid classes remain subscriber/VIP only.
         is_free = True if is_general_meeting else bool(serializer.validated_data["is_free"])
         serializer.save(teacher=user, is_public=(is_free or is_general_meeting), is_free=is_free, is_general_meeting=is_general_meeting)
