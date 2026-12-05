@@ -174,6 +174,45 @@ class LessonJoinTokenView(APIView):
             attendance.save(update_fields=("last_seen_at", "join_count"))
         return Response({"lesson": LiveLessonSerializer(lesson).data, "role": "teacher" if is_teacher or user.is_staff else "student", **connection})
 
+class TeacherScreenShareTokenView(APIView):
+    """Issue a short-lived, screen-only LiveKit identity for the lesson teacher."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, lesson_id):
+        _complete_expired_lessons()
+        lesson = LiveLesson.objects.select_related("teacher").filter(
+            id=lesson_id, status=LiveLesson.Status.SCHEDULED
+        ).first()
+        if not lesson:
+            return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
+        if request.user.pk != lesson.teacher_id and not request.user.is_staff:
+            raise PermissionDenied("Only the teacher can share their screen from the Android app.")
+        if lesson.ends_at <= timezone.now():
+            raise PermissionDenied("This lesson has ended.")
+        try:
+            meeting = create_or_get_meeting(lesson)
+            server_url, key, secret = os.getenv("LIVEKIT_URL"), os.getenv("LIVEKIT_API_KEY"), os.getenv("LIVEKIT_API_SECRET")
+            if not all((server_url, key, secret)):
+                raise RuntimeError("LiveKit is not configured.")
+            from livekit import api
+            identity = f"{request.user.pk}-screen"
+            grants = api.VideoGrants(
+                room_join=True, room=meeting.room_name, can_publish=True,
+                can_subscribe=False, can_publish_data=False,
+                can_publish_sources=["screen_share"],
+            )
+            token = (
+                api.AccessToken(key, secret).with_identity(identity)
+                .with_name((request.user.get_full_name() or request.user.email or "Teacher") + " screen")
+                .with_grants(grants).to_jwt()
+            )
+            return Response({"server_url": server_url, "room_name": meeting.room_name, "token": token, "identity": identity})
+        except PermissionDenied:
+            raise
+        except Exception:
+            return Response({"detail": "Could not prepare native screen sharing. Please try again."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+
 
 def _verify_public_host_code(request):
     supplied = str(request.data.get("host_code", ""))
