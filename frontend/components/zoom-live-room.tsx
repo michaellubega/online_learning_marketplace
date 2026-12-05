@@ -15,6 +15,17 @@ import {
 import { RoomEvent, Track, type Participant } from "livekit-client";
 import { apiRequest } from "@/lib/api";
 
+type NativeScreenShareBridge = {
+  startScreenShare: (serverUrl: string, token: string, roomName: string) => void;
+  stopScreenShare: () => void;
+};
+declare global {
+  interface Window {
+    LiveLearnNative?: NativeScreenShareBridge;
+    LiveLearnNativeScreenShareState?: (active: boolean, message?: string) => void;
+  }
+}
+
 type Props = {
   serverUrl: string;
   token: string;
@@ -35,7 +46,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const [speakerPermissions,setSpeakerPermissions] = useState<Record<string,boolean>>({});
   const visibleTracks = role === "teacher" || classroomView === "everyone"
     ? allTracks
-    : allTracks.filter(track => track.participant.identity === teacherIdentity || speakerPermissions[track.participant.identity] === true);
+    : allTracks.filter(track => track.participant.identity === teacherIdentity || track.participant.identity === `${teacherIdentity}-screen` || speakerPermissions[track.participant.identity] === true);
   const [activeSpeakerIdentity, setActiveSpeakerIdentity] = useState<string | null>(null);
   useEffect(() => {
     const onActiveSpeakersChanged = (speakers: Participant[]) => {
@@ -75,6 +86,16 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const [visualHeight,setVisualHeight] = useState(0);
 
   useEffect(() => {
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.LiveLearnNative) return;
+    window.LiveLearnNativeScreenShareState = (active, message) => {
+      setScreenShareOn(active);
+      setToast(message || (active ? "You are sharing your screen." : "Screen sharing stopped."));
+      window.setTimeout(() => setToast(""), 2800);
+    };
+    return () => { window.LiveLearnNativeScreenShareState = undefined; };
+  }, []);
+
     const viewport = window.visualViewport;
     if (!viewport) return;
     const updateViewport = () => {
@@ -188,6 +209,19 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   async function toggleScreenShare() {
     if (role === "student" && !speakingAllowed) {
       setToast("The teacher must allow you to participate before you can share your screen.");
+      return;
+    }
+    if (role === "teacher" && window.LiveLearnNative) {
+      if (screenShareOn) { window.LiveLearnNative.stopScreenShare(); return; }
+      try {
+        const credentials = await apiRequest<{server_url:string;room_name:string;token:string}>(
+          `/classrooms/lessons/${lessonId}/screen-share-token/`, {method:"POST"}, true
+        );
+        window.LiveLearnNative.startScreenShare(credentials.server_url, credentials.token, credentials.room_name);
+        setToast("Approve Android screen capture to begin sharing.");
+      } catch (err) {
+        setToast(err instanceof Error ? err.message : "Could not prepare screen sharing.");
+      }
       return;
     }
     try {
