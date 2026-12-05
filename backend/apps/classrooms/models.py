@@ -113,3 +113,22 @@ class WaitingRoomEntry(models.Model):
         ordering = ("requested_at",)
     def __str__(self):
         return f"{self.participant_name} — {self.lesson} ({self.status})"
+
+class ClassroomMessage(models.Model):
+    class Kind(models.TextChoices):
+        PRIVATE = "private", "Private message"
+        ANNOUNCEMENT = "announcement", "Announcement"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    lesson = models.ForeignKey(LiveLesson, on_delete=models.CASCADE, related_name="classroom_messages")
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sent_classroom_messages")
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="received_classroom_messages")
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    text = models.CharField(max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return f"{self.kind}: {self.sender} — {self.lesson}"
