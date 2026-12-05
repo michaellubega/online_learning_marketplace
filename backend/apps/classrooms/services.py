@@ -82,23 +82,28 @@ def remove_livekit_participant(meeting, identity):
 
 
 def set_livekit_participant_publish_permission(meeting, identity, can_publish):
+    """
+    Grant or revoke a connected learner's ability to publish media.
+
+    Do not populate can_publish_sources with string names here: that field is
+    a protobuf enum list and string values are not portable across livekit-api
+    SDK versions. Leaving it unset lets LiveKit apply the can_publish flag to
+    the participant's available media sources.
+    """
     async def _update():
         websocket_url, key, secret = _livekit_credentials()
-        server_api_url = websocket_url.replace("wss://", "https://", 1).replace("ws://", "http://", 1)
+        server_api_url = websocket_url.rstrip("/").replace("wss://", "https://", 1).replace("ws://", "http://", 1)
         client = api.LiveKitAPI(server_api_url, key, secret)
         try:
+            # update_participant itself signs a room_admin token for this room.
             await client.room.update_participant(
                 api.UpdateParticipantRequest(
                     room=meeting.room_name,
                     identity=identity,
                     permission=api.ParticipantPermission(
                         can_subscribe=True,
-                        can_publish=can_publish,
+                        can_publish=bool(can_publish),
                         can_publish_data=True,
-                        can_publish_sources=(
-                            ["microphone", "camera"]
-                            if can_publish else []
-                        ),
                     ),
                 )
             )
