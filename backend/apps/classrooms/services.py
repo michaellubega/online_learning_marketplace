@@ -101,3 +101,16 @@ def set_livekit_participant_publish_permission(meeting, identity, can_publish):
         finally:
             await client.aclose()
     asyncio.run(_update())
+
+
+def end_livekit_room(room_name):
+    """Delete a LiveKit room so connected participants are disconnected."""
+    async def _end():
+        websocket_url, key, secret = _livekit_credentials()
+        server_api_url = websocket_url.replace("wss://", "https://", 1).replace("ws://", "http://", 1)
+        client = api.LiveKitAPI(server_api_url, key, secret)
+        try:
+            await client.room.delete_room(api.DeleteRoomRequest(room=room_name))
+        finally:
+            await client.aclose()
+    asyncio.run(_end())
