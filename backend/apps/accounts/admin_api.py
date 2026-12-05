@@ -1,4 +1,6 @@
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
@@ -120,6 +122,10 @@ class AdminManagementView(APIView):
             last_name = str(request.data.get("last_name", "")).strip()
             if not email or not phone or not password:
                 return Response({"detail": "Email, phone number and temporary password are required."}, status=400)
+            try:
+                validate_password(password)
+            except ValidationError as exc:
+                return Response({"detail": list(exc.messages)}, status=400)
             if User.objects.filter(email__iexact=email).exists():
                 return Response({"detail": "An account with this email already exists."}, status=400)
             if User.objects.filter(phone_number=phone).exists():
