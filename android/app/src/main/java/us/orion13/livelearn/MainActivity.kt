@@ -12,6 +12,12 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.ProgressBar
+import android.view.Gravity
+import android.graphics.Color
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -34,6 +40,7 @@ private val TRUSTED_HOSTS = setOf("learn.orion13.us", "learning-marketplace-web-
 
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
+    private lateinit var loadingOverlay: LinearLayout
     private var pendingCapture: CaptureCredentials? = null
     private var screenRoom: Room? = null
     private var pendingWebPermission: PermissionRequest? = null
@@ -75,6 +82,10 @@ class MainActivity : AppCompatActivity() {
         webView.setBackgroundColor(android.graphics.Color.rgb(20, 23, 30))
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
+        webView.settings.databaseEnabled = true
+        webView.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+        webView.settings.loadsImagesAutomatically = true
+        webView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
         webView.settings.mediaPlaybackRequiresUserGesture = false
         webView.settings.allowFileAccess = false
         webView.settings.allowContentAccess = false
@@ -99,6 +110,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageCommitVisible(view: WebView, url: String) {
+                super.onPageCommitVisible(view, url)
+                hideLoadingOverlay()
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
                 if (uri.scheme == "https" && uri.host in TRUSTED_HOSTS) return false
@@ -106,8 +122,31 @@ class MainActivity : AppCompatActivity() {
             }
         }
         webView.addJavascriptInterface(NativeBridge(), "LiveLearnNative")
-        setContentView(webView)
-        if (savedInstanceState == null) webView.loadUrl(LIVELEARN_URL) else webView.restoreState(savedInstanceState)
+
+        // Attach WebView immediately and show a lightweight native loading screen.
+        val root = FrameLayout(this)
+        root.setBackgroundColor(Color.rgb(20, 23, 30))
+        root.addView(webView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        loadingOverlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.rgb(20, 23, 30))
+            val title = TextView(this@MainActivity).apply { text = "LiveLearn"; textSize = 28f; setTextColor(Color.WHITE); gravity = Gravity.CENTER }
+            val subtitle = TextView(this@MainActivity).apply { text = "Preparing your classroom..."; textSize = 14f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER; setPadding(0, 10, 0, 22) }
+            addView(title)
+            addView(ProgressBar(this@MainActivity).apply { isIndeterminate = true })
+            addView(subtitle)
+        }
+        root.addView(loadingOverlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        setContentView(root)
+        if (savedInstanceState == null) webView.loadUrl(LIVELEARN_URL) else {
+            val restored = webView.restoreState(savedInstanceState)
+            if (restored == null) webView.loadUrl(LIVELEARN_URL)
+        }
+    }
+
+    private fun hideLoadingOverlay() {
+        runOnUiThread { if (::loadingOverlay.isInitialized) loadingOverlay.visibility = android.view.View.GONE }
     }
 
     private fun startNativeScreenShare(serverUrl: String, token: String, roomName: String) {
@@ -142,7 +181,6 @@ class MainActivity : AppCompatActivity() {
                         room.screenShareTrackPublishDefaults = VideoTrackPublishDefaults(
                             videoEncoding = ScreenSharePresets.H1080_FPS30.encoding,
                             simulcast = false,
-                            degradationPreference = org.webrtc.RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
                         )
                         room.connect(credentials.serverUrl, credentials.token)
                     }
