@@ -71,6 +71,27 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const [announcements,setAnnouncements] = useState<Array<{id:string;from:string;text:string}>>([]);
   const [handRaised,setHandRaised] = useState(false);
   const [messageStatus,setMessageStatus] = useState("");
+  const [keyboardInset,setKeyboardInset] = useState(0);
+  const [visualHeight,setVisualHeight] = useState(0);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const updateViewport = () => {
+      const keyboardHeight = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      setKeyboardInset(keyboardHeight);
+      setVisualHeight(viewport.height);
+    };
+    updateViewport();
+    viewport.addEventListener("resize", updateViewport);
+    viewport.addEventListener("scroll", updateViewport);
+    window.addEventListener("resize", updateViewport);
+    return () => {
+      viewport.removeEventListener("resize", updateViewport);
+      viewport.removeEventListener("scroll", updateViewport);
+      window.removeEventListener("resize", updateViewport);
+    };
+  }, []);
 
   useEffect(() => {
     const onData = (payload: Uint8Array, participant?: Participant) => {
@@ -392,7 +413,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     </div>}
 
     {panel==="info" && <div className="zoom-sheet-backdrop" onClick={()=>setPanel(null)}>
-      <section className="zoom-sheet zoom-info-sheet" onClick={event=>event.stopPropagation()}>
+      <section className="zoom-sheet zoom-info-sheet" style={role==="student" ? {bottom: `${keyboardInset + 12}px`, maxHeight: `${Math.max(180, (visualHeight || window.innerHeight) - 24)}px`, overflowY:"auto", scrollPaddingBottom:"24px"} : undefined} onClick={event=>event.stopPropagation()}>
         <div className="zoom-sheet-handle" />
         <button type="button" className="zoom-sheet-close" onClick={()=>setPanel(null)}>×</button>
         {role==="student" ? <>
