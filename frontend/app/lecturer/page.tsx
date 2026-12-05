@@ -12,7 +12,7 @@ type Subject = { id: string; name: string; code: string; assigned_teacher: { id:
 type Lesson = { id: string; title: string; subject_name: string | null; is_general_meeting: boolean; starts_at: string; duration_minutes: number; is_free: boolean; status: string };
 type Learner = { id: string; first_name: string; last_name: string; email: string; display_name: string };
 
-function isLessonStillAvailable(lesson: Lesson) {
+function getLatestAvailableLesson(items: Lesson[]) {\n  return items\n    .filter(isLessonStillAvailable)\n    .sort((a, b) => new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime())\n    .slice(0, 1);\n}\n\nfunction isLessonStillAvailable(lesson: Lesson) {
   const endsAt = new Date(lesson.starts_at).getTime() + lesson.duration_minutes * 60_000;
   return lesson.status === "scheduled" && Date.now() < endsAt;
 }
@@ -42,7 +42,7 @@ export default function LecturerWorkspacePage() {
     ]);
     // Teachers may teach any active subject; no administrator assignment is required.
     setSubjects(allSubjects);
-    setLessons(lessonData.filter(isLessonStillAvailable));
+    setLessons(getLatestAvailableLesson(lessonData));
     setLearners(learnerData.learners);
     setSubjectId(previous => allSubjects.some(item => item.id === previous) ? previous : allSubjects[0]?.id || "");
     setMessage("");
@@ -62,7 +62,7 @@ export default function LecturerWorkspacePage() {
     const refreshLessons = async () => {
       try {
         const latest = await apiRequest<Lesson[]>("/classrooms/lessons/", {}, true);
-        setLessons(latest.filter(isLessonStillAvailable));
+        setLessons(getLatestAvailableLesson(latest));
       } catch {
         // Keep the current workspace state if a temporary refresh fails.
       }
@@ -149,7 +149,7 @@ export default function LecturerWorkspacePage() {
         {lessons.length ? <div style={{display:"grid",gap:10}}>{lessons.map(lesson=><article key={lesson.id} style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap",padding:14,border:"1px solid #e3e7ef",borderRadius:12}}>
           <div><strong>{lesson.title}</strong><div className="muted">{lesson.is_general_meeting?"General Meeting":lesson.subject_name || "Subject lesson"} · {lesson.is_general_meeting || lesson.is_free?"Open to everyone":"Subscriber / VIP"} · {lesson.duration_minutes} min</div></div>
           <Link className="button" href={`/classroom/${lesson.id}`}>Open classroom</Link>
-        </article>)}</div> : <p className="muted">You have not started any lessons yet.</p>}
+        </article>)}</div> : <p className="muted">No active lesson. Start a new lesson above to open your classroom.</p>}
       </section>
 
       <section className="panel">
