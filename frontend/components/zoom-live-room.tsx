@@ -149,49 +149,13 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
               setToast("The teacher ended your turn. Your microphone and camera are off.");
               window.setTimeout(() => setToast(""), 3000);
             } else {
-              // A teacher invitation should make the learner's devices ready to
-              // participate, not merely unlock two controls that appear inactive.
-              // Request each device independently so one denied permission does
-              // not prevent the other device from opening.
-              const enableDevices = async () => {
-                // LiveKit permission updates are applied by the server immediately
-                // before this data message is delivered, but mobile clients can
-                // receive the message a fraction earlier than the publish grant.
-                // Retry microphone publication briefly instead of leaving the
-                // learner permanently muted after a successful invitation.
-                let microphoneError: unknown = null;
-                let microphoneReady = room.localParticipant.isMicrophoneEnabled;
-                for (let attempt = 0; attempt < 4 && !microphoneReady; attempt += 1) {
-                  try {
-                    if (attempt > 0) await new Promise(resolve => window.setTimeout(resolve, 350 * attempt));
-                    await room.localParticipant.setMicrophoneEnabled(true);
-                    microphoneReady = true;
-                  } catch (error) {
-                    microphoneError = error;
-                  }
-                }
-                let cameraReady = room.localParticipant.isCameraEnabled;
-                let cameraError: unknown = null;
-                try {
-                  await room.localParticipant.setCameraEnabled(true);
-                  cameraReady = true;
-                } catch (error) {
-                  cameraError = error;
-                }
-                setMicrophoneOn(microphoneReady);
-                setCameraOn(cameraReady);
-                if (microphoneReady && cameraReady) {
-                  setToast("You are invited to participate. Your microphone and camera are on.");
-                } else if (!microphoneReady && !cameraReady) {
-                  const detail = microphoneError instanceof Error ? microphoneError.message : cameraError instanceof Error ? cameraError.message : "";
-                  setToast("You have been invited, but your devices could not start. Check Chrome microphone and camera permissions, then tap the microphone button to retry." + (detail ? " (" + detail + ")" : ""));
-                } else {
-                  setToast((microphoneReady ? "Microphone is on. " : "Microphone could not start. Tap the microphone button to retry. ") +
-                    (cameraReady ? "Camera is on." : "Camera could not start; check camera permissions."));
-                }
-                window.setTimeout(() => setToast(""), 6500);
-              };
-              void enableDevices();
+              // Do not open a camera or microphone in response to a remote data
+              // packet. Android WebView and some mobile browsers require the
+              // media request to originate from the learner's own tap. The
+              // invitation unlocks the controls; each control then opens its
+              // device from a direct user gesture.
+              setToast("You have been invited to participate. Tap the microphone or camera to turn it on.");
+              window.setTimeout(() => setToast(""), 5000);
             }
           }
           return;
@@ -311,9 +275,9 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       const shouldEnable = !room.localParticipant.isMicrophoneEnabled;
       if (shouldEnable) {
         let lastError: unknown = null;
-        for (let attempt = 0; attempt < 4; attempt += 1) {
+        for (let attempt = 0; attempt < 3; attempt += 1) {
           try {
-            if (attempt > 0) await new Promise(resolve => window.setTimeout(resolve, 350 * attempt));
+            if (attempt > 0) await new Promise(resolve => window.setTimeout(resolve, 500 * attempt));
             await room.localParticipant.setMicrophoneEnabled(true);
             lastError = null;
             break;
@@ -325,7 +289,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       } else {
         await room.localParticipant.setMicrophoneEnabled(false);
       }
-      const enabled = room.localParticipant.isMicrophoneEnabled || shouldEnable;
+      const enabled = room.localParticipant.isMicrophoneEnabled;
       setMicrophoneOn(enabled);
       setToast(enabled ? "Microphone is on. You can now speak." : "Microphone is muted.");
     } catch (err) {
@@ -340,9 +304,26 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
         throw new Error("Open the lesson using its secure HTTPS address in Chrome.");
       }
-      await room.localParticipant.setCameraEnabled(!cameraOn);
-      setCameraOn(!cameraOn);
-      setToast(!cameraOn ? "Camera is on." : "Camera is off.");
+      const shouldEnable = !room.localParticipant.isCameraEnabled;
+      if (shouldEnable) {
+        let lastError: unknown = null;
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            if (attempt > 0) await new Promise(resolve => window.setTimeout(resolve, 500 * attempt));
+            await room.localParticipant.setCameraEnabled(true);
+            lastError = null;
+            break;
+          } catch (error) {
+            lastError = error;
+          }
+        }
+        if (lastError) throw lastError;
+      } else {
+        await room.localParticipant.setCameraEnabled(false);
+      }
+      const enabled = room.localParticipant.isCameraEnabled;
+      setCameraOn(enabled);
+      setToast(enabled ? "Camera is on." : "Camera is off.");
     } catch (err) {
       const detail = err instanceof Error ? err.message : "Device access was denied.";
       setToast("Could not open camera: " + detail + " Check Android Settings > Apps > Chrome > Permissions, and allow Camera.");
@@ -714,8 +695,7 @@ export default function ZoomLiveRoom(props:Props) {
       serverUrl={props.serverUrl}
       token={props.token}
       connect
-      video
-      data-l
+      video={props.role === "teacher"}
       audio={props.role === "teacher"}
       options={{
         adaptiveStream: true,
