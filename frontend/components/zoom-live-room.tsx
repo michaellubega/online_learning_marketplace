@@ -272,17 +272,18 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) throw new Error("Open this lesson using its secure HTTPS address.");
       // Request each device independently. A denied camera must not prevent
       // microphone permission (or vice versa) from being granted.
-      const results = await Promise.allSettled([
-        navigator.mediaDevices.getUserMedia({audio:true}),
-        navigator.mediaDevices.getUserMedia({video:true})
-      ]);
       let granted = 0;
-      results.forEach(result => {
-        if (result.status === "fulfilled") {
+      // Keep requests sequential: Android WebView has one pending native
+      // permission request at a time.
+      for (const constraints of [{audio:true}, {video:true}] as MediaStreamConstraints[]) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia(constraints);
           granted += 1;
-          result.value.getTracks().forEach(track => track.stop());
+          stream.getTracks().forEach(track => track.stop());
+        } catch {
+          // Continue to request the other device independently.
         }
-      });
+      }
       if (granted === 0) throw new Error("Neither device was granted. Check Android app permissions and browser site settings.");
       setDevicePermissionsReady(true);
       setToast(granted === 2
@@ -375,12 +376,20 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       // tap is the explicit consent to publish. Try devices independently so
       // one unavailable camera cannot disable a working microphone.
       setInvitationAccepted(true);
-      const outcomes = await Promise.allSettled([
-        room.localParticipant.setMicrophoneEnabled(true),
-        room.localParticipant.setCameraEnabled(true)
-      ]);
-      const micReady = outcomes[0].status === "fulfilled";
-      const cameraReady = outcomes[1].status === "fulfilled";
+      let micReady = false;
+      let cameraReady = false;
+      try {
+        await room.localParticipant.setMicrophoneEnabled(true);
+        micReady = true;
+      } catch {
+        micReady = false;
+      }
+      try {
+        await room.localParticipant.setCameraEnabled(true);
+        cameraReady = true;
+      } catch {
+        cameraReady = false;
+      }
       setMicrophoneOn(micReady && room.localParticipant.isMicrophoneEnabled);
       setCameraOn(cameraReady && room.localParticipant.isCameraEnabled);
       if (!micReady && !cameraReady) {
