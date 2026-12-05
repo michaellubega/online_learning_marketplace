@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import SubjectListView, LessonListCreateView, LessonJoinTokenView, PublicLessonListView, PublicLessonJoinView, PublicLessonHostView, PublicWaitingRoomRequestView, PublicWaitingRoomStatusView, PublicWaitingRoomQueueView, PublicWaitingRoomDecisionView, TeacherWaitingRoomQueueView, TeacherWaitingRoomDecisionView, TeacherMoveParticipantToWaitingRoomView, TeacherSpeakingPermissionView
+from .views import SubjectListView, LessonListCreateView, LessonJoinTokenView, PublicLessonListView, PublicLessonJoinView, PublicLessonHostView, PublicWaitingRoomRequestView, PublicWaitingRoomStatusView, PublicWaitingRoomQueueView, PublicWaitingRoomDecisionView, TeacherWaitingRoomQueueView, TeacherWaitingRoomDecisionView, TeacherMoveParticipantToWaitingRoomView, TeacherSpeakingPermissionView, TeacherScreenShareTokenView
 urlpatterns = [
     path("subjects/", SubjectListView.as_view(), name="subject-list"),
     path("lessons/", LessonListCreateView.as_view(), name="lesson-list-create"),
@@ -14,5 +14,6 @@ urlpatterns = [
     path("lessons/<uuid:lesson_id>/waiting-room/queue/", TeacherWaitingRoomQueueView.as_view(), name="teacher-waiting-room-queue"),
     path("lessons/<uuid:lesson_id>/waiting-room/<uuid:request_id>/decision/", TeacherWaitingRoomDecisionView.as_view(), name="teacher-waiting-room-decision"),
     path("lessons/<uuid:lesson_id>/participants/waiting-room/", TeacherMoveParticipantToWaitingRoomView.as_view(), name="teacher-move-participant-to-waiting-room"),
-    path("lessons/<uuid:lesson_id>/participants/speaking-permission/", TeacherSpeakingPermissionView.as_view(), name="teacher-speaking-permission"),\n    path("lessons/<uuid:lesson_id>/screen-share-token/", TeacherScreenShareTokenView.as_view(), name="teacher-screen-share-token"),
+    path("lessons/<uuid:lesson_id>/participants/speaking-permission/", TeacherSpeakingPermissionView.as_view(), name="teacher-speaking-permission"),
+    path("lessons/<uuid:lesson_id>/screen-share-token/", TeacherScreenShareTokenView.as_view(), name="teacher-screen-share-token"),
 ]
