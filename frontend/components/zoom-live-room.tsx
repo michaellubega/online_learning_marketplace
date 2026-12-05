@@ -86,7 +86,6 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const [visualHeight,setVisualHeight] = useState(0);
 
   useEffect(() => {
-  useEffect(() => {
     if (typeof window === "undefined" || !window.LiveLearnNative) return;
     window.LiveLearnNativeScreenShareState = (active, message) => {
       setScreenShareOn(active);
@@ -96,6 +95,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     return () => { window.LiveLearnNativeScreenShareState = undefined; };
   }, []);
 
+  useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
     const updateViewport = () => {
