@@ -15,5 +15,6 @@ urlpatterns = [
     path("lessons/<uuid:lesson_id>/waiting-room/<uuid:request_id>/decision/", TeacherWaitingRoomDecisionView.as_view(), name="teacher-waiting-room-decision"),
     path("lessons/<uuid:lesson_id>/participants/waiting-room/", TeacherMoveParticipantToWaitingRoomView.as_view(), name="teacher-move-participant-to-waiting-room"),
     path("lessons/<uuid:lesson_id>/participants/speaking-permission/", TeacherSpeakingPermissionView.as_view(), name="teacher-speaking-permission"),
-    path("lessons/<uuid:lesson_id>/screen-share-token/", TeacherScreenShareTokenView.as_view(), name="teacher-screen-share-token"),\n    path("lessons/<uuid:lesson_id>/messages/", LessonMessagesView.as_view(), name="lesson-messages"),
+    path("lessons/<uuid:lesson_id>/screen-share-token/", TeacherScreenShareTokenView.as_view(), name="teacher-screen-share-token"),
+    path("lessons/<uuid:lesson_id>/messages/", LessonMessagesView.as_view(), name="lesson-messages"),
 ]
