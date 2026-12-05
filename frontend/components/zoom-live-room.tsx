@@ -694,7 +694,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       </>}
       {["🎉","👍","❤️","😂","😮"].map(value=><button type="button" key={value} onClick={()=>sendReaction(value)} aria-label={"Send "+value}>{value}</button>)}
       <button type="button" onClick={()=>setPanel(panel==="reactions"?null:"reactions")} aria-label="More reactions">•••</button>
-      {role === "student" && <button type="button" className="zoom-message-button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Message the host" title="Message the host"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v11H9l-5 3v-14Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M7.5 9h9M7.5 13h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg><span>Message</span></button>}
+      {role === "student" && <button type="button" className="zoom-message-button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Message the host" title="Message the host"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v11H9l-5 3v-14Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M7.5 9h9M7.5 13h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg></button>}
     </div>
 
     {panel==="reactions" && <div className="zoom-sheet-backdrop" onClick={()=>setPanel(null)}>
