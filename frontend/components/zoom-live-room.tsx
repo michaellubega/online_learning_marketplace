@@ -165,8 +165,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
                   try {
                     if (attempt > 0) await new Promise(resolve => window.setTimeout(resolve, 350 * attempt));
                     await room.localParticipant.setMicrophoneEnabled(true);
-                    microphoneReady = room.localParticipant.isMicrophoneEnabled;
-                    if (!microphoneReady) microphoneReady = true;
+                    microphoneReady = true;
                   } catch (error) {
                     microphoneError = error;
                   }
@@ -175,7 +174,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
                 let cameraError: unknown = null;
                 try {
                   await room.localParticipant.setCameraEnabled(true);
-                  cameraReady = room.localParticipant.isCameraEnabled || true;
+                  cameraReady = true;
                 } catch (error) {
                   cameraError = error;
                 }
