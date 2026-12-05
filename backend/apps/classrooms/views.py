@@ -214,6 +214,80 @@ class TeacherScreenShareTokenView(APIView):
 
 
 
+
+
+class LessonMessagesView(APIView):
+    """Persist teacher announcements and private learner messages."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def _lesson(self, lesson_id):
+        _complete_expired_lessons()
+        lesson = LiveLesson.objects.select_related("teacher").filter(
+            id=lesson_id, status=LiveLesson.Status.SCHEDULED
+        ).first()
+        if not lesson or lesson.ends_at <= timezone.now():
+            return None
+        return lesson
+
+    @staticmethod
+    def _serialize(message):
+        return {
+            "id": str(message.id),
+            "kind": message.kind,
+            "text": message.text,
+            "sender_name": message.sender.get_full_name() or message.sender.email,
+            "created_at": message.created_at,
+        }
+
+    def get(self, request, lesson_id):
+        lesson = self._lesson(lesson_id)
+        if not lesson:
+            return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
+        is_teacher = request.user.pk == lesson.teacher_id or request.user.is_staff
+        if is_teacher:
+            messages = lesson.classroom_messages.filter(
+                Q(kind=ClassroomMessage.Kind.ANNOUNCEMENT) |
+                Q(kind=ClassroomMessage.Kind.PRIVATE, recipient=request.user)
+            ).select_related("sender")
+        else:
+            if not LessonAttendance.objects.filter(lesson=lesson, user=request.user).exists():
+                raise PermissionDenied("Join this lesson before accessing its messages.")
+            messages = lesson.classroom_messages.filter(
+                Q(kind=ClassroomMessage.Kind.ANNOUNCEMENT) |
+                Q(kind=ClassroomMessage.Kind.PRIVATE, sender=request.user)
+            ).select_related("sender")
+        return Response({"messages": [self._serialize(item) for item in messages[:100]]})
+
+    def post(self, request, lesson_id):
+        lesson = self._lesson(lesson_id)
+        if not lesson:
+            return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
+        text = str(request.data.get("text", "")).strip()
+        kind = str(request.data.get("kind", "")).strip()
+        if not text:
+            return Response({"detail": "Write a message first."}, status=status.HTTP_400_BAD_REQUEST)
+        if len(text) > 1000:
+            return Response({"detail": "Messages must be 1,000 characters or fewer."}, status=status.HTTP_400_BAD_REQUEST)
+
+        is_teacher = request.user.pk == lesson.teacher_id or request.user.is_staff
+        if is_teacher:
+            if kind != ClassroomMessage.Kind.ANNOUNCEMENT:
+                raise PermissionDenied("Teachers can send classroom announcements here.")
+            recipient = None
+        else:
+            if kind != ClassroomMessage.Kind.PRIVATE:
+                raise PermissionDenied("Only the teacher can send classroom announcements.")
+            if not LessonAttendance.objects.filter(lesson=lesson, user=request.user).exists():
+                raise PermissionDenied("Join this lesson before messaging the teacher.")
+            recipient = lesson.teacher
+
+        message = ClassroomMessage.objects.create(
+            lesson=lesson, sender=request.user, recipient=recipient, kind=kind, text=text
+        )
+        return Response(self._serialize(message), status=status.HTTP_201_CREATED)
+
+
 def _verify_public_host_code(request):
     supplied = str(request.data.get("host_code", ""))
     expected = os.getenv("SCIENCE_HUB_HOST_CODE", "")
