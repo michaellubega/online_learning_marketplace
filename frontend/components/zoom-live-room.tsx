@@ -18,6 +18,7 @@ import { apiRequest } from "@/lib/api";
 type NativeScreenShareBridge = {
   startScreenShare: (serverUrl: string, token: string, roomName: string) => void;
   stopScreenShare: () => void;
+  setFullscreen?: (enabled: boolean) => void;
 };
 declare global {
   interface Window {
@@ -62,7 +63,9 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     ? visibleTracks.filter(track => track.participant.identity === activeSpeakerIdentity)
     : [];
   const screenShareTracks = visibleTracks.filter(track => track.source === Track.Source.ScreenShare);
-  const stageTracks = screenShareTracks.length ? screenShareTracks : activeSpeakerTracks.length ? activeSpeakerTracks : visibleTracks;
+  // Only one screen track should occupy the stage. A grid of multiple screen tracks
+  // creates the mirrored/overlapping display seen after Android reconnects.
+  const stageTracks = screenShareTracks.length ? [screenShareTracks[0]] : activeSpeakerTracks.length ? activeSpeakerTracks : visibleTracks;
   const [panel, setPanel] = useState<"reactions"|"info"|"participants"|null>(null);
   const [waiting, setWaiting] = useState<Array<{id:string;name:string}>>([]);
   const [waitingLoading, setWaitingLoading] = useState(false);
@@ -138,12 +141,6 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
           setClassroomView(message.value);
           return;
         }
-        if (message?.type === "livelearn-private-message" && role === "teacher" && typeof message.text === "string" && participant) {
-          setPrivateMessages(prev=>[{id:String(Date.now())+participant.identity,from:participant.name||participant.identity,text:message.text},...prev].slice(0,50));
-          setToast("Private message from "+(participant.name||"a learner"));
-          window.setTimeout(()=>setToast(""),3000);
-          return;
-        }
         if (message?.type === "livelearn-hand-raise" && role === "teacher" && participant) {
           setHandRaises(prev=>message.raised?(prev.some(x=>x.identity===participant.identity)?prev:[...prev,{identity:participant.identity,name:participant.name||participant.identity}]):prev.filter(x=>x.identity!==participant.identity));
           if(message.raised){setToast((participant.name||"A learner")+" raised a hand");window.setTimeout(()=>setToast(""),3000);}
@@ -151,10 +148,6 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         }
         if (message?.type === "livelearn-hand-ack" && role === "student") {
           setHandRaised(false);setToast("The host acknowledged your hand.");window.setTimeout(()=>setToast(""),3000);return;
-        }
-        if (message?.type === "livelearn-announcement" && role === "student" && typeof message.text === "string") {
-          setAnnouncements(prev=>[{id:String(Date.now()),from:"Host",text:message.text},...prev].slice(0,20));
-          setToast("Host announcement: "+message.text);window.setTimeout(()=>setToast(""),5000);return;
         }
         if (message?.type === "sciencehub-reaction" && typeof message.value === "string") {
           setReaction(message.value);
@@ -167,6 +160,31 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     room.on(RoomEvent.DataReceived, onData);
     return () => { room.off(RoomEvent.DataReceived, onData); };
   }, [room, teacherIdentity]);
+
+
+  // Pull persisted messages so delivery works even when a participant briefly reconnects.
+  useEffect(() => {
+    let active = true;
+    const refreshMessages = async () => {
+      try {
+        const result = await apiRequest<{messages:Array<{id:string;kind:"private"|"announcement";text:string;sender_name:string;created_at:string}>}>(
+          `/classrooms/lessons/${lessonId}/messages/`, {method:"GET"}, true
+        );
+        if (!active) return;
+        setPrivateMessages(result.messages.filter(item=>item.kind==="private").map(item=>({
+          id:item.id, from:item.sender_name, text:item.text
+        })));
+        setAnnouncements(result.messages.filter(item=>item.kind==="announcement").map(item=>({
+          id:item.id, from:item.sender_name, text:item.text
+        })));
+      } catch {
+        // The room may still be connecting or the lesson may have just ended.
+      }
+    };
+    void refreshMessages();
+    const timer = window.setInterval(()=>void refreshMessages(), 3000);
+    return () => { active=false; window.clearInterval(timer); };
+  }, [lessonId, role]);
 
   useEffect(()=>{
     if(role==="student") {
@@ -248,8 +266,10 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     const text=messageDraft.trim();if(!text)return;
     try {
       if(room.state!=="connected")throw new Error("You are not connected. Rejoin and try again.");
-      await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"livelearn-private-message",text})),{reliable:true,destinationIdentities:[teacherIdentity]});
-      setMessageDraft("");setMessageStatus("Message sent privately to the host.");
+      await apiRequest(`/classrooms/lessons/${lessonId}/messages/`,{
+        method:"POST",body:JSON.stringify({kind:"private",text})
+      },true);
+      setMessageDraft("");setMessageStatus("Message delivered privately to the host.");
     } catch(err){setMessageStatus(err instanceof Error?err.message:"Could not send your message.");}
   }
   async function raiseOrLowerHand() {
@@ -265,13 +285,21 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     catch{setToast("Could not acknowledge that hand raise.");}
   }
   async function sharePrivateMessage(item:{id:string;from:string;text:string}) {
-    try {await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"livelearn-announcement",text:item.from+": "+item.text})),{reliable:true});setToast("Message shared with everyone.");window.setTimeout(()=>setToast(""),2500);}
-    catch{setToast("Could not share the message.");}
+    try {
+      await apiRequest(`/classrooms/lessons/${lessonId}/messages/`,{
+        method:"POST",body:JSON.stringify({kind:"announcement",text:item.from+": "+item.text})
+      },true);
+      setToast("Message shared with class.");window.setTimeout(()=>setToast(""),2500);
+    } catch(err){setToast(err instanceof Error?err.message:"Could not share the message.");}
   }
   async function sendAnnouncement() {
     const text=announcementDraft.trim();if(!text)return;
-    try {await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({type:"livelearn-announcement",text})),{reliable:true});setAnnouncementDraft("");setToast("Announcement sent to everyone.");window.setTimeout(()=>setToast(""),2500);}
-    catch{setToast("Could not send the announcement.");}
+    try {
+      await apiRequest(`/classrooms/lessons/${lessonId}/messages/`,{
+        method:"POST",body:JSON.stringify({kind:"announcement",text})
+      },true);
+      setAnnouncementDraft("");setToast("Announcement sent to everyone.");window.setTimeout(()=>setToast(""),2500);
+    } catch(err){setToast(err instanceof Error?err.message:"Could not send the announcement.");}
   }
 
   async function sendReaction(value:string) {
@@ -406,7 +434,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
 
     {!screenShareSupported && screenShareNoticeVisible && <div className="zoom-screen-share-notice" role="status"><span>Screen sharing is not supported by this browser environment. You can still join, watch, use your camera and microphone. To share a screen, open this lesson in desktop Chrome or Edge.</span><button type="button" className="zoom-screen-share-notice-close" aria-label="Dismiss screen sharing message" onClick={()=>setScreenShareNoticeVisible(false)}>×</button></div>}
 
-    <div className="zoom-call-stage">
+    <div className={"zoom-call-stage"+(screenShareTracks.length?" zoom-screen-stage":"")}>
       <GridLayout tracks={stageTracks}><ParticipantTile /></GridLayout>
       {reaction && <div className="zoom-reaction-float" aria-live="polite">{reaction}</div>}
       {toast && <div className="zoom-call-toast" role="status">{toast}</div>}
@@ -501,6 +529,12 @@ export default function ZoomLiveRoom(props:Props) {
   async function toggleFullscreen() {
     setFullscreenError("");
     try {
+      if (window.LiveLearnNative?.setFullscreen) {
+        const next = !isFullscreen;
+        window.LiveLearnNative.setFullscreen(next);
+        setIsFullscreen(next);
+        return;
+      }
       if (document.fullscreenElement) await document.exitFullscreen();
       else if (roomElement.current?.requestFullscreen) await roomElement.current.requestFullscreen();
       else setFullscreenError("Fullscreen is not supported by this browser. You can continue in normal view.");
