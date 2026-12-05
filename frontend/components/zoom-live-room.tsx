@@ -273,7 +273,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         <span className="zoom-participant-count">♧ {participants.length}</span>
         <button type="button" onClick={onToggleFullscreen} aria-label={isFullscreen?"Exit fullscreen":"Enter fullscreen"} title={isFullscreen?"Exit fullscreen":"Enter fullscreen"}>{isFullscreen?"⤢":"⛶"}</button>
         {role==="teacher" && <button type="button" onClick={()=>{setPanel(panel==="participants"?null:"participants");loadWaitingRoom();}} aria-label="Manage participants">♧</button>}
-        <button type="button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Meeting information">ⓘ</button>
+        {role==="teacher" ? <button type="button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Meeting information">ⓘ</button> : <button type="button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Type a message to the host" title="Message the host">✉</button>}
       </div>
     </div>
 
