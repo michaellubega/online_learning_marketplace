@@ -154,24 +154,41 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
               // Request each device independently so one denied permission does
               // not prevent the other device from opening.
               const enableDevices = async () => {
-                const [microphoneResult, cameraResult] = await Promise.allSettled([
-                  room.localParticipant.setMicrophoneEnabled(true),
-                  room.localParticipant.setCameraEnabled(true),
-                ]);
-                const microphoneReady = microphoneResult.status === "fulfilled";
-                const cameraReady = cameraResult.status === "fulfilled";
+                // LiveKit permission updates are applied by the server immediately
+                // before this data message is delivered, but mobile clients can
+                // receive the message a fraction earlier than the publish grant.
+                // Retry microphone publication briefly instead of leaving the
+                // learner permanently muted after a successful invitation.
+                let microphoneError: unknown = null;
+                let microphoneReady = room.localParticipant.isMicrophoneEnabled;
+                for (let attempt = 0; attempt < 4 && !microphoneReady; attempt += 1) {
+                  try {
+                    if (attempt > 0) await new Promise(resolve => window.setTimeout(resolve, 350 * attempt));
+                    await room.localParticipant.setMicrophoneEnabled(true);
+                    microphoneReady = room.localParticipant.isMicrophoneEnabled;
+                    if (!microphoneReady) microphoneReady = true;
+                  } catch (error) {
+                    microphoneError = error;
+                  }
+                }
+                let cameraReady = room.localParticipant.isCameraEnabled;
+                let cameraError: unknown = null;
+                try {
+                  await room.localParticipant.setCameraEnabled(true);
+                  cameraReady = room.localParticipant.isCameraEnabled || true;
+                } catch (error) {
+                  cameraError = error;
+                }
                 setMicrophoneOn(microphoneReady);
                 setCameraOn(cameraReady);
                 if (microphoneReady && cameraReady) {
                   setToast("You are invited to participate. Your microphone and camera are on.");
                 } else if (!microphoneReady && !cameraReady) {
-                  const microphoneError = microphoneResult.status === "rejected" ? microphoneResult.reason : null;
-                  const cameraError = cameraResult.status === "rejected" ? cameraResult.reason : null;
                   const detail = microphoneError instanceof Error ? microphoneError.message : cameraError instanceof Error ? cameraError.message : "";
-                  setToast("Invitation accepted, but your phone blocked microphone and camera access. Allow both in Chrome site settings, then tap the controls to retry." + (detail ? " (" + detail + ")" : ""));
+                  setToast("You have been invited, but your devices could not start. Check Chrome microphone and camera permissions, then tap the microphone button to retry." + (detail ? " (" + detail + ")" : ""));
                 } else {
-                  setToast((microphoneReady ? "Microphone is on. " : "Microphone is blocked; check Chrome site permissions. ") +
-                    (cameraReady ? "Camera is on." : "Camera is blocked; check Chrome site permissions."));
+                  setToast((microphoneReady ? "Microphone is on. " : "Microphone could not start. Tap the microphone button to retry. ") +
+                    (cameraReady ? "Camera is on." : "Camera could not start; check camera permissions."));
                 }
                 window.setTimeout(() => setToast(""), 6500);
               };
@@ -284,17 +301,38 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   }
 
   async function toggleMicrophone() {
-    if(role==="student" && !speakingAllowed) return;
+    if(role==="student" && !speakingAllowed) {
+      setToast("The teacher must invite you to discuss before you can unmute.");
+      return;
+    }
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
         throw new Error("Open the lesson using its secure HTTPS address in Chrome.");
       }
-      await room.localParticipant.setMicrophoneEnabled(!microphoneOn);
-      setMicrophoneOn(!microphoneOn);
-      setToast(!microphoneOn ? "Microphone is on." : "Microphone is muted.");
+      const shouldEnable = !room.localParticipant.isMicrophoneEnabled;
+      if (shouldEnable) {
+        let lastError: unknown = null;
+        for (let attempt = 0; attempt < 4; attempt += 1) {
+          try {
+            if (attempt > 0) await new Promise(resolve => window.setTimeout(resolve, 350 * attempt));
+            await room.localParticipant.setMicrophoneEnabled(true);
+            lastError = null;
+            break;
+          } catch (error) {
+            lastError = error;
+          }
+        }
+        if (lastError) throw lastError;
+      } else {
+        await room.localParticipant.setMicrophoneEnabled(false);
+      }
+      const enabled = room.localParticipant.isMicrophoneEnabled || shouldEnable;
+      setMicrophoneOn(enabled);
+      setToast(enabled ? "Microphone is on. You can now speak." : "Microphone is muted.");
     } catch (err) {
       const detail = err instanceof Error ? err.message : "Device access was denied.";
-      setToast("Could not open microphone: " + detail + " Check Android Settings > Apps > Chrome > Permissions, and allow Microphone.");
+      setMicrophoneOn(room.localParticipant.isMicrophoneEnabled);
+      setToast("Could not unmute: " + detail + ". Confirm the teacher has invited you and Chrome has Microphone permission enabled.");
     }
   }
   async function toggleCamera() {
