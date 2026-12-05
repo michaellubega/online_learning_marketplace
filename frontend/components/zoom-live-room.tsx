@@ -149,17 +149,26 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
 
   async function sendReaction(value:string) {
     try {
-      await room.localParticipant.publishData(
-        new TextEncoder().encode(JSON.stringify({type:"sciencehub-reaction",value})),
-        { reliable:true }
-      );
+      if (room.state !== "connected") {
+        throw new Error("You are not connected to the live classroom. Rejoin and try again.");
+      }
+      const payload = new TextEncoder().encode(JSON.stringify({
+        type: "sciencehub-reaction",
+        value,
+      }));
+      await room.localParticipant.publishData(payload, {
+        reliable: true,
+        topic: "sciencehub-reaction",
+      });
       setReaction(value);
       setToast("You reacted " + value);
       setPanel(null);
       window.setTimeout(() => setToast(""), 2200);
       window.setTimeout(() => setReaction(""), 1600);
-    } catch {
-      setToast("Could not send reaction. Check your connection.");
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : "Unknown LiveKit error";
+      setToast("Reaction failed: " + detail);
+      window.setTimeout(() => setToast(""), 5000);
     }
   }
 
