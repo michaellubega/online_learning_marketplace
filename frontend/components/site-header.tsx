@@ -10,6 +10,6 @@ export default function SiteHeader() {
  return <header className="site-header"><div className="nav-wrap">
   <Link className="brand" href="/"><span className="brand-mark">O</span><span className="brand-name">Online Learning Marketplace</span></Link>
   <nav className="nav-links" aria-label="Main navigation"><Link href="/courses">Explore classes</Link><Link href="/timetable">Class timetable</Link>
-  {signedIn?<><Link href="/dashboard">My learning</Link><button className="nav-signout" onClick={signOut}>Sign out</button></>:<><Link href="/login">Log in</Link><Link className="button button-small" href="/register">Get started</Link></>}
+  {signedIn?<><Link href="/dashboard">Workspace</Link><button className="nav-signout" onClick={signOut}>Sign out</button></>:<><Link href="/login">Log in</Link><Link className="button button-small" href="/register">Get started</Link></>}
   </nav></div></header>;
 }
