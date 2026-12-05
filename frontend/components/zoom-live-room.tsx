@@ -86,7 +86,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const [moderationMessage,setModerationMessage] = useState("");
   const [speakingAllowed,setSpeakingAllowed] = useState(false);
   const [microphoneOn,setMicrophoneOn] = useState(false);
-  const [cameraOn,setCameraOn] = useState(true);
+  const [cameraOn,setCameraOn] = useState(false);
   const [screenShareNoticeVisible,setScreenShareNoticeVisible] = useState(true);
   // Android app uses native MediaProjection; browsers use getDisplayMedia.
   const screenShareSupported = typeof window !== "undefined" && ((role === "teacher" && Boolean(window.LiveLearnNative)) || (window.isSecureContext && typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function"));
@@ -141,10 +141,40 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
           if (message.identity === room.localParticipant.identity) {
             setSpeakingAllowed(message.allow);
             if (!message.allow) {
-              void room.localParticipant.setMicrophoneEnabled(false);
-              void room.localParticipant.setCameraEnabled(false);
+              void room.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+              void room.localParticipant.setCameraEnabled(false).catch(() => {});
               setMicrophoneOn(false);
               setCameraOn(false);
+              setToast("The teacher ended your turn. Your microphone and camera are off.");
+              window.setTimeout(() => setToast(""), 3000);
+            } else {
+              // A teacher invitation should make the learner's devices ready to
+              // participate, not merely unlock two controls that appear inactive.
+              // Request each device independently so one denied permission does
+              // not prevent the other device from opening.
+              const enableDevices = async () => {
+                const [microphoneResult, cameraResult] = await Promise.allSettled([
+                  room.localParticipant.setMicrophoneEnabled(true),
+                  room.localParticipant.setCameraEnabled(true),
+                ]);
+                const microphoneReady = microphoneResult.status === "fulfilled";
+                const cameraReady = cameraResult.status === "fulfilled";
+                setMicrophoneOn(microphoneReady);
+                setCameraOn(cameraReady);
+                if (microphoneReady && cameraReady) {
+                  setToast("You are invited to participate. Your microphone and camera are on.");
+                } else if (!microphoneReady && !cameraReady) {
+                  const microphoneError = microphoneResult.status === "rejected" ? microphoneResult.reason : null;
+                  const cameraError = cameraResult.status === "rejected" ? cameraResult.reason : null;
+                  const detail = microphoneError instanceof Error ? microphoneError.message : cameraError instanceof Error ? cameraError.message : "";
+                  setToast("Invitation accepted, but your phone blocked microphone and camera access. Allow both in Chrome site settings, then tap the controls to retry." + (detail ? " (" + detail + ")" : ""));
+                } else {
+                  setToast((microphoneReady ? "Microphone is on. " : "Microphone is blocked; check Chrome site permissions. ") +
+                    (cameraReady ? "Camera is on." : "Camera is blocked; check Chrome site permissions."));
+                }
+                window.setTimeout(() => setToast(""), 6500);
+              };
+              void enableDevices();
             }
           }
           return;
@@ -239,13 +269,31 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
 
   async function toggleMicrophone() {
     if(role==="student" && !speakingAllowed) return;
-    try { await room.localParticipant.setMicrophoneEnabled(!microphoneOn); setMicrophoneOn(!microphoneOn); }
-    catch { setToast("Could not change microphone. Check browser permission."); }
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
+        throw new Error("Open the lesson using its secure HTTPS address in Chrome.");
+      }
+      await room.localParticipant.setMicrophoneEnabled(!microphoneOn);
+      setMicrophoneOn(!microphoneOn);
+      setToast(!microphoneOn ? "Microphone is on." : "Microphone is muted.");
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : "Device access was denied.";
+      setToast("Could not open microphone: " + detail + " Check Android Settings > Apps > Chrome > Permissions, and allow Microphone.");
+    }
   }
   async function toggleCamera() {
     if(role==="student" && !speakingAllowed) return;
-    try { await room.localParticipant.setCameraEnabled(!cameraOn); setCameraOn(!cameraOn); }
-    catch { setToast("Could not change camera. Check browser permission."); }
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
+        throw new Error("Open the lesson using its secure HTTPS address in Chrome.");
+      }
+      await room.localParticipant.setCameraEnabled(!cameraOn);
+      setCameraOn(!cameraOn);
+      setToast(!cameraOn ? "Camera is on." : "Camera is off.");
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : "Device access was denied.";
+      setToast("Could not open camera: " + detail + " Check Android Settings > Apps > Chrome > Permissions, and allow Camera.");
+    }
   }
 
   async function toggleScreenShare() {
