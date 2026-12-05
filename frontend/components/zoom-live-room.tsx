@@ -54,6 +54,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const [moderationMessage,setModerationMessage] = useState("");
   const [speakingAllowed,setSpeakingAllowed] = useState(false);
   const [microphoneOn,setMicrophoneOn] = useState(false);
+  const [cameraOn,setCameraOn] = useState(true);
   const [screenShareOn,setScreenShareOn] = useState(false);
   const [screenShareNoticeVisible,setScreenShareNoticeVisible] = useState(true);
   // Detect the real browser API; Android Chrome may not expose screen capture.
@@ -96,8 +97,9 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   }, [room, teacherIdentity]);
 
   useEffect(()=>{
-    if(role!=="student") return;
-    void room.localParticipant.setMicrophoneEnabled(false).then(()=>setMicrophoneOn(false)).catch(()=>{});
+    if(role==="student") void room.localParticipant.setMicrophoneEnabled(false).then(()=>setMicrophoneOn(false)).catch(()=>{});
+    else setMicrophoneOn(room.localParticipant.isMicrophoneEnabled);
+    setCameraOn(room.localParticipant.isCameraEnabled);
   },[room,role]);
 
   useEffect(() => {
@@ -118,10 +120,14 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     } catch(err) { setToast(err instanceof Error?err.message:"Could not update speaking permission."); }
   }
 
-  async function toggleStudentMicrophone() {
-    if(!speakingAllowed) return;
+  async function toggleMicrophone() {
+    if(role==="student" && !speakingAllowed) return;
     try { await room.localParticipant.setMicrophoneEnabled(!microphoneOn); setMicrophoneOn(!microphoneOn); }
     catch { setToast("Could not change microphone. Check browser permission."); }
+  }
+  async function toggleCamera() {
+    try { await room.localParticipant.setCameraEnabled(!cameraOn); setCameraOn(!cameraOn); }
+    catch { setToast("Could not change camera. Check browser permission."); }
   }
 
   async function toggleScreenShare() {
@@ -209,7 +215,13 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   }
 
   return <>
-    <style jsx global>{`\n      .zoom-meeting-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}
+    <style jsx global>{`\n      .zoom-meeting-top{display:flex;align-items:center;justify-content:flex-start;gap:10px;flex-wrap:wrap;min-width:0}
+      .zoom-primary-controls{display:flex;align-items:center;gap:6px;flex:0 0 auto;white-space:nowrap}
+      .zoom-primary-controls button{width:38px;height:38px;min-width:38px;padding:0;display:grid;place-items:center;border:1px solid #555d69;border-radius:10px;background:#303640;color:#fff;cursor:pointer}
+      .zoom-primary-controls button.zoom-control-active{background:#6901e7;border-color:#6901e7}
+      .zoom-primary-controls button.zoom-control-off{background:#b52f45;border-color:#b52f45}
+      .zoom-primary-controls button.zoom-control-leave{width:auto;min-width:62px;padding:0 12px;background:#b52f45;border-color:#b52f45;font-weight:700}
+      .zoom-primary-controls svg{width:18px;height:18px}
       .zoom-meeting-title{flex:1 1 180px;min-width:0}
       .zoom-meeting-title>div{min-width:0}
       .zoom-meeting-title strong,.zoom-meeting-title small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -221,7 +233,10 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       .zoom-top-actions .zoom-student-mic-button{max-width:130px;padding:0 10px;font-size:11px}
       .zoom-participant-count{white-space:nowrap;flex:0 0 auto}
       @media(max-width:700px){
-        .zoom-meeting-top{align-items:flex-start;gap:7px;padding:8px 10px}
+        .zoom-meeting-top{align-items:center;gap:7px;padding:8px 10px}
+        .zoom-primary-controls{gap:4px}
+        .zoom-primary-controls button{width:34px;height:34px;min-width:34px}
+        .zoom-primary-controls button.zoom-control-leave{width:auto;min-width:52px;padding:0 8px;font-size:11px}
         .zoom-meeting-title{flex:1 1 100%;width:100%}
         .zoom-top-actions{justify-content:flex-start;gap:6px!important;flex:1 1 100%;width:100%;row-gap:7px!important}
         .zoom-top-actions button,.zoom-top-actions select{min-height:36px;font-size:11px}
@@ -233,15 +248,19 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         .zoom-participant-count{font-size:11px}
       }\n      .zoom-top-actions .zoom-screen-share-button{width:38px!important;min-width:38px!important;height:38px!important;padding:0!important;display:grid;place-items:center;border-radius:11px!important}\n      .zoom-screen-share-button svg{width:19px;height:19px}\n      .zoom-top-actions .zoom-screen-share-button.is-sharing{background:#b52f45!important;border-color:#b52f45!important}\n      .zoom-waiting-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 12px}\n      .zoom-waiting-header>div{min-width:0}\n      .zoom-waiting-heading{font-size:16px!important;margin:0 0 5px!important}\n      .zoom-waiting-header p{margin:0;color:#aeb6c2;font-size:11px}\n      .zoom-refresh-waiting{width:38px;height:38px;display:grid;place-items:center;margin:0;padding:0;font-size:22px!important;border-radius:11px!important}\n      .zoom-refresh-waiting:disabled{opacity:.55;cursor:wait}\n      .zoom-refresh-waiting span.is-spinning{display:block;animation:zoom-wait-spin .8s linear infinite}\n      @keyframes zoom-wait-spin{to{transform:rotate(360deg)}}\n      .zoom-waiting-list{display:grid;gap:9px}\n      .zoom-waiting-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #3c424c;border-radius:14px;background:#292e36}\n      .zoom-waiting-person{display:flex;align-items:center;gap:10px;min-width:0}\n      .zoom-waiting-avatar{width:39px;height:39px;flex:none;display:grid;place-items:center;border-radius:50%;background:#45346a;color:#d8c2ff;font-weight:800;font-size:15px}\n      .zoom-waiting-person strong,.zoom-waiting-person small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n      .zoom-waiting-person strong{font-size:12px;color:#fff}\n      .zoom-waiting-person small{font-size:10px;color:#aeb6c2;margin-top:4px}\n      .zoom-waiting-actions{display:flex;gap:7px;flex:none}\n      .zoom-waiting-actions button{min-height:36px;padding:0 13px;border:1px solid #535c69;border-radius:9px;background:#343b46;color:#fff;font-size:10px;font-weight:800;cursor:pointer}\n      .zoom-waiting-actions .zoom-waiting-admit{background:#6901e7;border-color:#6901e7}\n      .zoom-waiting-empty{min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:20px;border:1px dashed #4a515d;border-radius:14px;background:#292e36;color:#c7ced8;text-align:center;font-size:11px}\n      .zoom-waiting-empty-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:#1f513e;color:#83e0b2;font-size:17px}\n      .zoom-waiting-empty strong{font-size:12px;color:#fff}\n      .zoom-waiting-empty small{font-size:10px;color:#aeb6c2}\n      @media(max-width:700px){.zoom-top-actions{gap:4px!important}.zoom-top-actions .zoom-screen-share-button{width:30px!important;min-width:30px!important;height:30px!important}.zoom-screen-share-button svg{width:16px;height:16px}.zoom-waiting-card{align-items:flex-start;flex-direction:column}.zoom-waiting-actions{width:100%}.zoom-waiting-actions button{flex:1}}\n    `}</style>
     <div className="zoom-meeting-top">
+      <div className="zoom-primary-controls" aria-label="Call controls">
+        <button type="button" className={microphoneOn?"zoom-control-active":"zoom-control-off"} onClick={toggleMicrophone} disabled={role==="student"&&!speakingAllowed} aria-label={microphoneOn?"Mute microphone":"Unmute microphone"} title={role==="student"&&!speakingAllowed?"Microphone locked by teacher":microphoneOn?"Mute microphone":"Unmute microphone"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg></button>
+        <button type="button" className={cameraOn?"zoom-control-active":"zoom-control-off"} onClick={toggleCamera} aria-label={cameraOn?"Turn camera off":"Turn camera on"} title={cameraOn?"Turn camera off":"Turn camera on"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="m16 10 5-3v10l-5-3z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/></svg></button>
+        <button type="button" className={"zoom-screen-share-button"+(screenShareOn?" is-sharing":"")} disabled={!screenShareSupported || (role==="student"&&!speakingAllowed)} onClick={toggleScreenShare} aria-label={screenShareOn?"Stop sharing screen":"Share screen"} title={!screenShareSupported?"Screen sharing is not available on this device":role==="student"&&!speakingAllowed?"The teacher must allow participation first":screenShareOn?"Stop sharing screen":"Share screen"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M8 21h8M12 17v4M9 10l3-3 3 3M12 7v7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
+        <button type="button" className="zoom-control-leave" onClick={leaveClassroom} title="Leave this live classroom">Leave</button>
+      </div>
       <div className="zoom-meeting-title">
         <span className="zoom-live-dot" />
         <div><strong>{title}</strong><small>{subject} · Live lesson</small></div>
       </div>
       <div className="zoom-top-actions">
         {role==="teacher" && <select aria-label="Learner screen mode" value={classroomView} onChange={event=>changeClassroomView(event.target.value as "teacher_only"|"everyone")} className="zoom-view-mode-select"><option value="teacher_only">Teacher only</option><option value="everyone">Show everyone</option></select>}
-        {role==="student" && <><span className="zoom-view-mode-label">{classroomView==="teacher_only"?"Teacher view":"Group view"}</span><button type="button" disabled={!speakingAllowed} onClick={toggleStudentMicrophone} className="zoom-student-mic-button" title={!speakingAllowed?"The teacher has not opened discussion yet":microphoneOn?"Mute microphone":"Turn on microphone"}>{microphoneOn?"Mute mic":speakingAllowed?"Join discussion":"Mic locked"}</button></>}
-        <button type="button" className={"zoom-screen-share-button"+(screenShareOn?" is-sharing":"")} disabled={!screenShareSupported || (role==="student" && !speakingAllowed)} onClick={toggleScreenShare} aria-label={screenShareOn?"Stop sharing screen":"Share screen"} title={!screenShareSupported?"Screen capture is not available in this browser/device. Try desktop Chrome or Edge.":role==="student" && !speakingAllowed?"The teacher must allow participation first":screenShareOn?"Stop sharing screen":"Share screen"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M8 21h8M12 17v4M9 10l3-3 3 3M12 7v7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
-        <button type="button" className="zoom-leave-button" onClick={leaveClassroom} title="Leave this live classroom">Leave</button>
+        {role==="student" && <span className="zoom-view-mode-label">{classroomView==="teacher_only"?"Teacher view":"Group view"}</span>}
         <span className="zoom-participant-count">♧ {participants.length}</span>
         <button type="button" onClick={onToggleFullscreen} aria-label={isFullscreen?"Exit fullscreen":"Enter fullscreen"} title={isFullscreen?"Exit fullscreen":"Enter fullscreen"}>{isFullscreen?"⤢":"⛶"}</button>
         {role==="teacher" && <button type="button" onClick={()=>{setPanel(panel==="participants"?null:"participants");loadWaitingRoom();}} aria-label="Manage participants">♧</button>}
