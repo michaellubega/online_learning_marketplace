@@ -479,7 +479,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
 
     {!screenShareSupported && screenShareNoticeVisible && <div className="zoom-screen-share-notice" role="status"><span>Screen sharing is not supported by this browser environment. You can still join, watch, use your camera and microphone. To share a screen, open this lesson in desktop Chrome or Edge.</span><button type="button" className="zoom-screen-share-notice-close" aria-label="Dismiss screen sharing message" onClick={()=>setScreenShareNoticeVisible(false)}>×</button></div>}
 
-    <div className={"zoom-call-stage"+(screenShareTracks.length?" zoom-screen-stage":"")}>
+    <div className={"zoom-call-stage"+(stageScreenShareTracks.length?" zoom-screen-stage":"")}>
       <GridLayout tracks={stageTracks}><ParticipantTile /></GridLayout>
       {reaction && <div className="zoom-reaction-float" aria-live="polite">{reaction}</div>}
       {toast && <div className="zoom-call-toast" role="status">{toast}</div>}
