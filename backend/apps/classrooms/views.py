@@ -67,7 +67,18 @@ class PublicLessonJoinView(APIView):
         lesson = self._lesson(lesson_id)
         if not lesson:
             return Response({"detail":"Free lesson not found."}, status=status.HTTP_404_NOT_FOUND)
-        return Response({"detail": "Please enter through the classroom waiting room."}, status=status.HTTP_403_FORBIDDEN)
+        # Normal guest entry is direct. The teacher can move a disruptive
+        # participant into the waiting room later using the moderation action.
+        name = str(request.data.get("name", "")).strip()[:120] or "Guest"
+        identity = "guest-" + uuid.uuid4().hex[:20]
+        try:
+            connection = self._connection(lesson, identity, name, host=False)
+            connection["teacher_identity"] = str(lesson.teacher_id or "")
+            return Response(connection)
+        except PermissionDenied as exc:
+            raise exc
+        except Exception:
+            return Response({"detail":"The classroom could not be prepared. Please try again."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
 class PublicLessonHostView(PublicLessonJoinView):
     def post(self, request, lesson_id):
