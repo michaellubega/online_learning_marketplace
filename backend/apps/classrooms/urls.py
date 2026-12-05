@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import SubjectListView, LessonListCreateView, LessonJoinTokenView, PublicLessonListView, PublicLessonJoinView, PublicLessonHostView, PublicWaitingRoomRequestView, PublicWaitingRoomStatusView, PublicWaitingRoomQueueView, PublicWaitingRoomDecisionView, TeacherWaitingRoomQueueView, TeacherWaitingRoomDecisionView, TeacherMoveParticipantToWaitingRoomView, TeacherSpeakingPermissionView, TeacherScreenShareTokenView
+from .views import SubjectListView, LessonListCreateView, LessonJoinTokenView, PublicLessonListView, PublicLessonJoinView, PublicLessonHostView, PublicWaitingRoomRequestView, PublicWaitingRoomStatusView, PublicWaitingRoomQueueView, PublicWaitingRoomDecisionView, TeacherWaitingRoomQueueView, TeacherWaitingRoomDecisionView, TeacherMoveParticipantToWaitingRoomView, TeacherSpeakingPermissionView, TeacherScreenShareTokenView, LessonMessagesView
 urlpatterns = [
     path("subjects/", SubjectListView.as_view(), name="subject-list"),
     path("lessons/", LessonListCreateView.as_view(), name="lesson-list-create"),
