@@ -52,7 +52,8 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const [speakingAllowed,setSpeakingAllowed] = useState(false);
   const [microphoneOn,setMicrophoneOn] = useState(false);
   const [screenShareOn,setScreenShareOn] = useState(false);
-  const screenShareSupported = typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
+  // Detect the real browser API; Android Chrome may not expose screen capture.
+  const screenShareSupported = typeof window !== "undefined" && window.isSecureContext && typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
   const [speakerPermissions,setSpeakerPermissions] = useState<Record<string,boolean>>({});
   const [reaction, setReaction] = useState("");
   const [toast, setToast] = useState("");
@@ -176,13 +177,15 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       <div className="zoom-top-actions">
         {role==="teacher" && <select aria-label="Learner screen mode" value={classroomView} onChange={event=>changeClassroomView(event.target.value as "teacher_only"|"everyone")} className="zoom-view-mode-select"><option value="teacher_only">Teacher only</option><option value="everyone">Show everyone</option></select>}
         {role==="student" && <><span className="zoom-view-mode-label">{classroomView==="teacher_only"?"Teacher view":"Group view"}</span><button type="button" disabled={!speakingAllowed} onClick={toggleStudentMicrophone} className="zoom-student-mic-button" title={!speakingAllowed?"The teacher has not opened discussion yet":microphoneOn?"Mute microphone":"Turn on microphone"}>{microphoneOn?"Mute mic":speakingAllowed?"Join discussion":"Mic locked"}</button></>}
-        <button type="button" className="zoom-screen-share-button" disabled={role==="student" && !speakingAllowed} onClick={toggleScreenShare} title={role==="student" && !speakingAllowed?"The teacher must allow participation first":screenShareOn?"Stop sharing screen":"Share your screen"}>{screenShareOn?"Stop sharing":"Share screen"}</button>
+        <button type="button" className="zoom-screen-share-button" disabled={!screenShareSupported || (role==="student" && !speakingAllowed)} onClick={toggleScreenShare} title={!screenShareSupported?"Screen capture is not available in this browser/device. Try desktop Chrome or Edge.":role==="student" && !speakingAllowed?"The teacher must allow participation first":screenShareOn?"Stop sharing screen":"Share your screen"}>{screenShareOn?"Stop sharing":screenShareSupported?"Share screen":"Screen share unavailable"}</button>
         <span className="zoom-participant-count">♧ {participants.length}</span>
         <button type="button" onClick={onToggleFullscreen} aria-label={isFullscreen?"Exit fullscreen":"Enter fullscreen"} title={isFullscreen?"Exit fullscreen":"Enter fullscreen"}>{isFullscreen?"⤢":"⛶"}</button>
         {role==="teacher" && <button type="button" onClick={()=>{setPanel(panel==="participants"?null:"participants");loadWaitingRoom();}} aria-label="Manage participants">♧</button>}
         <button type="button" onClick={()=>setPanel(panel==="info"?null:"info")} aria-label="Meeting information">ⓘ</button>
       </div>
     </div>
+
+    {!screenShareSupported && <p className="zoom-screen-share-notice" role="status">Screen sharing is not supported by this browser environment. You can still join, watch, use your camera and microphone. To share a screen, open this lesson in desktop Chrome or Edge.</p>}
 
     <div className="zoom-call-stage">
       <GridLayout tracks={stageTracks}><ParticipantTile /></GridLayout>
