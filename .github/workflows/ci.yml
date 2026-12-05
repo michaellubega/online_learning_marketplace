@@ -45,7 +45,7 @@ jobs:
       - name: Install backend dependencies
         run: pip install -r requirements/base.txt
       - name: Generate initial migrations
-        run: python manage.py makemigrations accounts lecturers
+        run: python manage.py makemigrations accounts lecturers classrooms
       - name: Apply migrations
         run: python manage.py migrate --noinput
       - name: Run Django checks
