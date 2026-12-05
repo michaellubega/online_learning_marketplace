@@ -66,9 +66,22 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       try {
         const message = JSON.parse(new TextDecoder().decode(payload));
         if (message?.type === "sciencehub-speaking-permission") {
-          if (participant?.identity !== teacherIdentity || typeof message.identity !== "string" || typeof message.allow !== "boolean") return; setSpeakerPermissions(prev=>({...prev,[message.identity]:message.allow})); if(message.identity===room.localParticipant.identity){setSpeakingAllowed(message.allow); if(!message.allow){void room.localParticipant.setMicrophoneEnabled(false);setMicrophoneOn(false);}} return; }
+          if (participant?.identity !== teacherIdentity || typeof message.identity !== "string" || typeof message.allow !== "boolean") return;
+          setSpeakerPermissions(prev => ({ ...prev, [message.identity]: message.allow }));
+          if (message.identity === room.localParticipant.identity) {
+            setSpeakingAllowed(message.allow);
+            if (!message.allow) {
+              void room.localParticipant.setMicrophoneEnabled(false);
+              setMicrophoneOn(false);
+            }
+          }
+          return;
+        }
         if (message?.type === "sciencehub-classroom-view") {
-          if (participant?.identity !== teacherIdentity || (message.value !== "teacher_only" && message.value !== "everyone")) return; setClassroomView(message.value); return; }
+          if (participant?.identity !== teacherIdentity || (message.value !== "teacher_only" && message.value !== "everyone")) return;
+          setClassroomView(message.value);
+          return;
+        }
         if (message?.type === "sciencehub-reaction" && typeof message.value === "string") {
           setReaction(message.value);
           setToast((participant?.name || "A participant") + " reacted " + message.value);
@@ -79,7 +92,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     };
     room.on(RoomEvent.DataReceived, onData);
     return () => { room.off(RoomEvent.DataReceived, onData); };
-  }, [room]);
+  }, [room, teacherIdentity]);
 
   useEffect(()=>{
     if(role!=="student") return;
