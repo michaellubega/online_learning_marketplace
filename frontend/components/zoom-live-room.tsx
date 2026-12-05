@@ -284,10 +284,8 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   }
 
   async function toggleMicrophone() {
-    if(role==="student" && !speakingAllowed) {
-      setToast("The teacher must invite you to discuss before you can unmute.");
-      return;
-    }
+// Let LiveKit enforce the server-side publish permission. Do not block
+    // the control on a possibly missed invitation data packet.
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
         throw new Error("Open the lesson using its secure HTTPS address in Chrome.");
@@ -315,11 +313,11 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     } catch (err) {
       const detail = err instanceof Error ? err.message : "Device access was denied.";
       setMicrophoneOn(room.localParticipant.isMicrophoneEnabled);
-      setToast("Could not unmute: " + detail + ". Confirm the teacher has invited you and Chrome has Microphone permission enabled.");
+      setToast("Could not turn on microphone: " + detail + ". Make sure the teacher has invited you and microphone permission is allowed.");
     }
   }
   async function toggleCamera() {
-    if(role==="student" && !speakingAllowed) return;
+// LiveKit's participant publish permission remains the authoritative gate.
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
         throw new Error("Open the lesson using its secure HTTPS address in Chrome.");
@@ -346,7 +344,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       setToast(enabled ? "Camera is on." : "Camera is off.");
     } catch (err) {
       const detail = err instanceof Error ? err.message : "Device access was denied.";
-      setToast("Could not open camera: " + detail + " Check Android Settings > Apps > Chrome > Permissions, and allow Camera.");
+      setToast("Could not turn on camera: " + detail + ". Make sure the teacher has invited you and camera permission is allowed.");
     }
   }
 
@@ -571,8 +569,8 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     <div className="zoom-meeting-top">
       <div className="zoom-primary-controls" aria-label="Call controls">
         {role==="student" && !devicePermissionsReady && <button type="button" className="zoom-device-permission-button" onClick={requestDevicePermissions} title="Allow camera and microphone access">Allow devices</button>}
-        <button type="button" className={"zoom-media-control "+(microphoneOn?"zoom-control-active":"zoom-control-off")} onClick={toggleMicrophone} disabled={role==="student"&&!speakingAllowed} aria-label={microphoneOn?"Mute microphone":"Turn microphone on"} title={role==="student"&&!speakingAllowed?"The teacher must invite you before you can use your microphone":microphoneOn?"Mute microphone":"Turn microphone on"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>{!microphoneOn && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>}</svg><span>{microphoneOn?"Mic on":"Mic off"}</span></button>
-        <button type="button" className={"zoom-media-control "+(cameraOn?"zoom-control-active":"zoom-control-off")} onClick={toggleCamera} disabled={role==="student"&&!speakingAllowed} aria-label={cameraOn?"Turn camera off":"Turn camera on"} title={role==="student"&&!speakingAllowed?"The teacher must invite you before you can use your camera":cameraOn?"Turn camera off":"Turn camera on"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="m16 10 5-3v10l-5-3z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/>{!cameraOn && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>}</svg><span>{cameraOn?"Cam on":"Cam off"}</span></button>
+        <button type="button" className={"zoom-media-control "+(microphoneOn?"zoom-control-active":"zoom-control-off")} onClick={toggleMicrophone} aria-label={microphoneOn?"Mute microphone":"Turn microphone on"} title={microphoneOn?"Mute microphone":"Turn microphone on"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>{!microphoneOn && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>}</svg><span>{microphoneOn?"Mic on":"Mic off"}</span></button>
+        <button type="button" className={"zoom-media-control "+(cameraOn?"zoom-control-active":"zoom-control-off")} onClick={toggleCamera} aria-label={cameraOn?"Turn camera off":"Turn camera on"} title={cameraOn?"Turn camera off":"Turn camera on"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="m16 10 5-3v10l-5-3z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/>{!cameraOn && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>}</svg><span>{cameraOn?"Cam on":"Cam off"}</span></button>
         <button type="button" className={"zoom-screen-share-button"+(screenShareOn?" is-sharing":"")} disabled={!screenShareSupported || (role==="student"&&!speakingAllowed)} onClick={toggleScreenShare} aria-label={screenShareOn?"Stop sharing screen":"Share screen"} title={!screenShareSupported?"Screen sharing is not available on this device":role==="student"&&!speakingAllowed?"The teacher must allow participation first":screenShareOn?"Stop sharing screen":"Share screen"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M8 21h8M12 17v4M9 10l3-3 3 3M12 7v7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
         <button type="button" className="zoom-control-leave" onClick={leaveClassroom} title="Leave this live classroom">Leave</button>
       </div>
