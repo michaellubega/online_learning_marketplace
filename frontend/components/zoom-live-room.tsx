@@ -51,6 +51,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
   const [moderationMessage,setModerationMessage] = useState("");
   const [speakingAllowed,setSpeakingAllowed] = useState(false);
   const [microphoneOn,setMicrophoneOn] = useState(false);
+  const [screenShareOn,setScreenShareOn] = useState(false);
   const [speakerPermissions,setSpeakerPermissions] = useState<Record<string,boolean>>({});
   const [reaction, setReaction] = useState("");
   const [toast, setToast] = useState("");
@@ -100,6 +101,21 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     if(!speakingAllowed) return;
     try { await room.localParticipant.setMicrophoneEnabled(!microphoneOn); setMicrophoneOn(!microphoneOn); }
     catch { setToast("Could not change microphone. Check browser permission."); }
+  }
+
+  async function toggleScreenShare() {
+    if (role === "student" && !speakingAllowed) {
+      setToast("The teacher must allow you to participate before you can share your screen.");
+      return;
+    }
+    try {
+      await room.localParticipant.setScreenShareEnabled(!screenShareOn);
+      setScreenShareOn(!screenShareOn);
+      setToast(!screenShareOn ? "You are sharing your screen." : "Screen sharing stopped.");
+      window.setTimeout(() => setToast(""), 2200);
+    } catch {
+      setToast("Screen sharing could not start. Check browser support and screen-capture permission.");
+    }
   }
 
   async function changeClassroomView(value:"teacher_only"|"everyone") {
@@ -156,6 +172,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       <div className="zoom-top-actions">
         {role==="teacher" && <select aria-label="Learner screen mode" value={classroomView} onChange={event=>changeClassroomView(event.target.value as "teacher_only"|"everyone")} className="zoom-view-mode-select"><option value="teacher_only">Teacher only</option><option value="everyone">Show everyone</option></select>}
         {role==="student" && <><span className="zoom-view-mode-label">{classroomView==="teacher_only"?"Teacher view":"Group view"}</span><button type="button" disabled={!speakingAllowed} onClick={toggleStudentMicrophone} className="zoom-student-mic-button" title={!speakingAllowed?"The teacher has not opened discussion yet":microphoneOn?"Mute microphone":"Turn on microphone"}>{microphoneOn?"Mute mic":speakingAllowed?"Join discussion":"Mic locked"}</button></>}
+        <button type="button" className="zoom-screen-share-button" disabled={role==="student" && !speakingAllowed} onClick={toggleScreenShare} title={role==="student" && !speakingAllowed?"The teacher must allow participation first":screenShareOn?"Stop sharing screen":"Share your screen"}>{screenShareOn?"Stop sharing":"Share screen"}</button>
         <span className="zoom-participant-count">♧ {participants.length}</span>
         <button type="button" onClick={onToggleFullscreen} aria-label={isFullscreen?"Exit fullscreen":"Enter fullscreen"} title={isFullscreen?"Exit fullscreen":"Enter fullscreen"}>{isFullscreen?"⤢":"⛶"}</button>
         {role==="teacher" && <button type="button" onClick={()=>{setPanel(panel==="participants"?null:"participants");loadWaitingRoom();}} aria-label="Manage participants">♧</button>}
