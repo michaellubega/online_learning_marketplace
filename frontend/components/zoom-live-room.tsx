@@ -155,15 +155,6 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
               setCameraOn(false);
               setToast("The teacher ended your turn. Your microphone and camera are off.");
               window.setTimeout(() => setToast(""), 3000);
-            } else {
-              // Do not open a camera or microphone in response to a remote data
-              // packet. Android WebView and some mobile browsers require the
-              // media request to originate from the learner's own tap. The
-              // invitation unlocks the controls; each control then opens its
-              // device from a direct user gesture.
-              setToast("You have been invited to participate. Tap the microphone or camera to turn it on.");
-              window.setTimeout(() => setToast(""), 5000);
-            }
           }
           return;
         }
