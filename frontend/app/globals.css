@@ -272,10 +272,15 @@
 @media(max-width:700px){
  .zoom-page-shell{padding:0!important}
  .zoom-live-room{height:100dvh;min-height:480px}
- .zoom-meeting-top{height:58px;padding:0 13px}
- .zoom-meeting-title strong{font-size:12px;max-width:210px}
+ .zoom-meeting-top{height:auto;min-height:96px;padding:9px 12px;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:8px}
+ .zoom-meeting-title{min-height:24px}
+ .zoom-meeting-title strong{font-size:12px;max-width:calc(100vw - 55px)}
  .zoom-meeting-title small{font-size:9px}
- .zoom-call-stage{height:calc(100% - 58px)}
+ .zoom-top-actions{width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;overflow:visible}
+ .zoom-top-actions .zoom-leave-button{order:-1;margin-right:auto;display:inline-flex;align-items:center;justify-content:center;position:relative;z-index:2;flex:none;min-width:66px;height:36px;padding:0 14px;font-size:12px}
+ .zoom-top-actions .zoom-screen-share-button{flex:none;min-width:88px;height:36px}
+ .zoom-top-actions button{flex:none}
+ .zoom-call-stage{height:calc(100% - 96px)}
  .zoom-call-stage .lk-grid-layout{padding:7px;gap:7px;grid-template-columns:minmax(0,1fr)}
  .zoom-call-stage .lk-participant-tile{border-radius:12px;min-height:145px}
  .zoom-call-stage .lk-control-bar{padding:8px 5px;gap:5px;flex-wrap:wrap}
