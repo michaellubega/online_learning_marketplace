@@ -2,14 +2,19 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { clearTokens, getAccessToken } from "@/lib/api";
+import { apiRequest, clearTokens, getAccessToken } from "@/lib/api";
 export default function SiteHeader() {
- const [signedIn,setSignedIn]=useState(false);const router=useRouter();
- useEffect(()=>setSignedIn(Boolean(getAccessToken())),[]);
- function signOut(){clearTokens();setSignedIn(false);router.push("/");}
+ const [signedIn,setSignedIn]=useState(false);const [isAdmin,setIsAdmin]=useState(false);const router=useRouter();
+ useEffect(()=>{
+  const token=Boolean(getAccessToken());setSignedIn(token);
+  if(token) apiRequest<{email:string;role:string}>("/auth/me/",{},true)
+   .then(current=>setIsAdmin(current.role==="admin"||current.email.trim().toLowerCase()==="michaeldieve@gmail.com"))
+   .catch(()=>setIsAdmin(false));
+ },[]);
+ function signOut(){clearTokens();setSignedIn(false);setIsAdmin(false);router.push("/");}
  return <header className="site-header"><div className="nav-wrap">
   <Link className="brand" href="/"><span className="brand-mark">O</span><span className="brand-name">Online Learning Marketplace</span></Link>
   <nav className="nav-links" aria-label="Main navigation"><Link href="/courses">Explore classes</Link><Link href="/timetable">Class timetable</Link>
-  {signedIn?<><Link href="/live-lessons">Live lessons</Link><Link href="/dashboard">Workspace</Link><button className="nav-signout" onClick={signOut}>Sign out</button></>:<><Link href="/login">Log in</Link><Link className="button button-small" href="/register">Get started</Link></>}
+  {signedIn?<><Link href="/live-lessons">Live lessons</Link><Link href="/dashboard">Workspace</Link>{isAdmin&&<Link href="/admin-dashboard">Admin</Link>}<button className="nav-signout" onClick={signOut}>Sign out</button></>:<><Link href="/login">Log in</Link><Link className="button button-small" href="/register">Get started</Link></>}
   </nav></div></header>;
 }
