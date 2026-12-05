@@ -119,7 +119,6 @@ class LessonListCreateView(generics.ListCreateAPIView):
         previous_lessons = list(
             LiveLesson.objects.select_for_update()
             .filter(teacher=user, status=LiveLesson.Status.SCHEDULED, starts_at__lte=now)
-            .select_related("meeting")
         )
         for previous in previous_lessons:
             meeting = getattr(previous, "meeting", None)
