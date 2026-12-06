@@ -153,7 +153,7 @@ class MainActivity : AppCompatActivity() {
         page.addView(label("YOUR WORKSPACE", 11f, muted, true))
         val role = account.optString("role").uppercase()
         val entries = if (role == "ADMIN") listOf("Administration" to "Manage teachers and platform users", "Profile" to "Update your account") else if (role == "LECTURER" || role == "TEACHER") listOf("Classes" to "Manage your learning sessions", "Live" to "Join active classrooms", "Profile" to "Update your account") else listOf("Classes" to "Explore lessons and learning resources", "Live" to "Join active classrooms", "Profile" to "Manage your account")
-        entries.forEach { (title, desc) -> page.addView(tile(title, desc) { if (title == "Administration") openClassroom("admin-dashboard") else showTab(title) }, full().apply { topMargin = 10 }) }
+        entries.forEach { (title, desc) -> page.addView(tile(title, desc) { if (title == "Administration") toast("Administrator tools are being prepared for the native app.") else showTab(title) }, full().apply { topMargin = 10 }) }
         page.addView(label("RECENT LESSONS", 11f, muted, true).apply { setPadding(0, 24, 0, 8) })
         if (lessons.length == 0) page.addView(tile("No lessons available yet", "New classes will appear here when scheduled.") {})
         else for (i in 0 until minOf(3, lessons.length)) page.addView(lessonCard(lessons.optJSONObject(i) ?: JSONObject()), full().apply { topMargin = 8 })
@@ -181,9 +181,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun profile(page: LinearLayout) {
         page.addView(label(account.optString("email"), 14f, muted).apply { setPadding(0, 0, 0, 16) })
-        val first = field("First name", account.optString("first_name"))
-        val last = field("Last name", account.optString("last_name"))
-        val phone = field("Phone number", account.optString("phone_number"), true)
+        val first = field(page, "First name", account.optString("first_name"))
+        val last = field(page, "Last name", account.optString("last_name"))
+        val phone = field(page, "Phone number", account.optString("phone_number"), true)
         page.addView(button("Save profile changes") {
             call("PATCH", "/auth/me/", JSONObject().put("first_name", first.text.toString()).put("last_name", last.text.toString()).put("phone_number", phone.text.toString()), true) {
                 account = it; toast("Profile updated."); showTab("Profile")
