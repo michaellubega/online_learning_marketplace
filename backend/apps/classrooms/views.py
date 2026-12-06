@@ -110,10 +110,8 @@ class LessonListCreateView(generics.ListCreateAPIView):
         user = self.request.user
         if user.is_staff or user.role == "admin":
             return LiveLesson.objects.select_related("subject", "teacher")
-        if _is_teacher_role(user):
-            return LiveLesson.objects.filter(teacher=user).select_related("subject", "teacher")
-        # Every learner can discover every scheduled lesson. The join-token
-        # endpoint below is the authority that gates paid classrooms.
+        # Students and approved teachers can discover every scheduled lesson.
+        # The join-token endpoint remains the authority that gates paid classrooms.
         return LiveLesson.objects.filter(status=LiveLesson.Status.SCHEDULED).select_related("subject", "teacher")
     @transaction.atomic
     def perform_create(self, serializer):
