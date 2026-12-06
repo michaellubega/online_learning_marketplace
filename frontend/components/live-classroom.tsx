@@ -436,13 +436,18 @@ function ClassroomRoom({
   const anyRemoteCamera = tracks.find(
     (track) => track.source === Track.Source.Camera && !track.participant.isLocal
   );
-  // Local camera stays in the small self-preview; it must not be duplicated
-  // as the main stage when the teacher is the current user.
-  const stageTrack =
-    remoteScreenTrack ?? selectedTrack ?? teacherTrack ?? anyRemoteCamera ?? undefined;
   const localCameraTrack = localParticipant
     ? cameraTrackFor(localParticipant.identity)
     : undefined;
+  // Teachers see their own live camera as the main stage when no remote
+  // screen share or learner camera has been selected. This avoids the
+  // misleading "Waiting for the teacher" placeholder in the teacher view.
+  const stageTrack =
+    remoteScreenTrack ??
+    selectedTrack ??
+    teacherTrack ??
+    anyRemoteCamera ??
+    (role === "teacher" ? localCameraTrack : undefined);
 
   const privateRecipients = useMemo(() => {
     if (role === "teacher") {
@@ -817,9 +822,13 @@ function ClassroomRoom({
                 <div className={s.stageAvatar}>{initials(stageName || title)}</div>
                 <div className={s.stageName}>{stageName || "Waiting for the teacher"}</div>
                 <div className={s.stageHint}>
-                  {isConnected
-                    ? "The classroom is ready. Video and screen sharing will appear here."
-                    : "Connecting to the classroom…"}
+                  {role === "teacher"
+                    ? isConnected
+                      ? "Turn on your camera to show your live video here, or start sharing your screen."
+                      : "Connecting to your classroom…"
+                    : isConnected
+                      ? "The classroom is ready. Video and screen sharing will appear here."
+                      : "Connecting to the classroom…"}
                 </div>
               </div>
             )}
@@ -834,7 +843,7 @@ function ClassroomRoom({
               </div>
             )}
 
-            {localCameraTrack && !screenOn && (
+            {localCameraTrack && !screenOn && role !== "teacher" && (
               <div className={s.localPreview}>
                 <VideoTrack
                   trackRef={localCameraTrack}
