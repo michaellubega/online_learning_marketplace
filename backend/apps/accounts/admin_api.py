@@ -83,7 +83,7 @@ class AdminManagementView(APIView):
     def get(self, request):
         today = timezone.localdate()
         search = request.query_params.get("search", "").strip()
-        users = User.objects.filter(role__in=(User.Role.STUDENT, User.Role.LECTURER)).order_by("first_name", "email")
+        users = User.objects.filter(role__in=(User.Role.STUDENT, User.Role.LECTURER, User.Role.ADMIN)).order_by("first_name", "email")
         if search:
             users = users.filter(email__icontains=search) | users.filter(first_name__icontains=search) | users.filter(last_name__icontains=search)
         access_rows = {str(row.user_id): row.is_vip for row in StudentAccess.objects.filter(user__in=users)}
@@ -141,6 +141,22 @@ class AdminManagementView(APIView):
         user = User.objects.filter(pk=user_id).first()
         if not user:
             return Response({"detail": "Account not found."}, status=404)
+
+        if action == "promote_teacher_to_admin":
+            # Only the platform owner can appoint administrators.
+            if not (request.user.is_superuser or request.user.email.strip().lower() == ADMIN_EMAIL):
+                return Response({"detail": "Only the primary platform administrator can appoint administrators."}, status=403)
+            if user.role != User.Role.LECTURER:
+                return Response({"detail": "Only teacher accounts can be promoted to administrator."}, status=400)
+            with transaction.atomic():
+                user.role = User.Role.ADMIN
+                user.is_staff = True
+                user.save(update_fields=("role", "is_staff"))
+            return Response({
+                "detail": "Teacher promoted to administrator. Administrator access is now active.",
+                "id": str(user.id),
+                "role": user.role,
+            })
 
         if action == "set_teacher_active":
             if user.role != User.Role.LECTURER:
