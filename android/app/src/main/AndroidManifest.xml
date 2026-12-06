@@ -8,7 +8,8 @@
     <application
         android:allowBackup="false"
         android:label="LiveLearn"
-        android:icon="@android:drawable/ic_menu_slideshow"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false"
         android:hardwareAccelerated="true">
