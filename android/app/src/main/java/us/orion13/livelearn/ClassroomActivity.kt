@@ -56,11 +56,14 @@ class ClassroomActivity:AppCompatActivity(){
  private var role="student"
  private var title="Live classroom"
  private var afterMediaPermission:(()->Unit)?=null
+ private var requestedMediaPermission:String?=null
  private var afterScreenCapture:((Intent)->Unit)?=null
  private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){g->
-  val ok=g.values.any{it}||listOf(Manifest.permission.CAMERA,Manifest.permission.RECORD_AUDIO).any{ContextCompat.checkSelfPermission(this,it)==PackageManager.PERMISSION_GRANTED}
+  val requested=requestedMediaPermission
+  val ok=requested!=null && (g[requested]==true || ContextCompat.checkSelfPermission(this,requested)==PackageManager.PERMISSION_GRANTED)
   if(ok) afterMediaPermission?.invoke() else Toast.makeText(this,"Permission denied. You can still watch.",Toast.LENGTH_LONG).show()
   afterMediaPermission=null
+  requestedMediaPermission=null
  }
  private val screenCapture=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){r->
   val data=r.data
@@ -87,7 +90,7 @@ class ClassroomActivity:AppCompatActivity(){
   if(code !in 200..299)error(JSONObject(b).optString("detail").ifBlank{"Join failed ($code)"})
   return JSONObject(b)
  }
- private fun askMedia(action:()->Unit){val p=listOf(Manifest.permission.RECORD_AUDIO,Manifest.permission.CAMERA).filter{ContextCompat.checkSelfPermission(this,it)!=PackageManager.PERMISSION_GRANTED}.toTypedArray();if(p.isEmpty())action() else {afterMediaPermission=action;permissions.launch(p)}}
+ private fun askMedia(permission:String,action:()->Unit){if(ContextCompat.checkSelfPermission(this,permission)==PackageManager.PERMISSION_GRANTED)action() else {afterMediaPermission=action;requestedMediaPermission=permission;permissions.launch(arrayOf(permission))}}
  private fun askScreen(action:(Intent)->Unit){afterScreenCapture=action;val m=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager;screenCapture.launch(m.createScreenCaptureIntent())}
  @Composable private fun RoomUI(room:Room){
   val tracks by rememberTracks(listOf(Track.Source.CAMERA,Track.Source.SCREEN_SHARE))
@@ -126,11 +129,11 @@ class ClassroomActivity:AppCompatActivity(){
    }
    if(!isTeacher&&invited)Row(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF342653),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
     Text("Teacher invited you to participate",Modifier.weight(1f),color=Color.White)
-    Button(onClick={askMedia{lifecycleScope.launch{try{if(ContextCompat.checkSelfPermission(this@ClassroomActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)mic=media.setMicrophoneEnabled(true);if(ContextCompat.checkSelfPermission(this@ClassroomActivity,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)cam=media.setCameraEnabled(true);invited=false;status="You joined the discussion"}catch(e:Exception){status=e.message?:"Device error"}}}}){Text("Accept")}
+    Button(onClick={askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{mic=media.setMicrophoneEnabled(true);invited=false;status="You joined the discussion. Turn on your camera when ready."}catch(e:Exception){status=e.message?:"Microphone error"}}}}){Text("Accept")}
    }
    Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.SpaceEvenly){
-    ButtonControl(if(mic)"Mic on" else "Mic off",mic){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia{lifecycleScope.launch{mic=media.setMicrophoneEnabled(!mic)}}}
-    ButtonControl(if(cam)"Cam on" else "Cam off",cam){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia{lifecycleScope.launch{cam=media.setCameraEnabled(!cam)}}}
+    ButtonControl(if(mic)"Mic on" else "Mic off",mic){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{mic=media.setMicrophoneEnabled(!mic)}}}
+    ButtonControl(if(cam)"Cam on" else "Cam off",cam){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{cam=media.setCameraEnabled(!cam)}}}
     ButtonControl(if(sharing)"Stop" else "Share",sharing){if(!isTeacher&&!speakingAllowed)status="Wait for the teacher to grant participation first" else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true}catch(e:Exception){status=e.message?:"Screen sharing failed"}}}}
     ButtonControl(if(hand)"Hand down" else "Raise hand",hand){hand=!hand;lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-hand-raise").put("raised",hand).toString().toByteArray(),DataPublishReliability.RELIABLE)}}
     ButtonControl("Chat",false){showChat=true}
