@@ -117,16 +117,18 @@ class ClassroomActivity:AppCompatActivity(){
   var mic by remember{mutableStateOf(false)};var cam by remember{mutableStateOf(false)};var sharing by remember{mutableStateOf(false)}
   var invited by remember{mutableStateOf(false)};var speakingAllowed by remember{mutableStateOf(false)};var hand by remember{mutableStateOf(false)}
   var showPeople by remember{mutableStateOf(false)};var showChat by remember{mutableStateOf(false)}
+  val authorizedParticipants=remember{mutableStateListOf<String>()}
   var draft by remember{mutableStateOf("")};var status by remember{mutableStateOf("Connected")}
   val isTeacher=role=="teacher"
   LaunchedEffect(room){room.events.collect{e->if(e is RoomEvent.DataReceived)runCatching{
    val p=JSONObject(e.data.toString(Charsets.UTF_8))
    if(p.optString("type")=="sciencehub-speaking-permission"&&p.optString("identity")==room.localParticipant.identity?.value){
     invited=p.optBoolean("allow");speakingAllowed=invited;status=if(invited)"Teacher invited you to participate" else "Speaking turn ended"
-    if(!invited){runCatching{media.setMicrophoneEnabled(false)};runCatching{media.setCameraEnabled(false)};mic=false;cam=false}
+    if(!invited){runCatching{media.setMicrophoneEnabled(false)};runCatching{media.setCameraEnabled(false)};runCatching{media.setScreenShareEnabled(false)};mic=false;cam=false;sharing=false}
    }
   }}}
-  val screen=tracks.firstOrNull{it.source==Track.Source.SCREEN_SHARE}
+  val screen=tracks.firstOrNull{it.source==Track.Source.SCREEN_SHARE && it.participant.identity!=room.localParticipant.identity}
+  val localScreenSharing=tracks.any{it.source==Track.Source.SCREEN_SHARE && it.participant.identity==room.localParticipant.identity}
   val teacherVideo=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity!=room.localParticipant.identity}
   val self=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity==room.localParticipant.identity}
   Column(Modifier.fillMaxSize().background(BG).padding(top=8.dp)){
@@ -139,11 +141,12 @@ class ClassroomActivity:AppCompatActivity(){
     val main=screen?:teacherVideo
     if(main!=null)VideoTrackView(trackReference=main,modifier=Modifier.fillMaxSize(),room=room) else Column(horizontalAlignment=Alignment.CenterHorizontally){Text("LiveLearn classroom",color=Color.White);Text("Waiting for video or screen share",color=MUTED)}
     if(screen!=null)Text("SCREEN SHARING",Modifier.align(Alignment.TopStart).padding(10.dp).background(CARD,RoundedCornerShape(6.dp)).padding(8.dp),color=Color.White)
-    if(self!=null&&screen!=null)VideoTrackView(trackReference=self,modifier=Modifier.align(Alignment.BottomEnd).padding(10.dp).size(110.dp,140.dp),room=room)
+    if(localScreenSharing)Column(Modifier.align(Alignment.Center).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally){Text("You are sharing your screen",color=Color.White,fontWeight=FontWeight.Bold);Text("Your own screen feed is hidden here to prevent a feedback loop.",color=MUTED)}
+    if(self!=null)VideoTrackView(trackReference=self,modifier=Modifier.align(Alignment.BottomEnd).padding(10.dp).size(110.dp,140.dp),room=room)
     Text(status,Modifier.align(Alignment.BottomStart).padding(10.dp).background(CARD,RoundedCornerShape(6.dp)).padding(8.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
    }
    LazyRow(Modifier.fillMaxWidth().height(112.dp).padding(8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-    items(tracks.filter{it.source==Track.Source.CAMERA}){t->Column(Modifier.width(112.dp).fillMaxHeight().background(CARD,RoundedCornerShape(8.dp))){VideoTrackView(trackReference=t,modifier=Modifier.weight(1f).fillMaxWidth(),room=room);Text(t.participant.name?:t.participant.identity?.value?:"Participant",Modifier.padding(4.dp),color=Color.White,style=MaterialTheme.typography.labelSmall,maxLines=1)}}
+    items(tracks.filter{it.source==Track.Source.CAMERA && it.participant.identity!=room.localParticipant.identity}){t->Column(Modifier.width(112.dp).fillMaxHeight().background(CARD,RoundedCornerShape(8.dp))){VideoTrackView(trackReference=t,modifier=Modifier.weight(1f).fillMaxWidth(),room=room);Text(t.participant.name?:t.participant.identity?.value?:"Participant",Modifier.padding(4.dp),color=Color.White,style=MaterialTheme.typography.labelSmall,maxLines=1)}}
    }
    if(!isTeacher&&invited)Row(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF14382B),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
     Text("Teacher invited you to participate",Modifier.weight(1f),color=Color.White)
@@ -157,14 +160,14 @@ class ClassroomActivity:AppCompatActivity(){
     ButtonControl("Chat",false){showChat=true}
    }
   }
-  if(showPeople)AlertDialog(onDismissRequest={showPeople=false},title={Text("Participants · "+people.size)},text={Column{people.forEach{p->Row(verticalAlignment=Alignment.CenterVertically){Text(p.name?:p.identity?.value?:"Participant",Modifier.weight(1f));if(isTeacher&&p.identity!=room.localParticipant.identity)TextButton(onClick={val id=p.identity?.value?:return@TextButton;lifecycleScope.launch(Dispatchers.IO){grant(id);withContext(Dispatchers.Main){room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",id).put("allow",true).toString().toByteArray());status="Invitation sent"}}}){Text("Invite")}}}}},confirmButton={TextButton(onClick={showPeople=false}){Text("Close")}})
+  if(showPeople)AlertDialog(onDismissRequest={showPeople=false},title={Text("Participants · "+people.size)},text={Column{people.forEach{p->Row(verticalAlignment=Alignment.CenterVertically){Text(p.name?:p.identity?.value?:"Participant",Modifier.weight(1f));if(isTeacher&&p.identity!=room.localParticipant.identity)TextButton(onClick={val id=p.identity?.value?:return@TextButton;val allow=!authorizedParticipants.contains(id);lifecycleScope.launch(Dispatchers.IO){try{grant(id,allow);withContext(Dispatchers.Main){if(allow){if(!authorizedParticipants.contains(id))authorizedParticipants.add(id)}else authorizedParticipants.remove(id);room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",id).put("allow",allow).toString().toByteArray());status=if(allow)"Invitation sent" else "Participation permission revoked"}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?:"Could not update participant permission"}}}}){Text(if(authorizedParticipants.contains(p.identity?.value))"Revoke" else "Invite")}}}}},confirmButton={TextButton(onClick={showPeople=false}){Text("Close")}})
   if(showChat)AlertDialog(onDismissRequest={showChat=false},title={Text("Classroom message")},text={OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message")})},confirmButton={TextButton(onClick={val s=draft.trim();if(s.isNotEmpty())lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-private-message").put("text",s).toString().toByteArray(),)};draft="";showChat=false}){Text("Send")}},dismissButton={TextButton(onClick={showChat=false}){Text("Cancel")}})
  }
  @Composable private fun ButtonControl(label:String,active:Boolean,click:()->Unit){Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.clickable(onClick=click).padding(horizontal=2.dp)){Box(Modifier.size(44.dp).background(if(active)ACCENT else CARD,CircleShape),contentAlignment=Alignment.Center){Text(label.take(1),color=Color.White,fontWeight=FontWeight.Bold)};Text(label,color=MUTED,style=MaterialTheme.typography.labelSmall)}}
- private fun grant(identity:String){
+ private fun grant(identity:String,allow:Boolean){
   val c=URL("$API/classrooms/lessons/$lessonId/participants/speaking-permission/").openConnection() as HttpURLConnection
   c.requestMethod="POST";c.connectTimeout=10000;c.readTimeout=15000;c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Content-Type","application/json");c.doOutput=true
-  c.outputStream.use{it.write(JSONObject().put("participant_identity",identity).put("allow",true).toString().toByteArray())}
+  c.outputStream.use{it.write(JSONObject().put("participant_identity",identity).put("allow",allow).toString().toByteArray())}
   val code=c.responseCode;val b=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()};c.disconnect()
   if(code !in 200..299)error(JSONObject(b).optString("detail").ifBlank{"Could not invite participant"})
  }
