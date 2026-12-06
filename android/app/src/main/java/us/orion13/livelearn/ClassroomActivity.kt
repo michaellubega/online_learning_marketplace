@@ -96,11 +96,11 @@ class ClassroomActivity : AppCompatActivity() {
                 runOnUiThread {
                     val needed = mutableListOf<String>()
                     if (request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) &&
-                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                        ContextCompat.checkSelfPermission(this@ClassroomActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                         needed += Manifest.permission.CAMERA
                     }
                     if (request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE) &&
-                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                        ContextCompat.checkSelfPermission(this@ClassroomActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                         needed += Manifest.permission.RECORD_AUDIO
                     }
                     if (needed.isEmpty()) request.grant(request.resources) else {
@@ -139,10 +139,10 @@ class ClassroomActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setBackgroundColor(Color.rgb(20, 23, 30))
-            val title = TextView(this@MainActivity).apply { text = "LiveLearn"; textSize = 28f; setTextColor(Color.WHITE); gravity = Gravity.CENTER }
-            val subtitle = TextView(this@MainActivity).apply { text = "Preparing your classroom..."; textSize = 14f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER; setPadding(0, 10, 0, 22) }
+            val title = TextView(this@ClassroomActivity).apply { text = "LiveLearn"; textSize = 28f; setTextColor(Color.WHITE); gravity = Gravity.CENTER }
+            val subtitle = TextView(this@ClassroomActivity).apply { text = "Preparing your classroom..."; textSize = 14f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER; setPadding(0, 10, 0, 22) }
             addView(title)
-            addView(ProgressBar(this@MainActivity).apply { isIndeterminate = true })
+            addView(ProgressBar(this@ClassroomActivity).apply { isIndeterminate = true })
             addView(subtitle)
         }
         root.addView(loadingOverlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
