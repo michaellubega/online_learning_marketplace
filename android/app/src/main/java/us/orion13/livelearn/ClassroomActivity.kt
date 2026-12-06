@@ -266,6 +266,10 @@ class ClassroomActivity:AppCompatActivity(){
      }
      if(isTeacher){
       ClassroomControl("Mic","♩",mic){askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{media.setMicrophoneEnabled(!mic);mic=!mic}}}
+      ClassroomControl(if(cam)"Stop video" else "Camera","▣",cam){askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}}
+      ClassroomControl(if(sharing)"Stop share" else "Share","▤",sharing){
+       if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="You are sharing your screen"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
+      }
      }else{
       ClassroomControl("Mic","♩",mic){
        if(!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{media.setMicrophoneEnabled(!mic);mic=!mic}}
