@@ -121,6 +121,7 @@ class ClassroomActivity:AppCompatActivity(){
   var draft by remember{mutableStateOf("")};var status by remember{mutableStateOf("Connected")}
   var chatMessages by remember{mutableStateOf(listOf<JSONObject>())};var chatBusy by remember{mutableStateOf(false)}
   val isTeacher=role=="teacher"
+  LaunchedEffect(showChat){if(showChat){chatBusy=true;lifecycleScope.launch(Dispatchers.IO){try{val result=chatRequest("GET");val arr=result.optJSONArray("messages")?:JSONArray();val list=(0 until arr.length()).map{arr.getJSONObject(it)};withContext(Dispatchers.Main){chatMessages=list;chatBusy=false}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?:"Could not load chat";chatBusy=false}}}}}
   LaunchedEffect(room){room.events.collect{e->if(e is RoomEvent.DataReceived)runCatching{
    val p=JSONObject(e.data.toString(Charsets.UTF_8))
    if(p.optString("type")=="sciencehub-speaking-permission"&&p.optString("identity")==room.localParticipant.identity?.value){
