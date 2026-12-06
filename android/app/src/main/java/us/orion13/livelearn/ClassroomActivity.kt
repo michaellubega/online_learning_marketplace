@@ -305,18 +305,34 @@ class ClassroomActivity:AppCompatActivity(){
    }
   }
 
-  if(showPeople)AlertDialog(
-   onDismissRequest={showPeople=false},
-   title={Text("Participants · ${people.size}")},
-   text={Column{
-    if(isTeacher&&raisedHands.isNotEmpty()){Text("Raised hands",fontWeight=FontWeight.Bold);raisedHands.forEach{Text("✋  $it")}}
-    people.forEach{p->Row(verticalAlignment=Alignment.CenterVertically){
-     Text(p.name?:p.identity?.value?:"Participant",Modifier.weight(1f),maxLines=1)
-     if(isTeacher&&p.identity!=room.localParticipant.identity)TextButton(onClick={val id=p.identity?.value?:return@TextButton;lifecycleScope.launch(Dispatchers.IO){try{grant(id);withContext(Dispatchers.Main){room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",id).put("allow",true).toString().toByteArray());status="Invitation sent"}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?: "Could not invite participant"}}}}){Text("Invite to participate")}
-    }}
-   }},
-   confirmButton={TextButton(onClick={showPeople=false}){Text("Close")}}
-  )
+  if(showPeople)Dialog(onDismissRequest={showPeople=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
+   Column(Modifier.fillMaxSize().background(Color(0xFF0C101B)).padding(16.dp)){
+    Row(Modifier.fillMaxWidth().padding(bottom=14.dp),verticalAlignment=Alignment.CenterVertically){
+     Column(Modifier.weight(1f)){Text("Participants · ${people.size}",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge);Text("Everyone in this live classroom",color=MUTED,style=MaterialTheme.typography.bodySmall)}
+     TextButton(onClick={showPeople=false}){Text("✕",color=Color.White)}
+    }
+    Row(Modifier.fillMaxWidth().padding(bottom=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     Button(onClick={showPeople=true},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=ACCENT)){Text("People")}
+     OutlinedButton(onClick={showPeople=false;showChat=true},modifier=Modifier.weight(1f)){Text("Chat",color=Color.White)}
+    }
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
+     people.forEach{person->
+      val identity=person.identity?.value.orEmpty()
+      val name=person.name?:identity.ifBlank{"Participant"}
+      val raised=raisedHands.contains(identity)||raisedHands.contains(name)
+      Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF151C2B)).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+       Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF38206E)),contentAlignment=Alignment.Center){Text(name.take(1).uppercase(),color=Color.White,fontWeight=FontWeight.Bold)}
+       Column(Modifier.weight(1f)){Text(name,color=Color.White,fontWeight=FontWeight.SemiBold);Text(if(identity==room.localParticipant.identity?.value)"You" else "Participant",color=MUTED,style=MaterialTheme.typography.labelSmall)}
+       if(raised)Text("✋ Hand",color=Color(0xFFC8F169),style=MaterialTheme.typography.labelSmall)
+       if(isTeacher&&identity.isNotBlank()&&identity!=room.localParticipant.identity?.value){
+        TextButton(onClick={lifecycleScope.launch(Dispatchers.IO){try{grant(identity);withContext(Dispatchers.Main){room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",identity).put("allow",true).toString().toByteArray());status="Invitation sent"}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?: "Could not invite participant"}}}}){Text("Invite",color=Color(0xFFC8F169))}
+       }
+      }
+     }
+     if(people.isEmpty())Text("Participants will appear here.",color=MUTED)
+    }
+   }
+  }
   if(latestReaction=="Choose a reaction"){
    AlertDialog(
     onDismissRequest={latestReaction=""},
@@ -343,30 +359,31 @@ class ClassroomActivity:AppCompatActivity(){
     confirmButton={TextButton(onClick={latestReaction=""}){Text("Close")}}
    )
   }
-  if(showChat)AlertDialog(
-   onDismissRequest={showChat=false},
-   title={Text("Classroom chat")},
-   text={
-    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-     Column(Modifier.heightIn(max=220.dp).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
-      if(chatMessages.isEmpty())Text("No messages yet",color=MUTED)
-      chatMessages.takeLast(30).forEach{Text(it,color=Color.White,style=MaterialTheme.typography.bodySmall)}
+  if(showChat)Dialog(onDismissRequest={showChat=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
+   Column(Modifier.fillMaxSize().background(Color(0xFF0C101B)).padding(16.dp)){
+    Row(Modifier.fillMaxWidth().padding(bottom=14.dp),verticalAlignment=Alignment.CenterVertically){
+     Column(Modifier.weight(1f)){Text("Classroom chat",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge);Text("Messages for this lesson",color=MUTED,style=MaterialTheme.typography.bodySmall)}
+     TextButton(onClick={showChat=false}){Text("✕",color=Color.White)}
+    }
+    Row(Modifier.fillMaxWidth().padding(bottom=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     OutlinedButton(onClick={showChat=false;showPeople=true},modifier=Modifier.weight(1f)){Text("People",color=Color.White)}
+     Button(onClick={showChat=true},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=ACCENT)){Text("Chat")}
+    }
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+     if(chatMessages.isEmpty())Text("No messages yet. Ask a question or send a message to the teacher.",color=MUTED)
+     chatMessages.takeLast(50).forEach{message->Text(message,Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF151C2B)).padding(12.dp),color=Color.White)}
+    }
+    OutlinedTextField(value=draft,onValueChange={draft=it},modifier=Modifier.fillMaxWidth(),label={Text("Message")},maxLines=3)
+    Button(onClick={
+     val message=draft.trim()
+     if(message.isNotEmpty()){
+      chatMessages.add("You: $message")
+      lifecycleScope.launch{runCatching{room.localParticipant.publishData(JSONObject().put("type","livelearn-private-message").put("text",message).put("name",room.localParticipant.name).toString().toByteArray())}.onFailure{status="Message could not be sent"}}
      }
-     OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message")},singleLine=false)
-    }
-   },
-   confirmButton={TextButton(onClick={
-    val message=draft.trim()
-    if(message.isNotEmpty()){
-     chatMessages.add("You: $message")
-     lifecycleScope.launch{runCatching{room.localParticipant.publishData(JSONObject().put("type","livelearn-private-message").put("text",message).put("name",room.localParticipant.name).toString().toByteArray())}.onFailure{status="Message could not be sent"}}
-    }
-    draft="";showChat=false
-   }){Text("Send")}},
-   dismissButton={TextButton(onClick={showChat=false}){Text("Cancel")}}
-  )
- }
-
+     draft=""
+    },modifier=Modifier.fillMaxWidth().padding(top=8.dp),enabled=draft.isNotBlank(),colors=ButtonDefaults.buttonColors(containerColor=ACCENT)){Text("Send message")}
+   }
+  }
  @Composable private fun ClassroomControl(label:String,icon:String,active:Boolean,click:()->Unit){
   Column(
    Modifier.widthIn(min=66.dp).clip(RoundedCornerShape(13.dp))
