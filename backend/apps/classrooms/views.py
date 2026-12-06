@@ -279,13 +279,23 @@ class LessonMessagesView(APIView):
             | Q(kind=ClassroomMessage.Kind.PRIVATE, sender=request.user)
             | Q(kind=ClassroomMessage.Kind.PRIVATE, recipient=request.user)
         )
+        control_prefix = "__LIVELEARN_CLASSROOM_CONTROL__:"
+        latest_control = lesson.classroom_messages.filter(
+            kind=ClassroomMessage.Kind.ANNOUNCEMENT,
+            text__startswith=control_prefix,
+        ).order_by("-created_at").first()
+        conversation_enabled = not latest_control or latest_control.text.endswith(":enabled")
         latest = list(
             lesson.classroom_messages.filter(visible)
+            .exclude(kind=ClassroomMessage.Kind.ANNOUNCEMENT, text__startswith=control_prefix)
             .select_related("sender", "recipient", "lesson")
             .order_by("-created_at")[:200]
         )
         latest.reverse()
-        return Response({"messages": [self._serialize(item, request.user) for item in latest]})
+        return Response({
+            "messages": [self._serialize(item, request.user) for item in latest],
+            "conversation_enabled": conversation_enabled,
+        })
 
     def post(self, request, lesson_id):
         lesson = self._lesson(lesson_id)
@@ -293,6 +303,30 @@ class LessonMessagesView(APIView):
             return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
         if not self._is_member(lesson, request.user):
             raise PermissionDenied("Join this lesson before sending a message.")
+        is_teacher = request.user.pk == lesson.teacher_id or request.user.is_staff
+        if request.data.get("action") == "set_conversations":
+            if not is_teacher:
+                raise PermissionDenied("Only the teacher can enable or disable conversations.")
+            enabled = request.data.get("enabled")
+            if not isinstance(enabled, bool):
+                return Response({"detail": "Choose whether conversations should be enabled."}, status=status.HTTP_400_BAD_REQUEST)
+            marker = "__LIVELEARN_CLASSROOM_CONTROL__:" + ("enabled" if enabled else "disabled")
+            ClassroomMessage.objects.create(
+                lesson=lesson, sender=request.user, kind=ClassroomMessage.Kind.ANNOUNCEMENT, text=marker
+            )
+            try:
+                meeting = getattr(lesson, "meeting", None)
+                if meeting:
+                    send_livekit_data(meeting, {"type": "classroom_conversations", "enabled": enabled, "lesson_id": str(lesson.id)})
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception("Could not broadcast classroom conversation setting")
+            return Response({"conversation_enabled": enabled})
+        latest_control = lesson.classroom_messages.filter(
+            kind=ClassroomMessage.Kind.ANNOUNCEMENT,
+            text__startswith="__LIVELEARN_CLASSROOM_CONTROL__:",
+        ).order_by("-created_at").first()
+        conversation_enabled = not latest_control or latest_control.text.endswith(":enabled")
         text = str(request.data.get("text", "")).strip()
         if not text:
             return Response({"detail": "Write a message first."}, status=status.HTTP_400_BAD_REQUEST)
@@ -302,7 +336,8 @@ class LessonMessagesView(APIView):
         if kind not in ClassroomMessage.Kind.values:
             return Response({"detail": "Choose a valid message type."}, status=status.HTTP_400_BAD_REQUEST)
 
-        is_teacher = request.user.pk == lesson.teacher_id or request.user.is_staff
+        if not conversation_enabled and not is_teacher:
+            raise PermissionDenied("The teacher has temporarily disabled classroom conversations.")
         if kind == ClassroomMessage.Kind.ANNOUNCEMENT and not is_teacher:
             raise PermissionDenied("Only the teacher can send classroom announcements.")
 
