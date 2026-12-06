@@ -149,7 +149,11 @@ class ClassroomActivity:AppCompatActivity(){
      "sciencehub-speaking-permission"->if(packet.optString("identity")==room.localParticipant.identity?.value){
       invited=packet.optBoolean("allow");speakingAllowed=invited
       status=if(invited)"Teacher invited you to participate" else "Speaking turn ended"
-      if(!invited){runCatching{media.setMicrophoneEnabled(false)};mic=false}
+      if(!invited){
+       runCatching{media.setMicrophoneEnabled(false)}
+       runCatching{media.setScreenShareEnabled(false)}
+       mic=false;sharing=false
+      }
      }
      "livelearn-hand-raise"->if(isTeacher&&packet.optBoolean("raised")){
       val who=packet.optString("name").ifBlank{packet.optString("identity").ifBlank{"A student"}}
@@ -259,7 +263,7 @@ class ClassroomActivity:AppCompatActivity(){
 
     if(!isTeacher&&invited)Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp).background(Color(0xFF14382B),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
      Text("Teacher invited you to participate",Modifier.weight(1f),color=Color.White)
-     Button(onClick={askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{media.setMicrophoneEnabled(true);mic=true;invited=false;status="You joined the discussion. Turn on your camera when ready."}catch(e:Exception){status=e.message?: "Microphone error"}}}}){Text("Accept")}
+     Button(onClick={askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{media.setMicrophoneEnabled(true);mic=true;status="You are invited to participate. You can use audio and screen sharing."}catch(e:Exception){status=e.message?: "Microphone error"}}}}){Text("Accept")}
     }
 
     Row(
@@ -274,7 +278,9 @@ class ClassroomActivity:AppCompatActivity(){
       ClassroomControl("Mic","♩",mic){askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{media.setMicrophoneEnabled(!mic);mic=!mic}}}
       ClassroomControl(if(cam)"Stop video" else "Camera","▣",cam){askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}}
       ClassroomControl(if(sharing)"Stop share" else "Share","▤",sharing){
-       if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="You are sharing your screen"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
+       if(!invited||!speakingAllowed)status="Wait for the teacher's invitation before sharing your screen"
+       else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false}
+       else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="You are sharing your screen"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
       }
      }else{
       ClassroomControl("Mic","♩",mic){
@@ -302,7 +308,7 @@ class ClassroomActivity:AppCompatActivity(){
     if(isTeacher&&raisedHands.isNotEmpty()){Text("Raised hands",fontWeight=FontWeight.Bold);raisedHands.forEach{Text("✋  $it")}}
     people.forEach{p->Row(verticalAlignment=Alignment.CenterVertically){
      Text(p.name?:p.identity?.value?:"Participant",Modifier.weight(1f),maxLines=1)
-     if(isTeacher&&p.identity!=room.localParticipant.identity)TextButton(onClick={val id=p.identity?.value?:return@TextButton;lifecycleScope.launch(Dispatchers.IO){try{grant(id);withContext(Dispatchers.Main){room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",id).put("allow",true).toString().toByteArray());status="Invitation sent"}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?: "Could not invite participant"}}}}){Text("Allow audio")}
+     if(isTeacher&&p.identity!=room.localParticipant.identity)TextButton(onClick={val id=p.identity?.value?:return@TextButton;lifecycleScope.launch(Dispatchers.IO){try{grant(id);withContext(Dispatchers.Main){room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",id).put("allow",true).toString().toByteArray());status="Invitation sent"}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?: "Could not invite participant"}}}}){Text("Invite to participate")}
     }}
    }},
    confirmButton={TextButton(onClick={showPeople=false}){Text("Close")}}
