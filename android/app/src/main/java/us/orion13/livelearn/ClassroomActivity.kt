@@ -384,6 +384,7 @@ class ClassroomActivity:AppCompatActivity(){
     },modifier=Modifier.fillMaxWidth().padding(top=8.dp),enabled=draft.isNotBlank(),colors=ButtonDefaults.buttonColors(containerColor=ACCENT)){Text("Send message")}
    }
   }
+  }
  @Composable private fun ClassroomControl(label:String,icon:String,active:Boolean,click:()->Unit){
   Column(
    Modifier.widthIn(min=52.dp).height(50.dp).clip(RoundedCornerShape(10.dp))
