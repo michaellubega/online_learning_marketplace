@@ -32,13 +32,13 @@ import io.livekit.android.compose.state.rememberTracks
 import io.livekit.android.compose.ui.VideoTrackView
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.room.Room
-import io.livekit.android.room.datatrack.DataPublishReliability
+import io.livekit.android.room.track.DataPublishReliability
 import io.livekit.android.room.track.Track
 import io.livekit.android.room.track.screencapture.ScreenCaptureParams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.collect
+import io.livekit.android.events.collect
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -129,11 +129,11 @@ class ClassroomActivity:AppCompatActivity(){
    }
    if(!isTeacher&&invited)Row(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF342653),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
     Text("Teacher invited you to participate",Modifier.weight(1f),color=Color.White)
-    Button(onClick={askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{mic=media.setMicrophoneEnabled(true);invited=false;status="You joined the discussion. Turn on your camera when ready."}catch(e:Exception){status=e.message?:"Microphone error"}}}}){Text("Accept")}
+    Button(onClick={askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{media.setMicrophoneEnabled(true);mic=true;invited=false;status="You joined the discussion. Turn on your camera when ready."}catch(e:Exception){status=e.message?:"Microphone error"}}}}){Text("Accept")}
    }
    Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.SpaceEvenly){
-    ButtonControl(if(mic)"Mic on" else "Mic off",mic){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{mic=media.setMicrophoneEnabled(!mic)}}}
-    ButtonControl(if(cam)"Cam on" else "Cam off",cam){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{cam=media.setCameraEnabled(!cam)}}}
+    ButtonControl(if(mic)"Mic on" else "Mic off",mic){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{media.setMicrophoneEnabled(!mic);mic=!mic}}}
+    ButtonControl(if(cam)"Cam on" else "Cam off",cam){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}}
     ButtonControl(if(sharing)"Stop" else "Share",sharing){if(!isTeacher&&!speakingAllowed)status="Wait for the teacher to grant participation first" else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true}catch(e:Exception){status=e.message?:"Screen sharing failed"}}}}
     ButtonControl(if(hand)"Hand down" else "Raise hand",hand){hand=!hand;lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-hand-raise").put("raised",hand).toString().toByteArray(),DataPublishReliability.RELIABLE)}}
     ButtonControl("Chat",false){showChat=true}
