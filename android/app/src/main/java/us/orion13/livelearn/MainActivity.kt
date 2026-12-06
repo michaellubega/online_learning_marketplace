@@ -40,6 +40,7 @@ class MainActivity : AppCompatActivity() {
     private var account by mutableStateOf(JSONObject())
     private var lessons by mutableStateOf(JSONArray())
     private var subjects by mutableStateOf(JSONArray())
+    private var learners by mutableStateOf(JSONArray())
     private var busy by mutableStateOf(false)
     private var creating by mutableStateOf(false)
     private var notice by mutableStateOf("")
@@ -82,6 +83,7 @@ class MainActivity : AppCompatActivity() {
                 account = account,
                 lessons = lessons,
                 subjects = subjects,
+                learners = learners,
                 saving = busy,
                 creating = creating,
                 onTab = { tab = it },
@@ -141,7 +143,7 @@ class MainActivity : AppCompatActivity() {
         screen = Screen.Boot
         call("GET", "/auth/me/", null, true) { data ->
             account = data
-            if (isTeacher()) loadSubjects()
+            if (isTeacher()) { loadSubjects(); loadLearners() }
             call("GET", "/classrooms/lessons/", null, true, showError = false, onError = {
                 lessons = JSONArray()
                 tab = "Home"
@@ -151,6 +153,12 @@ class MainActivity : AppCompatActivity() {
                 tab = "Home"
                 screen = Screen.App
             }
+        }
+    }
+
+    private fun loadLearners() {
+        call("GET", "/lecturers/learners/available/", null, true, showError = false) { data ->
+            learners = data.optJSONArray("learners") ?: JSONArray()
         }
     }
 
@@ -334,6 +342,7 @@ class MainActivity : AppCompatActivity() {
         account = JSONObject()
         lessons = JSONArray()
         subjects = JSONArray()
+        learners = JSONArray()
         busy = false
         creating = false
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply()
