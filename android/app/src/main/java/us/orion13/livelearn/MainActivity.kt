@@ -135,7 +135,7 @@ class MainActivity : AppCompatActivity() {
         when(which) { "Home" -> home(page); "Classes" -> lessonList(page, false); "Live" -> lessonList(page, true); "Profile" -> profile(page) }
         scroll.addView(page); root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setBackgroundColor(Color.WHITE); elevation = 12f }
-        listOf("Home", "Classes", "Live", "Profile").forEach { name ->
+        listOf("Home", "Classes", "Timetable", "Live", "Profile").forEach { name ->
             val item = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(3, 10, 3, 10); setOnClickListener { showTab(name) } }
             item.addView(label(when(name) { "Home" -> "⌂"; "Classes" -> "▤"; "Live" -> "◉"; else -> "◎" }, 20f, if (name == which) purple else muted, true))
             item.addView(label(name, 10f, if (name == which) purple else muted, name == which))
@@ -160,7 +160,7 @@ class MainActivity : AppCompatActivity() {
         else for (i in 0 until minOf(3, lessons.length)) page.addView(lessonCard(lessons.optJSONObject(i) ?: JSONObject()), full().apply { topMargin = 8 })
     }
 
-    private fun lessonList(page: LinearLayout, liveOnly: Boolean) {
+    private fun timetable(page: LinearLayout) {\n        page.addView(label("Your scheduled learning sessions, all in one place.", 14f, muted).apply { setPadding(0, 0, 0, 14) })\n        if (lessons.length == 0) page.addView(tile("Your timetable is clear", "Scheduled lessons will appear here.") {})\n        else for (i in 0 until lessons.length) page.addView(lessonCard(lessons.optJSONObject(i) ?: JSONObject()), full().apply { topMargin = 9 })\n    }\n\n    private fun lessonList(page: LinearLayout, liveOnly: Boolean) {
         page.addView(label(if (liveOnly) "Join a classroom currently in session." else "Browse your available learning sessions.", 14f, muted).apply { setPadding(0, 0, 0, 14) })
         var shown = 0
         for (i in 0 until lessons.length) {
