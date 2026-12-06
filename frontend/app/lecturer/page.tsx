@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SiteHeader from "@/components/site-header";
@@ -10,7 +10,6 @@ import { apiRequest, clearTokens, getAccessToken } from "@/lib/api";
 type User = { id: string; role: string; first_name: string; last_name: string; email: string };
 type Subject = { id: string; name: string; code: string; assigned_teacher: { id: string; name: string } | null };
 type Lesson = { id: string; title: string; subject_name: string | null; is_general_meeting: boolean; starts_at: string; duration_minutes: number; is_free: boolean; status: string };
-type Learner = { id: string; first_name: string; last_name: string; email: string; display_name: string };
 
 function getLatestAvailableLesson(items: Lesson[]) {
   return items
@@ -29,9 +28,7 @@ export default function LecturerWorkspacePage() {
   const [user, setUser] = useState<User | null>(null);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [lessons, setLessons] = useState<Lesson[]>([]);
-  const [learners, setLearners] = useState<Learner[]>([]);
   const [message, setMessage] = useState("Loading teacher workspace…");
-  const [search, setSearch] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [lessonType, setLessonType] = useState<"subject" | "general">("subject");
   const [duration, setDuration] = useState(60);
@@ -42,15 +39,13 @@ export default function LecturerWorkspacePage() {
     const current = await apiRequest<User>("/auth/me/", {}, true);
     if (current.role !== "lecturer") throw new Error("This workspace is available to approved teachers only.");
     setUser(current);
-    const [allSubjects, lessonData, learnerData] = await Promise.all([
+    const [allSubjects, lessonData] = await Promise.all([
       apiRequest<Subject[]>("/classrooms/subjects/", {}, true),
       apiRequest<Lesson[]>("/classrooms/lessons/", {}, true),
-      apiRequest<{count:number; learners:Learner[]}>("/lecturers/learners/available/", {}, true),
     ]);
     // Teachers may teach any active subject; no administrator assignment is required.
     setSubjects(allSubjects);
     setLessons(getLatestAvailableLesson(lessonData));
-    setLearners(learnerData.learners);
     setSubjectId(previous => allSubjects.some(item => item.id === previous) ? previous : allSubjects[0]?.id || "");
     setMessage("");
   }
@@ -77,10 +72,6 @@ export default function LecturerWorkspacePage() {
     const timer = window.setInterval(refreshLessons, 10_000);
     return () => window.clearInterval(timer);
   }, [user]);
-
-  const filtered = useMemo(() => learners.filter(learner =>
-    [learner.display_name, learner.email].join(" ").toLowerCase().includes(search.toLowerCase())
-  ), [learners, search]);
 
   async function startLesson(event: React.FormEvent) {
     event.preventDefault();
@@ -159,17 +150,7 @@ export default function LecturerWorkspacePage() {
         </article>)}</div> : <p className="muted">No active lesson. Start a new lesson above to open your classroom.</p>}
       </section>
 
-      <section className="panel">
-        <div style={{display:"flex",justifyContent:"space-between",gap:14,alignItems:"center",flexWrap:"wrap",marginBottom:18}}>
-          <div><div className="page-kicker">LEARNER DIRECTORY</div><h2 style={{margin:"6px 0"}}>Available learners ({learners.length})</h2></div>
-          <input aria-label="Search learners" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search by name or email" style={{maxWidth:320,width:"100%"}}/>
-        </div>
-        {filtered.length ? <div style={{display:"grid",gap:10}}>{filtered.map(learner=><article key={learner.id} style={{display:"flex",alignItems:"center",gap:14,padding:14,border:"1px solid #e3e7ef",borderRadius:12}}>
-          <div className="avatar">{(learner.first_name || learner.email).slice(0,1).toUpperCase()}</div>
-          <div style={{minWidth:0}}><strong>{learner.display_name}</strong><div className="muted">{learner.email}</div></div>
-          <span className="status-pill" style={{marginLeft:"auto"}}>Active account</span>
-        </article>)}</div> : <p className="muted">{search ? "No learners match your search." : "No active learner accounts are available yet."}</p>}
-      </section>
+>
     </>}
   </main><SiteFooter/></>;
 }
