@@ -100,11 +100,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         val brandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val mark = TextView(this).apply {
-            text = "▶"; textSize = 25f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(23, 16, 68), Color.rgb(23, 16, 68))
+        val mark = ImageView(this).apply {
+            setImageResource(R.drawable.livelearn_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "LiveLearn logo"
         }
-        brandRow.addView(mark, LinearLayout.LayoutParams(52, 52))
+        brandRow.addView(mark, LinearLayout.LayoutParams(56, 56))
         val brandText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 0, 0, 0) }
         brandText.addView(label("LiveLearn", 19f, ink, true))
         brandText.addView(label("LEARN • CONNECT • GROW", 9f, muted, true))
