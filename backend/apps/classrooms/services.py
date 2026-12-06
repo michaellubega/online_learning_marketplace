@@ -114,13 +114,42 @@ def set_livekit_participant_publish_permission(meeting, identity, can_publish):
 
 
 def end_livekit_room(room_name):
-    """Delete a LiveKit room so connected participants are disconnected."""
+    """Delete a LiveKit room, falling back to removing each participant."""
     async def _end():
         websocket_url, key, secret = _livekit_credentials()
-        server_api_url = websocket_url.replace("wss://", "https://", 1).replace("ws://", "http://", 1)
+        server_api_url = websocket_url.rstrip("/").replace("wss://", "https://", 1).replace("ws://", "http://", 1)
         client = api.LiveKitAPI(server_api_url, key, secret)
         try:
-            await client.room.delete_room(api.DeleteRoomRequest(room=room_name))
+            try:
+                await client.room.delete_room(api.DeleteRoomRequest(room=room_name))
+                return
+            except Exception as delete_error:
+                # Some provider states reject delete_room even though participant
+                # removal remains available (for example, an already-closing room).
+                try:
+                    response = await client.room.list_participants(
+                        api.ListParticipantsRequest(room=room_name)
+                    )
+                except Exception:
+                    raise delete_error
+                remaining = list(getattr(response, "participants", []) or [])
+                if not remaining:
+                    return
+                failures = []
+                for participant in remaining:
+                    try:
+                        await client.room.remove_participant(
+                            api.RoomParticipantIdentity(
+                                room=room_name,
+                                identity=participant.identity,
+                            )
+                        )
+                    except Exception as exc:
+                        failures.append(exc)
+                if failures:
+                    raise RuntimeError(
+                        f"Could not disconnect {len(failures)} participant(s) from the live room."
+                    ) from failures[0]
         finally:
             await client.aclose()
     asyncio.run(_end())
