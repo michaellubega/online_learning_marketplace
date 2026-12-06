@@ -301,12 +301,32 @@ class ClassroomActivity:AppCompatActivity(){
    }},
    confirmButton={TextButton(onClick={showPeople=false}){Text("Close")}}
   )
-  if(latestReaction=="Choose a reaction")AlertDialog(
-   onDismissRequest={latestReaction=""},
-   title={Text("Send a reaction")},
-   text={Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("👏","👍","❤️","😂","🎉").forEach{emoji->TextButton(onClick={lifecycleScope.launch{runCatching{room.localParticipant.publishData(JSONObject().put("type","livelearn-reaction").put("reaction",emoji).put("name",room.localParticipant.name).toString().toByteArray());status="Reaction sent"};latestReaction=""}){Text(emoji,style=MaterialTheme.typography.headlineMedium)}}}},
-   confirmButton={TextButton(onClick={latestReaction=""}){Text("Close")}}
-  )
+  if(latestReaction=="Choose a reaction"){
+   AlertDialog(
+    onDismissRequest={latestReaction=""},
+    title={Text("Send a reaction")},
+    text={
+     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+      listOf("👏","👍","❤️","😂","🎉").forEach{emoji->
+       TextButton(onClick={
+        lifecycleScope.launch{
+         runCatching{
+          room.localParticipant.publishData(
+           JSONObject().put("type","livelearn-reaction").put("reaction",emoji).put("name",room.localParticipant.name).toString().toByteArray()
+          )
+          status="Reaction sent"
+         }
+         latestReaction=""
+        }
+       }){
+        Text(emoji,style=MaterialTheme.typography.headlineMedium)
+       }
+      }
+     }
+    },
+    confirmButton={TextButton(onClick={latestReaction=""}){Text("Close")}}
+   )
+  }
   if(showChat)AlertDialog(
    onDismissRequest={showChat=false},
    title={Text("Classroom chat")},
