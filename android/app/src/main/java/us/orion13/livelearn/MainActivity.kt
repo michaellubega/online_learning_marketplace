@@ -115,7 +115,7 @@ class MainActivity : AppCompatActivity() {
             account = data
             call("GET", "/classrooms/lessons/", null, true, false) { list ->
                 lessons = list.optJSONArray("results") ?: list.optJSONArray("lessons") ?: JSONArray()
-                if (lessons.length() == 0 && list.has("0")) lessons = JSONArray()
+                if (lessons.length()() == 0 && list.has("0")) lessons = JSONArray()
                 showTab("Home")
             }
         }
@@ -156,20 +156,20 @@ class MainActivity : AppCompatActivity() {
         val entries = if (role == "ADMIN") listOf("Administration" to "Manage teachers and platform users", "Profile" to "Update your account") else if (role == "LECTURER" || role == "TEACHER") listOf("Classes" to "Manage your learning sessions", "Live" to "Join active classrooms", "Profile" to "Update your account") else listOf("Classes" to "Explore lessons and learning resources", "Live" to "Join active classrooms", "Profile" to "Manage your account")
         entries.forEach { (title, desc) -> page.addView(tile(title, desc) { if (title == "Administration") toast("Administrator tools are being prepared for the native app.") else showTab(title) }, full().apply { topMargin = 10 }) }
         page.addView(label("RECENT LESSONS", 11f, muted, true).apply { setPadding(0, 24, 0, 8) })
-        if (lessons.length == 0) page.addView(tile("No lessons available yet", "New classes will appear here when scheduled.") {})
-        else for (i in 0 until minOf(3, lessons.length)) page.addView(lessonCard(lessons.optJSONObject(i) ?: JSONObject()), full().apply { topMargin = 8 })
+        if (lessons.length() == 0) page.addView(tile("No lessons available yet", "New classes will appear here when scheduled.") {})
+        else for (i in 0 until minOf(3, lessons.length())) page.addView(lessonCard(lessons.optJSONObject(i) ?: JSONObject()), full().apply { topMargin = 8 })
     }
 
     private fun timetable(page: LinearLayout) {
         page.addView(label("Your scheduled learning sessions, all in one place.", 14f, muted).apply { setPadding(0, 0, 0, 14) })
-        if (lessons.length == 0) page.addView(tile("Your timetable is clear", "Scheduled lessons will appear here.") {})
-        else for (i in 0 until lessons.length) page.addView(lessonCard(lessons.optJSONObject(i) ?: JSONObject()), full().apply { topMargin = 9 })
+        if (lessons.length() == 0) page.addView(tile("Your timetable is clear", "Scheduled lessons will appear here.") {})
+        else for (i in 0 until lessons.length()) page.addView(lessonCard(lessons.optJSONObject(i) ?: JSONObject()), full().apply { topMargin = 9 })
     }
 
     private fun lessonList(page: LinearLayout, liveOnly: Boolean) {
         page.addView(label(if (liveOnly) "Join a classroom currently in session." else "Browse your available learning sessions.", 14f, muted).apply { setPadding(0, 0, 0, 14) })
         var shown = 0
-        for (i in 0 until lessons.length) {
+        for (i in 0 until lessons.length()) {
             val lesson = lessons.optJSONObject(i) ?: continue
             val status = lesson.optString("status").lowercase()
             val active = status in listOf("live", "ongoing", "active")
