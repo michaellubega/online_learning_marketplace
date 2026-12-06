@@ -119,6 +119,7 @@ class ClassroomActivity:AppCompatActivity(){
   var showPeople by remember{mutableStateOf(false)};var showChat by remember{mutableStateOf(false)}
   val authorizedParticipants=remember{mutableStateListOf<String>()}
   var draft by remember{mutableStateOf("")};var status by remember{mutableStateOf("Connected")}
+  var chatMessages by remember{mutableStateOf(listOf<JSONObject>())};var chatBusy by remember{mutableStateOf(false)}
   val isTeacher=role=="teacher"
   LaunchedEffect(room){room.events.collect{e->if(e is RoomEvent.DataReceived)runCatching{
    val p=JSONObject(e.data.toString(Charsets.UTF_8))
@@ -161,9 +162,17 @@ class ClassroomActivity:AppCompatActivity(){
    }
   }
   if(showPeople)AlertDialog(onDismissRequest={showPeople=false},title={Text("Participants · "+people.size)},text={Column{people.forEach{p->Row(verticalAlignment=Alignment.CenterVertically){Text(p.name?:p.identity?.value?:"Participant",Modifier.weight(1f));if(isTeacher&&p.identity!=room.localParticipant.identity)TextButton(onClick={val id=p.identity?.value?:return@TextButton;val allow=!authorizedParticipants.contains(id);lifecycleScope.launch(Dispatchers.IO){try{grant(id,allow);withContext(Dispatchers.Main){if(allow){if(!authorizedParticipants.contains(id))authorizedParticipants.add(id)}else authorizedParticipants.remove(id);room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",id).put("allow",allow).toString().toByteArray());status=if(allow)"Invitation sent" else "Participation permission revoked"}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?:"Could not update participant permission"}}}}){Text(if(authorizedParticipants.contains(p.identity?.value))"Revoke" else "Invite")}}}}},confirmButton={TextButton(onClick={showPeople=false}){Text("Close")}})
-  if(showChat)AlertDialog(onDismissRequest={showChat=false},title={Text("Classroom message")},text={OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message")})},confirmButton={TextButton(onClick={val s=draft.trim();if(s.isNotEmpty())lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-private-message").put("text",s).toString().toByteArray(),)};draft="";showChat=false}){Text("Send")}},dismissButton={TextButton(onClick={showChat=false}){Text("Cancel")}})
+  if(showChat)AlertDialog(onDismissRequest={showChat=false},title={Text("Classroom chat")},text={Column(Modifier.heightIn(min=180.dp,max=420.dp)){LazyColumn(Modifier.weight(1f,true)){items(chatMessages){m->Column(Modifier.fillMaxWidth().padding(vertical=5.dp)){Text(m.optString("sender_name","Participant"),color=Color(0xFFC8F169),style=MaterialTheme.typography.labelSmall);Text(m.optString("text"),color=Color.White);Text(m.optString("created_at"),color=MUTED,style=MaterialTheme.typography.labelSmall)}}};OutlinedTextField(value=draft,onValueChange={draft=it},modifier=Modifier.fillMaxWidth(),label={Text("Message everyone")},enabled=!chatBusy)}},confirmButton={TextButton(enabled=!chatBusy,onClick={val s=draft.trim();if(s.isNotEmpty()){chatBusy=true;lifecycleScope.launch(Dispatchers.IO){try{chatRequest("POST",JSONObject().put("text",s).put("kind","public"));val result=chatRequest("GET");val arr=result.optJSONArray("messages")?:JSONArray();val list=(0 until arr.length()).map{arr.getJSONObject(it)};withContext(Dispatchers.Main){chatMessages=list;draft="";chatBusy=false}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?:"Message could not be sent";chatBusy=false}}}}}){Text(if(chatBusy)"Sending…" else "Send")}},dismissButton={TextButton(onClick={showChat=false}){Text("Close")}})
  }
  @Composable private fun ButtonControl(label:String,active:Boolean,click:()->Unit){Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.clickable(onClick=click).padding(horizontal=2.dp)){Box(Modifier.size(44.dp).background(if(active)ACCENT else CARD,CircleShape),contentAlignment=Alignment.Center){Text(label.take(1),color=Color.White,fontWeight=FontWeight.Bold)};Text(label,color=MUTED,style=MaterialTheme.typography.labelSmall)}}
+ private fun chatRequest(method:String,body:JSONObject?=null):JSONObject{
+  val c=URL("$API/classrooms/lessons/$lessonId/messages/").openConnection() as HttpURLConnection
+  c.requestMethod=method;c.connectTimeout=10000;c.readTimeout=15000;c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Accept","application/json")
+  if(body!=null){c.setRequestProperty("Content-Type","application/json");c.doOutput=true;c.outputStream.use{it.write(body.toString().toByteArray())}}
+  val code=c.responseCode;val stream=if(code in 200..299)c.inputStream else c.errorStream;val raw=stream.bufferedReader().use{it.readText()};c.disconnect()
+  if(code !in 200..299)error(runCatching{JSONObject(raw).optString("detail")}.getOrNull().orEmpty().ifBlank{"Chat request failed ($code)"})
+  return JSONObject(raw)
+ }
  private fun grant(identity:String,allow:Boolean){
   val c=URL("$API/classrooms/lessons/$lessonId/participants/speaking-permission/").openConnection() as HttpURLConnection
   c.requestMethod="POST";c.connectTimeout=10000;c.readTimeout=15000;c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Content-Type","application/json");c.doOutput=true
