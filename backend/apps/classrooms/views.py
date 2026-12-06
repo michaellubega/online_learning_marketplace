@@ -180,7 +180,9 @@ class LessonJoinTokenView(APIView):
         if now >= lesson.ends_at:
             _complete_expired_lessons()
             raise PermissionDenied("This lesson has ended. Its classroom link is no longer available.")
-        if not lesson.is_general_meeting and now < lesson.starts_at - timedelta(minutes=15):
+        # Teachers and staff must be able to open their own classroom early
+        # for setup. The 15-minute join window applies only to learners.
+        if not (is_teacher or user.is_staff) and not lesson.is_general_meeting and now < lesson.starts_at - timedelta(minutes=15):
             raise PermissionDenied("This classroom is not within its scheduled join window.")
         try:
             meeting = create_or_get_meeting(lesson)
