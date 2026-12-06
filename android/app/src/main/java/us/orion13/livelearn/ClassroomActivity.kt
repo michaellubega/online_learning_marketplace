@@ -94,14 +94,14 @@ class ClassroomActivity:AppCompatActivity(){
   val people by rememberParticipants()
   val media=rememberLocalMedia()
   var mic by remember{mutableStateOf(false)};var cam by remember{mutableStateOf(false)};var sharing by remember{mutableStateOf(false)}
-  var invited by remember{mutableStateOf(false)};var hand by remember{mutableStateOf(false)}
+  var invited by remember{mutableStateOf(false)};var speakingAllowed by remember{mutableStateOf(false)};var hand by remember{mutableStateOf(false)}
   var showPeople by remember{mutableStateOf(false)};var showChat by remember{mutableStateOf(false)}
   var draft by remember{mutableStateOf("")};var status by remember{mutableStateOf("Connected")}
   val isTeacher=role=="teacher"
   LaunchedEffect(room){room.events.collect{e->if(e is RoomEvent.DataReceived)runCatching{
    val p=JSONObject(e.data.toString(Charsets.UTF_8))
    if(p.optString("type")=="sciencehub-speaking-permission"&&p.optString("identity")==room.localParticipant.identity?.value){
-    invited=p.optBoolean("allow");status=if(invited)"Teacher invited you to participate" else "Speaking turn ended"
+    invited=p.optBoolean("allow");speakingAllowed=invited;status=if(invited)"Teacher invited you to participate" else "Speaking turn ended"
     if(!invited){runCatching{media.setMicrophoneEnabled(false)};runCatching{media.setCameraEnabled(false)};mic=false;cam=false}
    }
   }}}
@@ -131,7 +131,7 @@ class ClassroomActivity:AppCompatActivity(){
    Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.SpaceEvenly){
     ButtonControl(if(mic)"Mic on" else "Mic off",mic){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia{lifecycleScope.launch{mic=media.setMicrophoneEnabled(!mic)}}}
     ButtonControl(if(cam)"Cam on" else "Cam off",cam){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia{lifecycleScope.launch{cam=media.setCameraEnabled(!cam)}}}
-    ButtonControl(if(sharing)"Stop" else "Share",sharing){if(!isTeacher)status="Screen sharing is available to teachers" else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true}catch(e:Exception){status=e.message?:"Screen sharing failed"}}}}
+    ButtonControl(if(sharing)"Stop" else "Share",sharing){if(!isTeacher&&!speakingAllowed)status="Wait for the teacher to grant participation first" else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true}catch(e:Exception){status=e.message?:"Screen sharing failed"}}}}
     ButtonControl(if(hand)"Hand down" else "Raise hand",hand){hand=!hand;lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-hand-raise").put("raised",hand).toString().toByteArray(),DataPublishReliability.RELIABLE)}}
     ButtonControl("Chat",false){showChat=true}
    }
