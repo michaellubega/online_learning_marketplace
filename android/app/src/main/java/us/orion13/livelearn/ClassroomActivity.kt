@@ -34,6 +34,7 @@ import io.livekit.android.room.participant.VideoTrackPublishDefaults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 private const val LIVELEARN_URL = "https://learn.orion13.us/classroom/"
 private val TRUSTED_HOSTS = setOf("learn.orion13.us", "learning-marketplace-web-v2.onrender.com")
@@ -110,6 +111,13 @@ class ClassroomActivity : AppCompatActivity() {
             }
         }
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                val access = JSONObject.quote(intent.getStringExtra("access_token").orEmpty())
+                val refresh = JSONObject.quote(intent.getStringExtra("refresh_token").orEmpty())
+                view.evaluateJavascript("localStorage.setItem('olm_access', $access); localStorage.setItem('olm_refresh', $refresh); localStorage.setItem('olm_last_activity', String(Date.now()));", null)
+            }
+
             override fun onPageCommitVisible(view: WebView, url: String) {
                 super.onPageCommitVisible(view, url)
                 hideLoadingOverlay()
