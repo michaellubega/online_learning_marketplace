@@ -181,7 +181,6 @@ fun AppScreen(
                     )
                     else -> ProfileScreen(
                         account = account,
-                        hasSubscriptionAccess = hasSubscriptionAccess,
                         saving = saving,
                         onSave = onSaveProfile,
                         onSignOut = onSignOut
@@ -230,7 +229,6 @@ private fun HomeScreen(
             AppTopBar(
                 tab = "Home",
                 account = account,
-                        hasSubscriptionAccess = hasSubscriptionAccess,
                 onProfile = { onTab("Profile") }
             )
         }
@@ -633,7 +631,6 @@ private fun ClassesScreen(
             AppTopBar(
                 tab = "Classes",
                 account = account,
-                        hasSubscriptionAccess = hasSubscriptionAccess,
                 onProfile = { onTab("Profile") }
             )
         }
@@ -737,7 +734,6 @@ private fun TimetableScreen(
             AppTopBar(
                 tab = "Timetable",
                 account = account,
-                        hasSubscriptionAccess = hasSubscriptionAccess,
                 onProfile = { onTab("Profile") }
             )
         }
@@ -832,7 +828,6 @@ private fun LiveScreen(
             AppTopBar(
                 tab = "Live",
                 account = account,
-                        hasSubscriptionAccess = hasSubscriptionAccess,
                 onProfile = { onTab("Profile") }
             )
         }
