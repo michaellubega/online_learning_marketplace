@@ -115,7 +115,7 @@ class MainActivity : AppCompatActivity() {
             account = data
             call("GET", "/classrooms/lessons/", null, true, false) { list ->
                 lessons = list.optJSONArray("results") ?: list.optJSONArray("lessons") ?: JSONArray()
-                if (lessons.length()() == 0 && list.has("0")) lessons = JSONArray()
+                
                 showTab("Home")
             }
         }
