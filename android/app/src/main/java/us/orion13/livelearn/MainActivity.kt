@@ -285,8 +285,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun tile(title: String, detail: String, action: () -> Unit) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(16); background = rounded(Color.WHITE, Color.rgb(231, 227, 238)); isClickable = true; setOnClickListener { action() }
-        addView(label(title, 16f, ink, true)); addView(label(detail, 12f, muted).apply { setPadding(0, 5, 0, 0) })
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(14, 14, 14, 14)
+        background = rounded(Color.WHITE, line); isClickable = true; isFocusable = true; setOnClickListener { action() }
+        addView(TextView(this@MainActivity).apply { text = when(title) { "Classes" -> "▤"; "Timetable" -> "▦"; "Live" -> "◉"; "Profile" -> "○"; else -> "✦" }; textSize = 20f; gravity = Gravity.CENTER; setTextColor(purple); background = rounded(lavender, lavender); setPadding(11, 8, 11, 8) })
+        val text = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 0, 0, 0) }
+        text.addView(label(title, 15f, ink, true)); text.addView(label(detail, 11f, muted).apply { setPadding(0, 3, 0, 0) })
+        addView(text, LinearLayout.LayoutParams(0, -2, 1f)); addView(label("›", 23f, purple, true))
     }
 
     private fun openClassroom(route: String) {
