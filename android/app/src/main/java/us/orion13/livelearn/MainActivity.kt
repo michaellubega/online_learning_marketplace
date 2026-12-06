@@ -40,6 +40,7 @@ class MainActivity : AppCompatActivity() {
     private var account by mutableStateOf(JSONObject())
     private var lessons by mutableStateOf(JSONArray())
     private var subjects by mutableStateOf(JSONArray())
+    private var hasSubscriptionAccess by mutableStateOf(false)
     private var busy by mutableStateOf(false)
     private var creating by mutableStateOf(false)
     private var notice by mutableStateOf("")
@@ -57,7 +58,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (screen == Screen.App) refreshLessons()
+        if (screen == Screen.App) {
+            refreshLessons()
+            loadSubscriptionAccess()
+        }
     }
 
     @Composable
@@ -82,6 +86,7 @@ class MainActivity : AppCompatActivity() {
                 account = account,
                 lessons = lessons,
                 subjects = subjects,
+                hasSubscriptionAccess = hasSubscriptionAccess,
                 saving = busy,
                 creating = creating,
                 onTab = { tab = it },
@@ -141,6 +146,7 @@ class MainActivity : AppCompatActivity() {
         screen = Screen.Boot
         call("GET", "/auth/me/", null, true) { data ->
             account = data
+            loadSubscriptionAccess()
             if (isTeacher()) loadSubjects()
             call("GET", "/classrooms/lessons/", null, true, showError = false, onError = {
                 lessons = JSONArray()
@@ -151,6 +157,12 @@ class MainActivity : AppCompatActivity() {
                 tab = "Home"
                 screen = Screen.App
             }
+        }
+    }
+
+    private fun loadSubscriptionAccess() {
+        call("GET", "/payments/subscription/status/", null, true, showError = false) { data ->
+            hasSubscriptionAccess = data.optBoolean("has_access")
         }
     }
 
