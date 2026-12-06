@@ -182,7 +182,22 @@
 }
 
 .stageVideoCover {
-  object-fit: cover;
+  object-fit: cover !important;
+  object-position: center center;
+}
+
+/* LiveKit may attach the supplied class to the video element or its wrapper.
+   Cover both layouts so the teacher camera always fills the complete stage. */
+.stageVideoCover:global(video),
+.stageVideoCover :global(video) {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none;
+  max-height: none;
+  object-fit: cover !important;
+  object-position: center center;
 }
 
 .stagePlaceholder {
