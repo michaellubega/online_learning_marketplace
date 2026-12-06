@@ -1,306 +1,245 @@
 package us.orion13.livelearn
 
-import android.Manifest
-import android.app.Activity
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.media.projection.MediaProjectionManager
-import android.os.Bundle
-import android.webkit.PermissionRequest
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.Toast
-import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.TextView
-import android.widget.ProgressBar
-import android.view.Gravity
 import android.graphics.Color
-import androidx.activity.result.contract.ActivityResultContracts
+import android.graphics.Typeface
+import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
-import io.livekit.android.LiveKit
-import io.livekit.android.room.Room
-import io.livekit.android.room.track.screencapture.ScreenCaptureParams
-import io.livekit.android.room.track.LocalVideoTrackOptions
-import io.livekit.android.room.track.ScreenSharePresets
-import io.livekit.android.room.participant.VideoTrackPublishDefaults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
-private const val LIVELEARN_URL = "https://learn.orion13.us/mobile"
-private val TRUSTED_HOSTS = setOf("learn.orion13.us", "learning-marketplace-web-v2.onrender.com")
+private const val API = "https://learn.orion13.us/api/backend"
+private const val PREFS = "livelearn_session"
 
 class MainActivity : AppCompatActivity() {
-    private lateinit var webView: WebView
-    private lateinit var loadingOverlay: LinearLayout
-    private var pendingCapture: CaptureCredentials? = null
-    private var screenRoom: Room? = null
-    private var pendingWebPermission: PermissionRequest? = null
-    private var immersiveMode = false
-
-    private val screenCaptureLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val credentials = pendingCapture
-            pendingCapture = null
-            val data = result.data
-            if (result.resultCode != Activity.RESULT_OK || data == null || credentials == null) {
-                notifyWebScreenState(false, "Screen sharing was cancelled.")
-                return@registerForActivityResult
-            }
-            connectAndShare(credentials, data)
-        }
-
-    private val webPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-            val request = pendingWebPermission ?: return@registerForActivityResult
-            pendingWebPermission = null
-            val allowed = request.resources.filter { resource ->
-                when (resource) {
-                    PermissionRequest.RESOURCE_VIDEO_CAPTURE ->
-                        grants[Manifest.permission.CAMERA] == true ||
-                            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                    PermissionRequest.RESOURCE_AUDIO_CAPTURE ->
-                        grants[Manifest.permission.RECORD_AUDIO] == true ||
-                            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                    else -> false
-                }
-            }
-            if (allowed.isNotEmpty()) request.grant(allowed.toTypedArray()) else request.deny()
-        }
+    private val purple = Color.rgb(101, 48, 188)
+    private val ink = Color.rgb(35, 29, 48)
+    private val muted = Color.rgb(117, 111, 130)
+    private val bg = Color.rgb(247, 246, 250)
+    private lateinit var root: LinearLayout
+    private var token = ""
+    private var refresh = ""
+    private var account = JSONObject()
+    private var lessons = JSONArray()
+    private var tab = "Home"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        webView = WebView(this)
-        webView.setBackgroundColor(android.graphics.Color.rgb(20, 23, 30))
-        webView.settings.javaScriptEnabled = true
-        webView.settings.domStorageEnabled = true
-        webView.settings.databaseEnabled = true
-        webView.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-        webView.settings.loadsImagesAutomatically = true
-        webView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
-        webView.settings.mediaPlaybackRequiresUserGesture = false
-        webView.settings.allowFileAccess = false
-        webView.settings.allowContentAccess = false
-        webView.settings.javaScriptCanOpenWindowsAutomatically = false
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onPermissionRequest(request: PermissionRequest) {
-                runOnUiThread {
-                    val needed = mutableListOf<String>()
-                    if (request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) &&
-                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                        needed += Manifest.permission.CAMERA
-                    }
-                    if (request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE) &&
-                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                        needed += Manifest.permission.RECORD_AUDIO
-                    }
-                    if (needed.isEmpty()) request.grant(request.resources) else {
-                        pendingWebPermission = request
-                        webPermissionLauncher.launch(needed.distinct().toTypedArray())
-                    }
-                }
-            }
-        }
-        webView.webViewClient = object : WebViewClient() {
-            override fun onPageCommitVisible(view: WebView, url: String) {
-                super.onPageCommitVisible(view, url)
-                hideLoadingOverlay()
-            }
+        window.statusBarColor = bg
+        window.navigationBarColor = Color.WHITE
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        token = prefs.getString("access", "") ?: ""
+        refresh = prefs.getString("refresh", "") ?: ""
+        if (token.isBlank()) welcome() else loadAccount()
+    }
 
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val uri = request.url
-                if (uri.scheme == "https" && uri.host in TRUSTED_HOSTS) return false
-                return true
-            }
-        }
-        webView.addJavascriptInterface(NativeBridge(), "LiveLearnNative")
-
-        // Attach WebView immediately and show a lightweight native loading screen.
-        val root = FrameLayout(this)
-        root.setBackgroundColor(Color.rgb(20, 23, 30))
-        root.addView(webView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        loadingOverlay = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.rgb(20, 23, 30))
-            val title = TextView(this@MainActivity).apply { text = "LiveLearn"; textSize = 28f; setTextColor(Color.WHITE); gravity = Gravity.CENTER }
-            val subtitle = TextView(this@MainActivity).apply { text = "Preparing your classroom..."; textSize = 14f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER; setPadding(0, 10, 0, 22) }
-            addView(title)
-            addView(ProgressBar(this@MainActivity).apply { isIndeterminate = true })
-            addView(subtitle)
-        }
-        root.addView(loadingOverlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+    private fun shell(): LinearLayout {
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
         setContentView(root)
-        if (savedInstanceState == null) webView.loadUrl(LIVELEARN_URL) else {
-            val restored = webView.restoreState(savedInstanceState)
-            if (restored == null) webView.loadUrl(LIVELEARN_URL)
+        return root
+    }
+
+    private fun welcome(error: String = "") {
+        shell()
+        val s = ScrollView(this)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(26, 30, 26, 30); minimumHeight = resources.displayMetrics.heightPixels }
+        box.addView(label("L", 30f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setBackgroundColor(purple); setPadding(0, 12, 0, 12); layoutParams = LinearLayout.LayoutParams(58, 58) })
+        box.addView(label("LIVELEARN", 12f, purple, true).apply { setPadding(0, 34, 0, 8); letterSpacing = .18f })
+        box.addView(label("Your learning.\nOne focused space.", 34f, ink, true).apply { setPadding(0, 0, 0, 12) })
+        box.addView(label("Classes, teachers and learning tools — organised in one mobile experience.", 15f, muted).apply { setPadding(0, 0, 0, 26) })
+        if (error.isNotBlank()) box.addView(label(error, 13f, Color.RED).apply { setPadding(0, 0, 0, 12) })
+        box.addView(button("Sign in") { login() }, full().apply { bottomMargin = 12 })
+        box.addView(outline("Create account") { register() }, full())
+        s.addView(box); root.addView(s, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+    private fun login(error: String = "") {
+        authForm("Welcome back", "Sign in to your learning space.", listOf("Email address", "Password"), error, "Sign in") { values ->
+            call("POST", "/auth/token/", JSONObject().put("email", values[0]).put("password", values[1]), false) { data ->
+                token = data.optString("access"); refresh = data.optString("refresh")
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("access", token).putString("refresh", refresh).apply()
+                loadAccount()
+            }
         }
     }
 
-    private fun hideLoadingOverlay() {
-        runOnUiThread { if (::loadingOverlay.isInitialized) loadingOverlay.visibility = android.view.View.GONE }
+    private fun register() {
+        authForm("Create account", "Start learning with LiveLearn.", listOf("Email address", "Phone number", "Password"), "", "Create account") { v ->
+            call("POST", "/auth/register/", JSONObject().put("email", v[0]).put("phone_number", v[1]).put("password", v[2]), false) {
+                login("Your account is ready. Sign in to continue.")
+            }
+        }
     }
 
-    private fun startNativeScreenShare(serverUrl: String, token: String, roomName: String) {
-        if (serverUrl.isBlank() || token.isBlank() || roomName.isBlank()) {
-            notifyWebScreenState(false, "Screen-sharing credentials were incomplete.")
-            return
+    private fun authForm(title: String, subtitle: String, fields: List<String>, error: String, submit: String, done: (List<String>) -> Unit) {
+        shell()
+        val scroll = ScrollView(this)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(26, 24, 26, 24); gravity = Gravity.CENTER_VERTICAL; minimumHeight = resources.displayMetrics.heightPixels }
+        box.addView(textAction("←  Back") { welcome() })
+        box.addView(label(title, 30f, ink, true).apply { setPadding(0, 30, 0, 8) })
+        box.addView(label(subtitle, 15f, muted).apply { setPadding(0, 0, 0, 20) })
+        if (error.isNotBlank()) box.addView(label(error, 13f, Color.RED))
+        val inputs = mutableListOf<EditText>()
+        fields.forEach { field ->
+            box.addView(label(field, 13f, ink, true).apply { setPadding(0, 12, 0, 6) })
+            val input = EditText(this).apply {
+                hint = when(field) { "Email address" -> "you@example.com"; "Phone number" -> "+256 7XX XXX XXX"; else -> "Enter password" }
+                textSize = 15f; setSingleLine(true); setPadding(16, 10, 16, 10)
+                background = rounded(Color.WHITE, Color.rgb(225, 221, 233))
+                inputType = when(field) { "Email address" -> InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_CLASS_TEXT; "Phone number" -> InputType.TYPE_CLASS_PHONE; else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
+            }
+            inputs.add(input); box.addView(input, LinearLayout.LayoutParams(-1, 56))
         }
-        if (screenRoom != null) {
-            notifyWebScreenState(true, "Your screen is already being shared.")
-            return
-        }
-        pendingCapture = CaptureCredentials(serverUrl, token)
-        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        screenCaptureLauncher.launch(manager.createScreenCaptureIntent())
+        box.addView(button(submit) {
+            val values = inputs.map { it.text.toString().trim() }
+            if (values.any { it.isBlank() }) toast("Complete all fields.") else done(values)
+        }, full().apply { topMargin = 22 })
+        scroll.addView(box); root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(textAction(if (submit == "Sign in") "Create a new account" else "Already registered? Sign in") { if (submit == "Sign in") register() else login() }, full().apply { leftMargin = 26; rightMargin = 26 })
     }
 
-    private fun connectAndShare(credentials: CaptureCredentials, permissionData: Intent) {
+    private fun loadAccount() {
+        call("GET", "/auth/me/", null, true) { data ->
+            account = data
+            call("GET", "/classrooms/lessons/", null, true, false) { list ->
+                lessons = list.optJSONArray("results") ?: list.optJSONArray("lessons") ?: JSONArray()
+                if (lessons.length() == 0 && list.has("0")) lessons = JSONArray()
+                showTab("Home")
+            }
+        }
+    }
+
+    private fun showTab(which: String) {
+        tab = which; shell()
+        val scroll = ScrollView(this)
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 18, 20, 24) }
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(label("L", 20f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setBackgroundColor(purple); setPadding(0, 8, 0, 8); layoutParams = LinearLayout.LayoutParams(42, 42) })
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 0, 0, 0) }
+        brand.addView(label("LiveLearn", 18f, ink, true)); brand.addView(label("YOUR LEARNING SPACE", 9f, muted, true))
+        head.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(textAction("Sign out") { signOut() }); page.addView(head)
+        page.addView(label(when(which) { "Home" -> "YOUR DASHBOARD"; "Classes" -> "LEARNING LIBRARY"; "Live" -> "LIVE CLASSROOMS"; else -> "ACCOUNT SETTINGS" }, 11f, purple, true).apply { setPadding(0, 28, 0, 10); letterSpacing = .14f })
+        when(which) { "Home" -> home(page); "Classes" -> lessonList(page, false); "Live" -> lessonList(page, true); "Profile" -> profile(page) }
+        scroll.addView(page); root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setBackgroundColor(Color.WHITE); elevation = 12f }
+        listOf("Home", "Classes", "Live", "Profile").forEach { name ->
+            val item = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(3, 10, 3, 10); setOnClickListener { showTab(name) } }
+            item.addView(label(when(name) { "Home" -> "⌂"; "Classes" -> "▤"; "Live" -> "◉"; else -> "◎" }, 20f, if (name == which) purple else muted, true))
+            item.addView(label(name, 10f, if (name == which) purple else muted, name == which))
+            nav.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        root.addView(nav)
+    }
+
+    private fun home(page: LinearLayout) {
+        val name = account.optString("first_name").ifBlank { account.optString("email").substringBefore("@") }
+        val hero = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20); background = rounded(purple, purple) }
+        hero.addView(label("WELCOME BACK", 10f, Color.rgb(224, 210, 247), true))
+        hero.addView(label("Hello, $name", 28f, Color.WHITE, true).apply { setPadding(0, 8, 0, 4) })
+        hero.addView(label("Ready to make progress today?", 14f, Color.WHITE))
+        page.addView(hero, full().apply { topMargin = 12; bottomMargin = 22 })
+        page.addView(label("YOUR WORKSPACE", 11f, muted, true))
+        val role = account.optString("role").uppercase()
+        val entries = if (role == "ADMIN") listOf("Administration" to "Manage teachers and platform users", "Profile" to "Update your account") else if (role == "LECTURER" || role == "TEACHER") listOf("Classes" to "Manage your learning sessions", "Live" to "Join active classrooms", "Profile" to "Update your account") else listOf("Classes" to "Explore lessons and learning resources", "Live" to "Join active classrooms", "Profile" to "Manage your account")
+        entries.forEach { (title, desc) -> page.addView(tile(title, desc) { if (title == "Administration") openClassroom("admin-dashboard") else showTab(title) }, full().apply { topMargin = 10 }) }
+        page.addView(label("RECENT LESSONS", 11f, muted, true).apply { setPadding(0, 24, 0, 8) })
+        if (lessons.length == 0) page.addView(tile("No lessons available yet", "New classes will appear here when scheduled.") {})
+        else for (i in 0 until minOf(3, lessons.length)) page.addView(lessonCard(lessons.optJSONObject(i) ?: JSONObject()), full().apply { topMargin = 8 })
+    }
+
+    private fun lessonList(page: LinearLayout, liveOnly: Boolean) {
+        page.addView(label(if (liveOnly) "Join a classroom currently in session." else "Browse your available learning sessions.", 14f, muted).apply { setPadding(0, 0, 0, 14) })
+        var shown = 0
+        for (i in 0 until lessons.length) {
+            val lesson = lessons.optJSONObject(i) ?: continue
+            val status = lesson.optString("status").lowercase()
+            val active = status in listOf("live", "ongoing", "active")
+            if (!liveOnly || active) { page.addView(lessonCard(lesson), full().apply { topMargin = 9 }); shown++ }
+        }
+        if (shown == 0) page.addView(tile(if (liveOnly) "No live classes right now" else "No lessons listed", "Please check again later.") {})
+    }
+
+    private fun lessonCard(item: JSONObject): View {
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16); background = rounded(Color.WHITE, Color.rgb(231, 227, 238)) }
+        card.addView(label(item.optString("title", "Learning session"), 17f, ink, true))
+        card.addView(label(item.optString("subject_name", "LiveLearn class"), 12f, muted).apply { setPadding(0, 5, 0, 12) })
+        card.addView(button("Open classroom") { openClassroom("classroom/" + item.optString("id")) })
+        return card
+    }
+
+    private fun profile(page: LinearLayout) {
+        page.addView(label(account.optString("email"), 14f, muted).apply { setPadding(0, 0, 0, 16) })
+        val first = field("First name", account.optString("first_name"))
+        val last = field("Last name", account.optString("last_name"))
+        val phone = field("Phone number", account.optString("phone_number"), true)
+        page.addView(button("Save profile changes") {
+            call("PATCH", "/auth/me/", JSONObject().put("first_name", first.text.toString()).put("last_name", last.text.toString()).put("phone_number", phone.text.toString()), true) {
+                account = it; toast("Profile updated."); showTab("Profile")
+            }
+        }, full().apply { topMargin = 20 })
+    }
+
+    private fun field(title: String, value: String, phone: Boolean = false): EditText {
+        root.addView(label(title, 12f, ink, true).apply { setPadding(0, 10, 0, 6) })
+        return EditText(this).apply { setText(value); hint = title; textSize = 15f; setPadding(14); inputType = if (phone) InputType.TYPE_CLASS_PHONE else InputType.TYPE_CLASS_TEXT; background = rounded(Color.WHITE, Color.LTGRAY); root.addView(this, full()) }
+    }
+
+    private fun tile(title: String, detail: String, action: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(16); background = rounded(Color.WHITE, Color.rgb(231, 227, 238)); isClickable = true; setOnClickListener { action() }
+        addView(label(title, 16f, ink, true)); addView(label(detail, 12f, muted).apply { setPadding(0, 5, 0, 0) })
+    }
+
+    private fun openClassroom(route: String) {
+        val id = route.substringAfterLast('/')
+        startActivity(Intent(this, ClassroomActivity::class.java).putExtra("lesson_id", id))
+    }
+
+    private fun call(method: String, path: String, body: JSONObject?, auth: Boolean, showError: Boolean = true, success: (JSONObject) -> Unit) {
         lifecycleScope.launch {
-            var createdRoom: Room? = null
             try {
-                val room = withContext(Dispatchers.IO) {
-                    LiveKit.create(applicationContext).also { room ->
-                        // Capture at 1080p/30 FPS for sharper slides, code, and small on-screen text.
-                        // Android may negotiate lower effective quality when device or network
-                        // conditions cannot sustain the target settings.
-                        room.screenShareTrackCaptureDefaults = LocalVideoTrackOptions(
-                            isScreencast = true,
-                            captureParams = ScreenSharePresets.H1080_FPS30.capture
-                        )
-                        // Match the 1080p/30 FPS capture with its 5 Mbps screen-share
-                        // encoding preset. Keep simulcast off to reduce mobile CPU overhead.
-                        room.screenShareTrackPublishDefaults = VideoTrackPublishDefaults(
-                            videoEncoding = ScreenSharePresets.H1080_FPS30.encoding,
-                            simulcast = false,
-                        )
-                        room.connect(credentials.serverUrl, credentials.token)
-                    }
+                val result = withContext(Dispatchers.IO) {
+                    val c = URL(API + path).openConnection() as HttpURLConnection
+                    c.requestMethod = method; c.connectTimeout = 15000; c.readTimeout = 20000
+                    c.setRequestProperty("Accept", "application/json")
+                    if (auth && token.isNotBlank()) c.setRequestProperty("Authorization", "Bearer $token")
+                    if (body != null) { c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.outputStream.use { it.write(body.toString().toByteArray()) } }
+                    val code = c.responseCode
+                    val text = (if (code in 200..299) c.inputStream else c.errorStream).bufferedReader().use { it.readText() }
+                    c.disconnect()
+                    if (code !in 200..299) throw Exception(JSONObject(text).optString("detail").ifBlank { "Request failed ($code)." })
+                    if (text.trim().startsWith("[")) JSONObject().put("results", JSONArray(text)) else JSONObject(text)
                 }
-                createdRoom = room
-                val params = ScreenCaptureParams(permissionData, onStop = {
-                    screenRoom = null
-                    notifyWebScreenState(false, "Screen sharing ended.")
-                })
-                val published = withContext(Dispatchers.IO) {
-                    room.localParticipant.setScreenShareEnabled(true, params)
-                }
-                if (!published) {
-                    withContext(Dispatchers.IO) { room.disconnect(); room.release() }
-                    notifyWebScreenState(false, "LiveKit could not publish the screen. Please try again.")
-                    return@launch
-                }
-                screenRoom = room
-                notifyWebScreenState(true, "Your phone screen is now visible to the class.")
-            } catch (error: Exception) {
-                val failedRoom = createdRoom
-                if (failedRoom != null) {
-                    withContext(Dispatchers.IO) {
-                        try { failedRoom.disconnect() } catch (_: Exception) {}
-                        try { failedRoom.release() } catch (_: Exception) {}
-                    }
-                }
-                screenRoom = null
-                notifyWebScreenState(false, error.message ?: "Could not start screen sharing.")
+                success(result)
+            } catch (e: Exception) {
+                if (showError) toast(e.message ?: "Connection error. Please try again.")
+                if (auth && e.message?.contains("401") == true) signOut()
             }
         }
     }
 
-    private fun stopNativeScreenShare() {
-        val room = screenRoom ?: run {
-            notifyWebScreenState(false, "Screen sharing stopped.")
-            return
-        }
-        lifecycleScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    room.localParticipant.setScreenShareEnabled(false)
-                    room.disconnect()
-                    room.release()
-                }
-                notifyWebScreenState(false, "Screen sharing stopped.")
-            } catch (error: Exception) {
-                notifyWebScreenState(false, error.message ?: "Screen sharing stopped.")
-            } finally {
-                screenRoom = null
-            }
-        }
+    private fun signOut() {
+        token = ""; refresh = ""; account = JSONObject(); lessons = JSONArray()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply()
+        welcome()
     }
 
-    private fun notifyWebScreenState(active: Boolean, message: String) {
-        val safeMessage = message.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")
-        runOnUiThread {
-            if (::webView.isInitialized) {
-                webView.evaluateJavascript(
-                    "window.LiveLearnNativeScreenShareState && window.LiveLearnNativeScreenShareState($active, '$safeMessage');",
-                    null
-                )
-            }
-            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun setImmersiveMode(enabled: Boolean) {
-        immersiveMode = enabled
-        WindowCompat.setDecorFitsSystemWindows(window, !enabled)
-        val controller = WindowInsetsControllerCompat(window, window.decorView)
-        if (enabled) {
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-        } else {
-            controller.show(WindowInsetsCompat.Type.systemBars())
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        if (immersiveMode) {
-            setImmersiveMode(false)
-        } else if (::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
-        }
-    }
-
-    override fun onDestroy() {
-        val room = screenRoom
-        if (room != null) {
-            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-                try { room.localParticipant.setScreenShareEnabled(false) } catch (_: Exception) {}
-                try { room.disconnect() } catch (_: Exception) {}
-                try { room.release() } catch (_: Exception) {}
-            }
-        }
-        if (immersiveMode) setImmersiveMode(false)
-        if (::webView.isInitialized) webView.destroy()
-        super.onDestroy()
-    }
-
-    inner class NativeBridge {
-        @android.webkit.JavascriptInterface
-        fun startScreenShare(serverUrl: String, token: String, roomName: String) {
-            runOnUiThread { startNativeScreenShare(serverUrl, token, roomName) }
-        }
-
-        @android.webkit.JavascriptInterface
-        fun stopScreenShare() {
-            runOnUiThread { stopNativeScreenShare() }
-        }
-
-        @android.webkit.JavascriptInterface
-        fun setFullscreen(enabled: Boolean) {
-            runOnUiThread { setImmersiveMode(enabled) }
-        }
-    }
-
-    private data class CaptureCredentials(val serverUrl: String, val token: String)
+    private fun label(text: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply { this.text = text; textSize = size; setTextColor(color); if (bold) setTypeface(typeface, Typeface.BOLD) }
+    private fun button(text: String, click: () -> Unit) = Button(this).apply { this.text = text; isAllCaps = false; textSize = 15f; setTextColor(Color.WHITE); background = rounded(purple, purple); setOnClickListener { click() } }
+    private fun outline(text: String, click: () -> Unit) = Button(this).apply { this.text = text; isAllCaps = false; textSize = 15f; setTextColor(purple); background = rounded(Color.WHITE, Color.rgb(211, 199, 230)); setOnClickListener { click() } }
+    private fun textAction(text: String, click: () -> Unit) = TextView(this).apply { this.text = text; textSize = 14f; setTextColor(purple); setTypeface(typeface, Typeface.BOLD); setPadding(4, 12, 4, 12); setOnClickListener { click() } }
+    private fun rounded(fill: Int, stroke: Int) = android.graphics.drawable.GradientDrawable().apply { setColor(fill); cornerRadius = 18f; setStroke(1, stroke) }
+    private fun full() = LinearLayout.LayoutParams(-1, -2)
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 }
