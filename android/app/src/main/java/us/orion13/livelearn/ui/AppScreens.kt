@@ -82,6 +82,7 @@ fun AppScreen(
     account: JSONObject,
     lessons: JSONArray,
     subjects: JSONArray,
+    hasSubscriptionAccess: Boolean,
     saving: Boolean,
     creating: Boolean,
     onTab: (String) -> Unit,
@@ -141,6 +142,7 @@ fun AppScreen(
                 when (current) {
                     "Home" -> HomeScreen(
                         account = account,
+                        hasSubscriptionAccess = hasSubscriptionAccess,
                         lessons = lessons,
                         now = now,
                         onTab = onTab,
@@ -151,6 +153,7 @@ fun AppScreen(
                     )
                     "Classes" -> ClassesScreen(
                         account = account,
+                        hasSubscriptionAccess = hasSubscriptionAccess,
                         lessons = lessons,
                         now = now,
                         onTab = onTab,
@@ -159,6 +162,7 @@ fun AppScreen(
                     )
                     "Timetable" -> TimetableScreen(
                         account = account,
+                        hasSubscriptionAccess = hasSubscriptionAccess,
                         lessons = lessons,
                         now = now,
                         onTab = onTab,
@@ -167,6 +171,7 @@ fun AppScreen(
                     )
                     "Live" -> LiveScreen(
                         account = account,
+                        hasSubscriptionAccess = hasSubscriptionAccess,
                         lessons = lessons,
                         now = now,
                         onTab = onTab,
@@ -195,6 +200,7 @@ private val screenPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp
 @Composable
 private fun HomeScreen(
     account: JSONObject,
+    hasSubscriptionAccess: Boolean,
     lessons: JSONArray,
     now: Long,
     onTab: (String) -> Unit,
@@ -297,6 +303,7 @@ private fun HomeScreen(
                 CompactLessonRow(
                     item = lesson,
                     account = account,
+                    hasSubscriptionAccess = hasSubscriptionAccess,
                     onOpen = onOpenLesson,
                     now = now,
                     onUnavailable = onMessage
@@ -589,6 +596,7 @@ private fun QuickActions(
 @Composable
 private fun ClassesScreen(
     account: JSONObject,
+    hasSubscriptionAccess: Boolean,
     lessons: JSONArray,
     now: Long,
     onTab: (String) -> Unit,
@@ -702,6 +710,7 @@ private fun ClassesScreen(
 @Composable
 private fun TimetableScreen(
     account: JSONObject,
+    hasSubscriptionAccess: Boolean,
     lessons: JSONArray,
     now: Long,
     onTab: (String) -> Unit,
@@ -771,6 +780,7 @@ private fun TimetableScreen(
                     CompactLessonRow(
                         item = dateLessons[index],
                         account = account,
+                        hasSubscriptionAccess = hasSubscriptionAccess,
                         onOpen = onOpenLesson,
                         timeMode = true,
                         now = now,
@@ -789,6 +799,7 @@ private fun TimetableScreen(
 @Composable
 private fun LiveScreen(
     account: JSONObject,
+    hasSubscriptionAccess: Boolean,
     lessons: JSONArray,
     now: Long,
     onTab: (String) -> Unit,
