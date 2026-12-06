@@ -66,9 +66,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun login(error: String = "") {
-        authForm("Welcome back", "Sign in to your learning space.", listOf("Email address", "Password"), error, "Sign in") { values ->
-            call("POST", "/auth/token/", JSONObject().put("email", values[0]).put("password", values[1]), false) { data ->
-                token = data.optString("access"); refresh = data.optString("refresh")
+        authForm("Welcome back", "Sign in to continue learning.", listOf("Email address", "Password"), error, "Sign in") { values ->
+            call("POST", "/auth/token/", JSONObject().put("email", values[0].trim().lowercase()).put("password", values[1]), false) { data ->
+                val newAccess = data.optString("access")
+                val newRefresh = data.optString("refresh")
+                if (newAccess.isBlank()) {
+                    toast("The server did not return a sign-in token. Please try again.")
+                    return@call
+                }
+                token = newAccess
+                refresh = newRefresh
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("access", token).putString("refresh", refresh).apply()
                 loadAccount()
             }
@@ -85,29 +92,82 @@ class MainActivity : AppCompatActivity() {
 
     private fun authForm(title: String, subtitle: String, fields: List<String>, error: String, submit: String, done: (List<String>) -> Unit) {
         shell()
-        val scroll = ScrollView(this)
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(26, 24, 26, 24); gravity = Gravity.CENTER_VERTICAL }
-        box.addView(textAction("←  Back") { welcome() })
-        box.addView(label(title, 30f, ink, true).apply { setPadding(0, 30, 0, 8) })
-        box.addView(label(subtitle, 15f, muted).apply { setPadding(0, 0, 0, 20) })
-        if (error.isNotBlank()) box.addView(label(error, 13f, Color.RED))
+        val scroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 22, 24, 24)
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+
+        val brandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val mark = TextView(this).apply {
+            text = "▶"; textSize = 25f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(23, 16, 68), Color.rgb(23, 16, 68))
+        }
+        brandRow.addView(mark, LinearLayout.LayoutParams(52, 52))
+        val brandText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 0, 0, 0) }
+        brandText.addView(label("LiveLearn", 19f, ink, true))
+        brandText.addView(label("LEARN • CONNECT • GROW", 9f, muted, true))
+        brandRow.addView(brandText)
+        box.addView(brandRow, full().apply { bottomMargin = 26 })
+
+        box.addView(textAction("←  Back") { welcome() }.apply { setPadding(0, 4, 0, 18) })
+        box.addView(label(title, 31f, ink, true).apply { setPadding(0, 0, 0, 7) })
+        box.addView(label(subtitle, 15f, muted).apply { setPadding(0, 0, 0, 22) })
+
+        if (error.isNotBlank()) {
+            val notice = TextView(this).apply {
+                text = error; textSize = 13f; setTextColor(Color.rgb(153, 39, 64))
+                setPadding(14, 12, 14, 12)
+                background = rounded(Color.rgb(255, 239, 243), Color.rgb(248, 202, 213))
+            }
+            box.addView(notice, full().apply { bottomMargin = 14 })
+        }
+
         val inputs = mutableListOf<EditText>()
         fields.forEach { field ->
-            box.addView(label(field, 13f, ink, true).apply { setPadding(0, 12, 0, 6) })
+            box.addView(label(field, 13f, ink, true).apply { setPadding(0, 10, 0, 7) })
             val input = EditText(this).apply {
-                hint = when(field) { "Email address" -> "you@example.com"; "Phone number" -> "+256 7XX XXX XXX"; else -> "Enter password" }
-                textSize = 15f; setSingleLine(true); setPadding(16, 10, 16, 10)
-                background = rounded(Color.WHITE, Color.rgb(225, 221, 233))
-                inputType = when(field) { "Email address" -> InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_CLASS_TEXT; "Phone number" -> InputType.TYPE_CLASS_PHONE; else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
+                hint = when(field) { "Email address" -> "name@example.com"; "Phone number" -> "+256 7XX XXX XXX"; else -> "Enter your password" }
+                textSize = 15f
+                setTextColor(ink)
+                setHintTextColor(Color.rgb(153, 148, 163))
+                setSingleLine(true)
+                setPadding(16, 0, 16, 0)
+                background = rounded(Color.WHITE, Color.rgb(222, 216, 232))
+                inputType = when(field) {
+                    "Email address" -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+                    "Phone number" -> InputType.TYPE_CLASS_PHONE
+                    else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                }
+                imeOptions = if (field == fields.last()) android.view.inputmethod.EditorInfo.IME_ACTION_DONE else android.view.inputmethod.EditorInfo.IME_ACTION_NEXT
             }
-            inputs.add(input); box.addView(input, LinearLayout.LayoutParams(-1, 56))
+            inputs.add(input)
+            box.addView(input, LinearLayout.LayoutParams(-1, 54).apply { bottomMargin = 5 })
         }
+
         box.addView(button(submit) {
             val values = inputs.map { it.text.toString().trim() }
-            if (values.any { it.isBlank() }) toast("Complete all fields.") else done(values)
-        }, full().apply { topMargin = 22 })
-        scroll.addView(box); root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(textAction(if (submit == "Sign in") "Create a new account" else "Already registered? Sign in") { if (submit == "Sign in") register() else login() }, full().apply { leftMargin = 26; rightMargin = 26 })
+            if (values.any { it.isBlank() }) toast("Please complete all fields.")
+            else {
+                inputs.firstOrNull()?.let { it.clearFocus() }
+                done(values)
+            }
+        }, full().apply { topMargin = 20; bottomMargin = 12 })
+
+        val switchText = if (submit == "Sign in") "New to LiveLearn?  Create account" else "Already have an account?  Sign in"
+        box.addView(textAction(switchText) { if (submit == "Sign in") register() else login() }.apply {
+            gravity = Gravity.CENTER
+            setPadding(8, 16, 8, 16)
+        }, full())
+
+        val footer = label("A better way to learn, together.", 12f, muted).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 22, 0, 8)
+        }
+        box.addView(footer, full())
+        scroll.addView(box)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
     }
 
     private fun loadAccount() {
