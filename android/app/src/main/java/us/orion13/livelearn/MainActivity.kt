@@ -86,7 +86,7 @@ class MainActivity : AppCompatActivity() {
     private fun authForm(title: String, subtitle: String, fields: List<String>, error: String, submit: String, done: (List<String>) -> Unit) {
         shell()
         val scroll = ScrollView(this)
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(26, 24, 26, 24); gravity = Gravity.CENTER_VERTICAL; minimumHeight = resources.displayMetrics.heightPixels }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(26, 24, 26, 24); gravity = Gravity.CENTER_VERTICAL }
         box.addView(textAction("←  Back") { welcome() })
         box.addView(label(title, 30f, ink, true).apply { setPadding(0, 30, 0, 8) })
         box.addView(label(subtitle, 15f, muted).apply { setPadding(0, 0, 0, 20) })
@@ -236,7 +236,7 @@ class MainActivity : AppCompatActivity() {
                     val code = c.responseCode
                     val text = (if (code in 200..299) c.inputStream else c.errorStream).bufferedReader().use { it.readText() }
                     c.disconnect()
-                    if (code !in 200..299) throw Exception(JSONObject(text).optString("detail").ifBlank { "Request failed ($code)." })
+                    if (code !in 200..299) { val message = try { val error = JSONObject(text); error.optString("detail").ifBlank { error.optString("message").ifBlank { error.toString() } } } catch (_: Exception) { text.trim().take(240).ifBlank { "The server returned an empty response." } }; throw Exception("Request failed ($code): $message") }
                     if (text.trim().startsWith("[")) JSONObject().put("results", JSONArray(text)) else JSONObject(text)
                 }
                 success(result)
