@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import SubjectListView, LessonListCreateView, LessonJoinTokenView, PublicLessonListView, PublicLessonJoinView, PublicLessonHostView, PublicWaitingRoomRequestView, PublicWaitingRoomStatusView, PublicWaitingRoomQueueView, PublicWaitingRoomDecisionView, TeacherWaitingRoomQueueView, TeacherWaitingRoomDecisionView, TeacherMoveParticipantToWaitingRoomView, TeacherSpeakingPermissionView, TeacherScreenShareTokenView, LessonMessagesView, LessonHandRaiseView, TeacherParticipantModerationView, LessonLeaveView
+from .views import SubjectListView, LessonListCreateView, LessonJoinTokenView, PublicLessonListView, PublicLessonJoinView, PublicLessonHostView, PublicWaitingRoomRequestView, PublicWaitingRoomStatusView, PublicWaitingRoomQueueView, PublicWaitingRoomDecisionView, TeacherWaitingRoomQueueView, TeacherWaitingRoomDecisionView, TeacherMoveParticipantToWaitingRoomView, TeacherSpeakingPermissionView, TeacherScreenShareTokenView, LessonMessagesView, LessonHandRaiseView, TeacherParticipantModerationView, LessonLeaveView, TeacherEndLessonView
 urlpatterns = [
     path("subjects/", SubjectListView.as_view(), name="subject-list"),
     path("lessons/", LessonListCreateView.as_view(), name="lesson-list-create"),
@@ -20,4 +20,5 @@ urlpatterns = [
     path("lessons/<uuid:lesson_id>/messages/", LessonMessagesView.as_view(), name="lesson-messages"),
     path("lessons/<uuid:lesson_id>/hand-raise/", LessonHandRaiseView.as_view(), name="lesson-hand-raise"),
     path("lessons/<uuid:lesson_id>/leave/", LessonLeaveView.as_view(), name="lesson-leave"),
+    path("lessons/<uuid:lesson_id>/end/", TeacherEndLessonView.as_view(), name="lesson-end"),
 ]
