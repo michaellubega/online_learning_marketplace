@@ -1018,18 +1018,23 @@ fun CompactLessonRow(
 
 private data class BottomDestination(val label: String, val icon: ImageVector)
 
-private val bottomDestinations = listOf(
-    BottomDestination("Home", Icons.Filled.Home),
-    BottomDestination("Classes", Icons.AutoMirrored.Filled.List),
-    BottomDestination("Timetable", Icons.Filled.DateRange),
-    BottomDestination("Live", Icons.Filled.PlayArrow),
-    BottomDestination("Profile", Icons.Filled.Person)
-)
+private fun bottomDestinations(role: String): List<BottomDestination> {
+    val destinations = mutableListOf(
+        BottomDestination("Home", Icons.Filled.Home),
+        BottomDestination("Classes", Icons.AutoMirrored.Filled.List)
+    )
+    if (role.equals("LECTURER", true) || role.equals("TEACHER", true)) {
+        destinations += BottomDestination("Learners", Icons.Filled.Person)
+    }
+    destinations += BottomDestination("Live", Icons.Filled.PlayArrow)
+    destinations += BottomDestination("Profile", Icons.Filled.Person)
+    return destinations
+}
 
 private fun tabSubtitle(tab: String): String = when (tab) {
     "Home" -> "YOUR LEARNING SPACE"
     "Classes" -> "LEARNING LIBRARY"
-    "Timetable" -> "YOUR WEEK"
+    "Learners" -> "LEARNER DIRECTORY"
     "Live" -> "LIVE CLASSROOMS"
     else -> "YOUR ACCOUNT"
 }
@@ -1076,7 +1081,7 @@ fun AppTopBar(
 }
 
 @Composable
-fun AppBottomBar(tab: String, onTab: (String) -> Unit) {
+fun AppBottomBar(tab: String, role: String, onTab: (String) -> Unit) {
     val haptics = LocalHapticFeedback.current
     Surface(
         color = SurfaceWhite,
@@ -1090,7 +1095,7 @@ fun AppBottomBar(tab: String, onTab: (String) -> Unit) {
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            bottomDestinations.forEach { destination ->
+            bottomDestinations(role).forEach { destination ->
                 val selected = destination.label == tab
                 Column(
                     modifier = Modifier
