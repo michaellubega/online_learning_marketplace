@@ -16,6 +16,11 @@ from .services import create_or_get_meeting, issue_livekit_token, issue_livekit_
 from apps.payments.services import user_has_subscription_access
 
 
+def _is_teacher_role(user):
+    """Accept the canonical lecturer role and legacy teacher alias."""
+    return str(getattr(user, "role", "")).strip().lower() in {"lecturer", "teacher"}
+
+
 def _complete_expired_lessons():
     """Close scheduled lessons at their exact configured end time."""
     now = timezone.now()
@@ -105,7 +110,7 @@ class LessonListCreateView(generics.ListCreateAPIView):
         user = self.request.user
         if user.is_staff or user.role == "admin":
             return LiveLesson.objects.select_related("subject", "teacher")
-        if user.role == "lecturer":
+        if _is_teacher_role(user):
             return LiveLesson.objects.filter(teacher=user).select_related("subject", "teacher")
         # Every learner can discover every scheduled lesson. The join-token
         # endpoint below is the authority that gates paid classrooms.
@@ -113,7 +118,7 @@ class LessonListCreateView(generics.ListCreateAPIView):
     @transaction.atomic
     def perform_create(self, serializer):
         user = self.request.user
-        if user.role != "lecturer":
+        if not _is_teacher_role(user):
             raise PermissionDenied("Only approved teachers can start lessons.")
         subject = serializer.validated_data.get("subject")
         is_general_meeting = bool(serializer.validated_data.get("is_general_meeting", False))
@@ -162,7 +167,7 @@ class LessonJoinTokenView(APIView):
         moderation_entry = WaitingRoomEntry.objects.filter(lesson=lesson, participant_identity=str(user.pk)).first()
         if moderation_entry and moderation_entry.status != WaitingRoomEntry.Status.ADMITTED:
             raise PermissionDenied("You are in the waiting room. The teacher must admit you before you can rejoin.")
-        is_teacher = user.pk == lesson.teacher_id and user.role == "lecturer"
+        is_teacher = user.pk == lesson.teacher_id and _is_teacher_role(user)
         # Free lessons are open to every authenticated student; paid lessons
         # require an active subscription or VIP entitlement.
         is_student = user.role == "student" and (lesson.is_general_meeting or lesson.is_free or user_has_subscription_access(user))
