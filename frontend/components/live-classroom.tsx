@@ -128,6 +128,8 @@ function ClassroomRoom({
   const [panel, setPanel] = useState<Panel>(null);
   const [selectedIdentity, setSelectedIdentity] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [conversationEnabled, setConversationEnabled] = useState(true);
+  const [updatingConversations, setUpdatingConversations] = useState(false);
   const [hands, setHands] = useState<HandRaise[]>([]);
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<ComposerMode>("public");
@@ -183,12 +185,13 @@ function ClassroomRoom({
 
   const loadMessages = useCallback(async () => {
     try {
-      const result = await apiRequest<{ messages: ChatMessage[] }>(
+      const result = await apiRequest<{ messages: ChatMessage[]; conversation_enabled?: boolean }>(
         `/classrooms/lessons/${lessonId}/messages/`,
         {},
         true
       );
       setMessages(result.messages);
+      if (typeof result.conversation_enabled === "boolean") setConversationEnabled(result.conversation_enabled);
       hasMessagesRef.current = result.messages.length > 0;
     } catch (error) {
       if (!hasMessagesRef.current) {
@@ -314,9 +317,12 @@ function ClassroomRoom({
     const handler = (payload: Uint8Array) => {
       try {
         const text = new TextDecoder().decode(payload);
-        const signal = JSON.parse(text) as { type?: string; action?: string; allow?: boolean };
+        const signal = JSON.parse(text) as { type?: string; action?: string; allow?: boolean; enabled?: boolean };
         if (signal.type === "classroom_message") {
           void loadMessages();
+        } else if (signal.type === "classroom_conversations" && typeof signal.enabled === "boolean") {
+          setConversationEnabled(signal.enabled);
+          showNotice(signal.enabled ? "Classroom conversations are enabled." : "The teacher disabled classroom conversations.", signal.enabled ? "info" : "warn");
         } else if (signal.type === "hand_raise") {
           void loadHands();
         } else if (signal.type === "speaking_permission") {
@@ -425,6 +431,10 @@ function ClassroomRoom({
   const sendMessage = async () => {
     const text = draft.trim();
     if (!text || sending) return;
+    if (!conversationEnabled && role !== "teacher") {
+      showNotice("The teacher has temporarily disabled classroom conversations.", "warn");
+      return;
+    }
     if (mode === "private" && !recipientId) {
       showNotice("Choose who should receive this private message.", "error");
       return;
@@ -453,6 +463,28 @@ function ClassroomRoom({
       );
     } finally {
       setSending(false);
+    }
+  };
+
+  const toggleConversations = async () => {
+    if (updatingConversations) return;
+    const next = !conversationEnabled;
+    setUpdatingConversations(true);
+    try {
+      const result = await apiRequest<{ conversation_enabled: boolean }>(
+        `/classrooms/lessons/${lessonId}/messages/`,
+        {
+          method: "POST",
+          body: JSON.stringify({ action: "set_conversations", enabled: next }),
+        },
+        true
+      );
+      setConversationEnabled(result.conversation_enabled);
+      showNotice(result.conversation_enabled ? "Students can now send classroom messages." : "Student conversations have been disabled.", result.conversation_enabled ? "info" : "warn");
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : "Could not update classroom conversations.", "error");
+    } finally {
+      setUpdatingConversations(false);
     }
   };
 
@@ -851,7 +883,7 @@ function ClassroomRoom({
                         participant.isMicrophoneEnabled ? "" : s.miniBadgeMuted
                       }`}
                     >
-                      {participant.isMicrophoneEnabled ? "🎙" : "🔇"}
+                      {participant.isMicrophoneEnabled ? "Mic on" : "Muted"}
                     </span>
                   </span>
                 </button>
@@ -949,6 +981,9 @@ function ClassroomRoom({
               </div>
 
               <div className={s.composer}>
+                {!conversationEnabled && role !== "teacher" && (
+                  <div className={s.conversationNotice}>The teacher has temporarily disabled conversations.</div>
+                )}
                 {guest && (
                   <div className={s.chatEmpty} style={{ padding: "2px 0" }}>
                     Sign in to send messages and join the class discussion.
@@ -1009,7 +1044,7 @@ function ClassroomRoom({
                     }
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
-                    disabled={guest}
+                    disabled={guest || (!conversationEnabled && role !== "teacher")}
                     onKeyDown={(event) => {
                       if (event.key === "Enter" && !event.shiftKey) {
                         event.preventDefault();
@@ -1020,7 +1055,7 @@ function ClassroomRoom({
                   <button
                     type="button"
                     className={s.sendBtn}
-                    disabled={sending || guest || !draft.trim()}
+                    disabled={sending || guest || (!conversationEnabled && role !== "teacher") || !draft.trim()}
                     onClick={() => void sendMessage()}
                   >
                     {sending ? "…" : "Send"}
@@ -1129,6 +1164,20 @@ function ClassroomRoom({
       </div>
 
       <div className={s.controls}>
+        {role === "teacher" && (
+          <button
+            type="button"
+            className={`${s.control} ${conversationEnabled ? "" : s.controlDanger}`}
+            onClick={() => void toggleConversations()}
+            disabled={updatingConversations}
+            title={conversationEnabled ? "Disable student conversations" : "Enable student conversations"}
+          >
+            <span className={s.controlIcon}>
+              {conversationEnabled ? "▱" : "▰"}
+            </span>
+            {updatingConversations ? "Updating…" : conversationEnabled ? "Disable chat" : "Enable chat"}
+          </button>
+        )}
         <button
           type="button"
           className={`${s.control} ${micOn ? s.controlActive : ""} ${
@@ -1143,7 +1192,11 @@ function ClassroomRoom({
               : "The teacher must invite you to speak"
           }
         >
-          <span className={s.controlIcon}>{micOn ? "🎙️" : "🔇"}</span>
+          <span className={s.controlIcon} aria-hidden="true">
+            <svg className={s.mediaIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              {micOn ? <><rect x="9" y="2.5" width="6" height="12" rx="3" /><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7" /></> : <><path d="m3 3 18 18M9 9v3a3 3 0 0 0 5.1 2.1M15 9V5.5a3 3 0 0 0-5.7-1.3M5 11.5a7 7 0 0 0 11.7 5.2M19 11.5a7 7 0 0 1-.6 2.8M12 18.5V22M8.5 22h7" /></>}
+            </svg>
+          </span>
           {micOn ? "Mute" : "Mic"}
         </button>
 
@@ -1155,7 +1208,11 @@ function ClassroomRoom({
           onClick={() => void toggleCamera()}
           title={canUseMedia ? (camOn ? "Turn off camera" : "Turn on camera") : "The teacher must invite you to participate"}
         >
-          <span className={s.controlIcon}>{camOn ? "📹" : "📷"}</span>
+          <span className={s.controlIcon} aria-hidden="true">
+            <svg className={s.mediaIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              {camOn ? <><rect x="3" y="6" width="13" height="12" rx="2.5" /><path d="m16 10 5-3v10l-5-3z" /></> : <><path d="m3 3 18 18M10.5 6H14a2 2 0 0 1 2 2v.5l5-3v13l-5-3V16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 1-1.7" /></>}
+            </svg>
+          </span>
           {camOn ? "Stop video" : "Camera"}
         </button>
 
