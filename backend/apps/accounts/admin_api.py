@@ -131,10 +131,21 @@ class AdminManagementView(APIView):
                 return Response({"detail": "An account with this email already exists."}, status=400)
             if User.objects.filter(phone_number=phone).exists():
                 return Response({"detail": "An account with this phone number already exists."}, status=400)
-            teacher = User.objects.create_user(
-                username=email, email=email, phone_number=phone, password=password,
-                first_name=first_name, last_name=last_name, role=User.Role.LECTURER,
-            )
+            with transaction.atomic():
+                teacher = User.objects.create_user(
+                    username=email, email=email, phone_number=phone, password=password,
+                    first_name=first_name, last_name=last_name, role=User.Role.LECTURER,
+                )
+                LecturerProfile.objects.get_or_create(
+                    user=teacher,
+                    defaults={
+                        "headline": "Teacher",
+                        "biography": "Teacher profile pending completion.",
+                        "expertise": "To be updated",
+                        "highest_qualification": "Not provided",
+                        "years_experience": 0,
+                    },
+                )
             return Response({"id": str(teacher.id), "detail": "Teacher account created."}, status=status.HTTP_201_CREATED)
 
         user_id = str(request.data.get("user_id", "")).strip()
