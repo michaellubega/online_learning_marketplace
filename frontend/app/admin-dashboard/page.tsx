@@ -7,7 +7,7 @@ import { apiRequest, clearTokens, getAccessToken } from "@/lib/api";
 
 type Overview = { users:number; students:number; teachers:number; subjects:number; active_subjects:number; live_lessons:number; completed_lessons:number; attendance_records:number; waiting_participants:number; active_subscriptions:number; vip_students:number; pending_payments:number; completed_payments:number; active_cycle:{name:string;starts_on:string;ends_on:string}|null; generated_at:string };
 type CurrentUser = { email:string; first_name:string; last_name:string; role:string };
-type ManagedUser = { id:string; email:string; first_name:string; last_name:string; phone_number:string; role:"student"|"lecturer"; is_active:boolean; is_vip:boolean; subscription:{starts_on:string;ends_on:string;status:string}|null };
+type ManagedUser = { id:string; email:string; first_name:string; last_name:string; phone_number:string; role:"student"|"lecturer"|"admin"; is_active:boolean; is_vip:boolean; subscription:{starts_on:string;ends_on:string;status:string}|null };
 
 function Metric({label,value,detail,accent=false}:{label:string;value:number;detail:string;accent?:boolean}) {
   return <article className={"admin-metric " + (accent?"admin-metric-accent":"")}><span>{label}</span><strong>{value.toLocaleString()}</strong><small>{detail}</small></article>;
@@ -94,9 +94,19 @@ export default function AdminDashboardPage(){
             <div style={{display:"grid",gap:10,marginTop:14}}>
               {records.filter(r=>r.role==="lecturer").map(t=><article key={t.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",padding:13,border:"1px solid #e5e7eb",borderRadius:12}}>
                 <div><strong>{[t.first_name,t.last_name].filter(Boolean).join(" ")||"Teacher"}</strong><div className="muted">{t.email} · {t.phone_number}</div><span className="status-pill" style={{marginTop:6,display:"inline-flex"}}>{t.is_active?"Account active":"Account suspended"}</span></div>
-                <button className="admin-text-button" disabled={!!busy} onClick={()=>runAction("teacher-"+t.id,{action:"set_teacher_active",user_id:t.id,is_active:!t.is_active},t.is_active?"Teacher account suspended.":"Teacher account reactivated.")}>{t.is_active?"Suspend access":"Reactivate access"}</button>
+                <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                  <button className="admin-primary-button" disabled={!!busy} onClick={()=>{if(window.confirm("Promote "+(t.first_name||t.email)+" to administrator? This grants access to the administrator workspace and platform management tools.")){runAction("admin-"+t.id,{action:"promote_teacher_to_admin",user_id:t.id},"Teacher promoted to administrator successfully.");}}}>Promote to admin</button>
+                  <button className="admin-text-button" disabled={!!busy} onClick={()=>runAction("teacher-"+t.id,{action:"set_teacher_active",user_id:t.id,is_active:!t.is_active},t.is_active?"Teacher account suspended.":"Teacher account reactivated.")}>{t.is_active?"Suspend access":"Reactivate access"}</button>
+                </div>
               </article>)}
               {!records.some(r=>r.role==="lecturer")&&<p className="muted">No teacher accounts have been created yet.</p>}
+            </div>
+            <div className="admin-section-heading" style={{marginTop:24}}><div><h3>Administrators ({records.filter(r=>r.role==="admin").length})</h3><p>Accounts with administrator privileges.</p></div></div>
+            <div style={{display:"grid",gap:10,marginTop:14}}>
+              {records.filter(r=>r.role==="admin").map(admin=><article key={admin.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",padding:13,border:"1px solid #e5e7eb",borderRadius:12}}>
+                <div><strong>{[admin.first_name,admin.last_name].filter(Boolean).join(" ")||"Administrator"}</strong><div className="muted">{admin.email} · {admin.phone_number}</div><span className="status-pill" style={{marginTop:6,display:"inline-flex"}}>Administrator access</span></div>
+              </article>)}
+              {!records.some(r=>r.role==="admin")&&<p className="muted">No additional administrators have been appointed.</p>}
             </div>
           </section>
           <section className="admin-management-card" id="student-access" style={{marginTop:22}}>
