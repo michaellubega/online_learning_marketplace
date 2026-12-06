@@ -21,3 +21,9 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ("id", "email", "phone_number", "first_name", "last_name", "role", "is_email_verified", "is_phone_verified")
         read_only_fields = fields
+
+
+class ProfileUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ("first_name", "last_name", "phone_number")
