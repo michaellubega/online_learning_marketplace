@@ -967,3 +967,41 @@
     font-size: 11px;
   }
 }
+
+
+/* Keep classroom actions reachable on narrow phone screens. */
+@media (max-width: 600px) {
+  .shell { height: 100dvh; min-height: 0; overflow: hidden; }
+  .topbar { min-height: 52px; height: 52px; padding: 0 8px; gap: 6px; }
+  .body { min-height: 0; overflow: hidden; }
+  .stageWrap { min-height: 0; padding: 6px 6px 0; gap: 6px; }
+  .stage { min-height: 0; flex: 1 1 auto; }
+  .thumbs { max-height: 76px; padding-bottom: 4px; }
+  .controls {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: space-around;
+    gap: 4px;
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 7px 6px max(9px, env(safe-area-inset-bottom));
+    scrollbar-width: none;
+  }
+  .controls::-webkit-scrollbar { display: none; }
+  .control {
+    flex: 0 0 52px;
+    min-width: 52px;
+    height: 50px;
+    padding: 3px 2px;
+    font-size: 9px;
+  }
+  .controlIcon { font-size: 18px; }
+  .stageVideo, .stageVideoCover:global(video), .stageVideoCover :global(video) {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+  }
+}
