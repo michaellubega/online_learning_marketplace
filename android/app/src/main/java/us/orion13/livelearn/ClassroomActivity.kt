@@ -2,6 +2,7 @@ package us.orion13.livelearn
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
@@ -92,13 +93,28 @@ class ClassroomActivity:AppCompatActivity(){
    title=d.optJSONObject("lesson")?.optString("title").orEmpty().ifBlank{"Live classroom"}
    check(server.isNotBlank()&&token.isNotBlank()){"Missing video credentials"}
    setContent{MaterialTheme(colorScheme=darkColorScheme(primary=ACCENT,background=BG,surface=CARD,onSurface=Color.White)){RoomScope(url=server,token=token,audio=false,video=false){room->RoomUI(room)}}}
-  }catch(e:Exception){setContent{MaterialTheme(colorScheme=darkColorScheme()){Column(Modifier.fillMaxSize().background(BG).padding(24.dp),verticalArrangement=Arrangement.Center){Text("Unable to join classroom",color=Color.White);Text(e.message?: "Connection failed",color=MUTED);Button(onClick={finish()}){Text("Go back")}}}}}}
+  }catch(e:Exception){
+   val reason=e.message.orEmpty()
+   if(reason.startsWith("PAYMENT_REQUIRED:")){
+    setContent{MaterialTheme(colorScheme=darkColorScheme(primary=ACCENT,background=BG,surface=CARD,onSurface=Color.White)){SubscriptionRequiredPrompt(onViewPlans={
+     startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://learn.orion13.us/subscription")))
+    },onBack={finish()})}}
+   }else{
+    setContent{MaterialTheme(colorScheme=darkColorScheme()){Column(Modifier.fillMaxSize().background(BG).padding(24.dp),verticalArrangement=Arrangement.Center){Text("Unable to join classroom",color=Color.White);Text(reason.ifBlank{"Connection failed"},color=MUTED);Button(onClick={finish()}){Text("Go back")}}}}
+   }
+  }}
  }
  private fun join():JSONObject{
   var response=postJoin()
   if(response.first==401 && refresh.isNotBlank() && refreshAccess())response=postJoin()
   val code=response.first;val b=response.second
-  if(code !in 200..299)error(runCatching{JSONObject(b).optString("detail")}.getOrNull().orEmpty().ifBlank{"Join failed ($code)"})
+  if(code !in 200..299){
+   val detail=runCatching{JSONObject(b).optString("detail")}.getOrNull().orEmpty()
+   if(code==403 && (detail.contains("active subscription",true)||detail.contains("VIP entitlement",true))){
+    error("PAYMENT_REQUIRED: $detail")
+   }
+   error(detail.ifBlank{"Join failed ($code)"})
+  }
   return JSONObject(b)
  }
  private fun postJoin():Pair<Int,String>{
@@ -430,4 +446,30 @@ class ClassroomActivity:AppCompatActivity(){
   val code=c.responseCode;val b=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()};c.disconnect()
   if(code !in 200..299)error(JSONObject(b).optString("detail").ifBlank{"Could not invite participant"})
  }
+}
+
+
+@Composable
+private fun SubscriptionRequiredPrompt(onViewPlans:()->Unit,onBack:()->Unit){
+ AlertDialog(
+  onDismissRequest=onBack,
+  title={Text("Subscribe to join this lesson",fontWeight=FontWeight.Bold)},
+  text={
+   Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+    Text("This is a paid LiveLearn lesson. An active subscription or VIP access is required to enter.")
+    Text("ONE MONTH  •  UGX 50,000",fontWeight=FontWeight.Bold,color=Color.White)
+    Text("TWO MONTHS  •  UGX 100,000",fontWeight=FontWeight.Bold,color=Color.White)
+    HorizontalDivider(color=Color.White.copy(alpha=.15f))
+    Text("Pay to 0788996041",fontWeight=FontWeight.Bold,color=Color.White)
+    Text("Account name: NTWARANE GIDEON")
+    Text("Use your full name as the payment reference, then share the payment confirmation with your teacher. Access is activated after payment is verified.")
+    Text("Free lessons remain open to everyone.")
+   }
+  },
+  confirmButton={Button(onClick=onViewPlans){Text("View payment instructions")}},
+  dismissButton={TextButton(onClick=onBack){Text("Not now")}},
+  containerColor=CARD,
+  titleContentColor=Color.White,
+  textContentColor=Color(0xFFD1D5DB)
+ )
 }
