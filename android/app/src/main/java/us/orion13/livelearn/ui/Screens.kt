@@ -73,6 +73,18 @@ fun JSONObject.isJoinable(now: Long = System.currentTimeMillis()): Boolean {
     return start > 0L && now >= start - JOIN_WINDOW_MS && now < end
 }
 
+/** True only when the signed-in account owns this lesson. API serializer returns teacher as the user ID. */
+fun JSONObject.isOwnedBy(account: JSONObject): Boolean {
+    val currentId = account.optString("id").takeIf { it.isNotBlank() } ?: return false
+    val teacherValue = opt("teacher")
+    val ownerId = when (teacherValue) {
+        is JSONObject -> teacherValue.optString("id")
+        null, JSONObject.NULL -> ""
+        else -> teacherValue.toString()
+    }
+    return ownerId.isNotBlank() && ownerId == currentId
+}
+
 fun JSONObject.isFreeAccess(): Boolean =
     optBoolean("is_free") || optBoolean("is_general_meeting")
 
