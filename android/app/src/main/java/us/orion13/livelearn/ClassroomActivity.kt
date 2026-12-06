@@ -42,10 +42,11 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 private const val API="https://learn.orion13.us/api/backend"
-private val BG=Color(0xFF10131B)
-private val CARD=Color(0xFF202636)
-private val ACCENT=Color(0xFF8757E8)
-private val MUTED=Color(0xFFB7BDCA)
+private val BG=Color(0xFF08120E)
+private val CARD=Color(0xFF15251E)
+private val ACCENT=Color(0xFF176B52)
+private val MUTED=Color(0xFFB9C8C1)
+private val LIME=Color(0xFFC8F169)
 
 @OptIn(io.livekit.android.annotations.Beta::class)
 class ClassroomActivity:AppCompatActivity(){
@@ -73,7 +74,8 @@ class ClassroomActivity:AppCompatActivity(){
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
   lessonId=intent.getStringExtra("lesson_id").orEmpty();access=intent.getStringExtra("access_token").orEmpty()
-  window.statusBarColor=android.graphics.Color.rgb(16,19,27);window.navigationBarColor=android.graphics.Color.rgb(16,19,27)
+  window.statusBarColor=android.graphics.Color.rgb(8,18,14);window.navigationBarColor=android.graphics.Color.rgb(8,18,14)
+  androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).let{it.isAppearanceLightStatusBars=false;it.isAppearanceLightNavigationBars=false}
   window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
   lifecycleScope.launch{try{
    val d=withContext(Dispatchers.IO){join()}
@@ -113,7 +115,7 @@ class ClassroomActivity:AppCompatActivity(){
   val self=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity==room.localParticipant.identity}
   Column(Modifier.fillMaxSize().background(BG).padding(top=8.dp)){
    Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){
-    Column(Modifier.weight(1f)){Text(title,color=Color.White,fontWeight=FontWeight.Bold);Text("LIVE  ·  "+people.size+" participants",color=Color(0xFF69D99A),style=MaterialTheme.typography.labelSmall)}
+    Column(Modifier.weight(1f)){Text(title,color=Color.White,fontWeight=FontWeight.Bold);Text("LIVE  ·  "+people.size+" participants",color=LIME,style=MaterialTheme.typography.labelSmall)}
     TextButton(onClick={showPeople=true}){Text("People",color=Color.White)}
     TextButton(onClick={finish()}){Text("Leave",color=Color(0xFFFF7777))}
    }
@@ -127,7 +129,7 @@ class ClassroomActivity:AppCompatActivity(){
    LazyRow(Modifier.fillMaxWidth().height(112.dp).padding(8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
     items(tracks.filter{it.source==Track.Source.CAMERA}){t->Column(Modifier.width(112.dp).fillMaxHeight().background(CARD,RoundedCornerShape(8.dp))){VideoTrackView(trackReference=t,modifier=Modifier.weight(1f).fillMaxWidth(),room=room);Text(t.participant.name?:t.participant.identity?.value?:"Participant",Modifier.padding(4.dp),color=Color.White,style=MaterialTheme.typography.labelSmall,maxLines=1)}}
    }
-   if(!isTeacher&&invited)Row(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF342653),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
+   if(!isTeacher&&invited)Row(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF14382B),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
     Text("Teacher invited you to participate",Modifier.weight(1f),color=Color.White)
     Button(onClick={askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{media.setMicrophoneEnabled(true);mic=true;invited=false;status="You joined the discussion. Turn on your camera when ready."}catch(e:Exception){status=e.message?:"Microphone error"}}}}){Text("Accept")}
    }
