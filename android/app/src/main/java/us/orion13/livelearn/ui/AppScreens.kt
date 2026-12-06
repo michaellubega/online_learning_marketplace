@@ -259,7 +259,7 @@ private fun HomeScreen(
             HeroCard(
                 live = live.firstOrNull(),
                 next = next,
-                nextJoinable = next?.isJoinable(now) == true,
+                nextJoinable = next?.let { it.isJoinable(now) || it.isOwnedBy(account) && it.isAvailable(now) } == true,
                 total = all.size,
                 liveCount = live.size,
                 subjectCount = subjects,
@@ -296,6 +296,7 @@ private fun HomeScreen(
             items(upcoming.take(3)) { lesson ->
                 CompactLessonRow(
                     item = lesson,
+                    account = account,
                     onOpen = onOpenLesson,
                     now = now,
                     onUnavailable = onMessage
@@ -768,6 +769,7 @@ private fun TimetableScreen(
                 items(dateLessons.size) { index ->
                     CompactLessonRow(
                         item = dateLessons[index],
+                        account = account,
                         onOpen = onOpenLesson,
                         timeMode = true,
                         now = now,
@@ -797,8 +799,8 @@ private fun LiveScreen(
         .filter { it.isAvailable(now) }
         .sortedBy { it.startMillis() }
     val live = all.filter { it.isLive(now) }
-    val opening = all.filter { it.isJoinable(now) && !it.isLive(now) }
-    val upcoming = all.filter { !it.isJoinable(now) && it.startMillis() > now }.take(3)
+    val opening = all.filter { (it.isJoinable(now) || it.isOwnedBy(account) && it.isAvailable(now)) && !it.isLive(now) }
+    val upcoming = all.filter { !(it.isJoinable(now) || it.isOwnedBy(account) && it.isAvailable(now)) && it.startMillis() > now }.take(3)
     val isTeacher = account.optString("role").equals("lecturer", ignoreCase = true) ||
         account.optString("role").equals("teacher", ignoreCase = true)
 
