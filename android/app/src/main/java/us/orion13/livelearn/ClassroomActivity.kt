@@ -13,6 +13,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -20,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -122,57 +125,183 @@ class ClassroomActivity:AppCompatActivity(){
   val tracks by rememberTracks(listOf(Track.Source.CAMERA,Track.Source.SCREEN_SHARE))
   val people by rememberParticipants()
   val media=rememberLocalMedia()
-  var mic by remember{mutableStateOf(false)};var cam by remember{mutableStateOf(false)};var sharing by remember{mutableStateOf(false)}
-  var invited by remember{mutableStateOf(false)};var speakingAllowed by remember{mutableStateOf(false)};var hand by remember{mutableStateOf(false)}
-  var showPeople by remember{mutableStateOf(false)};var showChat by remember{mutableStateOf(false)};var immersiveScreen by remember{mutableStateOf(false)}
-  var draft by remember{mutableStateOf("")};var status by remember{mutableStateOf("Connected")}
+  var mic by remember{mutableStateOf(false)}
+  var cam by remember{mutableStateOf(false)}
+  var sharing by remember{mutableStateOf(false)}
+  var invited by remember{mutableStateOf(false)}
+  var speakingAllowed by remember{mutableStateOf(false)}
+  var hand by remember{mutableStateOf(false)}
+  var showPeople by remember{mutableStateOf(false)}
+  var showChat by remember{mutableStateOf(false)}
+  var immersiveScreen by remember{mutableStateOf(false)}
+  var draft by remember{mutableStateOf("")}
+  var status by remember{mutableStateOf("Connected")}
+  var ending by remember{mutableStateOf(false)}
   val isTeacher=role=="teacher"
-  LaunchedEffect(room){room.events.collect{e->if(e is RoomEvent.DataReceived)runCatching{
-   val p=JSONObject(e.data.toString(Charsets.UTF_8))
-   if(p.optString("type")=="sciencehub-speaking-permission"&&p.optString("identity")==room.localParticipant.identity?.value){
-    invited=p.optBoolean("allow");speakingAllowed=invited;status=if(invited)"Teacher invited you to participate" else "Speaking turn ended"
-    if(!invited){runCatching{media.setMicrophoneEnabled(false)};runCatching{media.setCameraEnabled(false)};mic=false;cam=false}
-   }
-  }}}
-  val screen=tracks.firstOrNull{it.source==Track.Source.SCREEN_SHARE}
-  val teacherVideo=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity!=room.localParticipant.identity}
-  val self=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity==room.localParticipant.identity}
-  LaunchedEffect(screen){if(screen==null&&immersiveScreen){immersiveScreen=false;setImmersiveLandscape(false)}}
-  Column(Modifier.fillMaxSize().background(BG).padding(top=if(immersiveScreen)0.dp else 8.dp)){
-   if(!immersiveScreen) Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){
-    Column(Modifier.weight(1f)){Text(title,color=Color.White,fontWeight=FontWeight.Bold);Text("LIVE  ·  "+people.size+" participants",color=LIME,style=MaterialTheme.typography.labelSmall)}
-    TextButton(onClick={showPeople=true}){Text("People",color=Color.White)}
-    TextButton(onClick={finish()}){Text("Leave",color=Color(0xFFFF7777))}
-   }
-   Box((if(immersiveScreen)Modifier.fillMaxSize() else Modifier.weight(1f).fillMaxWidth().padding(horizontal=10.dp)).background(Color(0xFF080A10),if(immersiveScreen)RoundedCornerShape(0.dp) else RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){
-    val main=screen?:teacherVideo
-    if(main!=null)VideoTrackView(trackReference=main,modifier=Modifier.fillMaxSize(),room=room) else Column(horizontalAlignment=Alignment.CenterHorizontally){Text("LiveLearn classroom",color=Color.White);Text("Waiting for video or screen share",color=MUTED)}
-    if(screen!=null){
-     Text("SCREEN SHARING",Modifier.align(Alignment.TopStart).padding(10.dp).background(CARD,RoundedCornerShape(6.dp)).padding(8.dp),color=Color.White)
-     TextButton(onClick={val next=!immersiveScreen;immersiveScreen=next;setImmersiveLandscape(next)},modifier=Modifier.align(Alignment.TopEnd).padding(8.dp).background(CARD,RoundedCornerShape(20.dp))){Text(if(immersiveScreen)"Exit full screen" else "Full screen · Landscape",color=Color.White)}
+
+  LaunchedEffect(room){
+   room.events.collect{e->if(e is RoomEvent.DataReceived)runCatching{
+    val p=JSONObject(e.data.toString(Charsets.UTF_8))
+    if(p.optString("type")=="sciencehub-speaking-permission"&&p.optString("identity")==room.localParticipant.identity?.value){
+     invited=p.optBoolean("allow");speakingAllowed=invited
+     status=if(invited)"Teacher invited you to participate" else "Speaking turn ended"
+     if(!invited){runCatching{media.setMicrophoneEnabled(false)};runCatching{media.setCameraEnabled(false)};mic=false;cam=false}
     }
-    if(self!=null&&screen!=null)VideoTrackView(trackReference=self,modifier=Modifier.align(Alignment.BottomEnd).padding(10.dp).size(110.dp,140.dp),room=room)
-    Text(status,Modifier.align(Alignment.BottomStart).padding(10.dp).background(CARD,RoundedCornerShape(6.dp)).padding(8.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
+   }}
+  }
+
+  val screen=tracks.firstOrNull{it.source==Track.Source.SCREEN_SHARE}
+  val self=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity==room.localParticipant.identity}
+  val teacherVideo=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity!=room.localParticipant.identity}
+  val mainTrack=screen?:if(isTeacher)self?:teacherVideo else teacherVideo?:self
+  val participantTracks=tracks.filter{it.source==Track.Source.CAMERA}
+
+  LaunchedEffect(screen){if(screen==null&&immersiveScreen){immersiveScreen=false;setImmersiveLandscape(false)}}
+
+  Column(Modifier.fillMaxSize().background(Color(0xFF080A12))){
+   if(!immersiveScreen){
+    Row(
+     Modifier.fillMaxWidth().height(66.dp).background(Color(0xFF0C101B)).padding(horizontal=14.dp),
+     verticalAlignment=Alignment.CenterVertically,
+     horizontalArrangement=Arrangement.spacedBy(10.dp)
+    ){
+     Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF7138D5)),contentAlignment=Alignment.Center){Text("L",color=Color.White,fontWeight=FontWeight.Bold)}
+     Column(Modifier.weight(1f)){
+      Text(title,color=Color.White,fontWeight=FontWeight.Bold,maxLines=1)
+      Text("LIVE  ·  ${people.size} participants",color=Color(0xFFC8F169),style=MaterialTheme.typography.labelSmall)
+     }
+     TextButton(onClick={showPeople=true},contentPadding=PaddingValues(horizontal=7.dp)){Text("People",color=Color.White)}
+     if(isTeacher){
+      Button(onClick={
+       if(!ending){ending=true;lifecycleScope.launch(Dispatchers.IO){
+        try{endLesson();withContext(Dispatchers.Main){finish()}}
+        catch(e:Exception){withContext(Dispatchers.Main){ending=false;status=e.message?: "Could not end lesson"}}}
+       }
+      },enabled=!ending,contentPadding=PaddingValues(horizontal=10.dp,vertical=6.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF421D2B),contentColor=Color(0xFFFFA6B3))){
+       Text(if(ending)"Ending…" else "■ End lesson",style=MaterialTheme.typography.labelMedium)
+      }
+     }
+     TextButton(onClick={finish()},contentPadding=PaddingValues(horizontal=6.dp)){Text("Leave",color=Color(0xFFFF8998))}
+    }
    }
-   if(!immersiveScreen) LazyRow(Modifier.fillMaxWidth().height(112.dp).padding(8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-    items(tracks.filter{it.source==Track.Source.CAMERA}){t->Column(Modifier.width(112.dp).fillMaxHeight().background(CARD,RoundedCornerShape(8.dp))){VideoTrackView(trackReference=t,modifier=Modifier.weight(1f).fillMaxWidth(),room=room);Text(t.participant.name?:t.participant.identity?.value?:"Participant",Modifier.padding(4.dp),color=Color.White,style=MaterialTheme.typography.labelSmall,maxLines=1)}}
+
+   Box(
+    (if(immersiveScreen)Modifier.fillMaxSize() else Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp))
+     .clip(if(immersiveScreen)RoundedCornerShape(0.dp) else RoundedCornerShape(18.dp))
+     .background(Color(0xFF0B0E18)),
+    contentAlignment=Alignment.Center
+   ){
+    if(mainTrack!=null){
+     VideoTrackView(trackReference=mainTrack,modifier=Modifier.fillMaxSize(),room=room)
+    }else{
+     Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
+      Box(Modifier.size(88.dp).clip(CircleShape).background(Color(0xFF38206E)),contentAlignment=Alignment.Center){Text(title.take(2).uppercase(),color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.headlineMedium)}
+      Text(if(isTeacher)"Your camera will appear here" else "Waiting for the teacher",color=Color.White,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium)
+      Text("The classroom is ready. Video and screen sharing will appear here.",color=MUTED,style=MaterialTheme.typography.bodySmall)
+     }
+    }
+
+    if(self!=null&&mainTrack!=self&&!immersiveScreen){
+     Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).size(112.dp,142.dp).clip(RoundedCornerShape(14.dp)).background(CARD)){
+      VideoTrackView(trackReference=self,modifier=Modifier.fillMaxSize(),room=room)
+      Text("You",Modifier.align(Alignment.BottomStart).padding(7.dp).background(Color(0xCC080A12),RoundedCornerShape(6.dp)).padding(horizontal=7.dp,vertical=4.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
+     }
+    }
+    if(screen!=null){
+     Text("SCREEN SHARING",Modifier.align(Alignment.TopStart).padding(12.dp).background(CARD,RoundedCornerShape(7.dp)).padding(8.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
+     TextButton(onClick={val next=!immersiveScreen;immersiveScreen=next;setImmersiveLandscape(next)},modifier=Modifier.align(Alignment.TopEnd).padding(8.dp).background(CARD,RoundedCornerShape(20.dp))){Text(if(immersiveScreen)"Exit full screen" else "Full screen",color=Color.White)}
+    }
+    Text(status,Modifier.align(Alignment.BottomStart).padding(12.dp).background(CARD.copy(alpha=.94f),RoundedCornerShape(8.dp)).padding(horizontal=10.dp,vertical=7.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
    }
-   if(!immersiveScreen&&!isTeacher&&invited)Row(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF14382B),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
-    Text("Teacher invited you to participate",Modifier.weight(1f),color=Color.White)
-    Button(onClick={askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{media.setMicrophoneEnabled(true);mic=true;invited=false;status="You joined the discussion. Turn on your camera when ready."}catch(e:Exception){status=e.message?:"Microphone error"}}}}){Text("Accept")}
-   }
-   if(!immersiveScreen) Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.SpaceEvenly){
-    ButtonControl(if(mic)"Mic on" else "Mic off",mic){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{media.setMicrophoneEnabled(!mic);mic=!mic}}}
-    ButtonControl(if(cam)"Cam on" else "Cam off",cam){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}}
-    ButtonControl(if(sharing)"Stop" else "Share",sharing){if(!isTeacher&&!speakingAllowed)status="Wait for the teacher to grant participation first" else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true}catch(e:Exception){status=e.message?:"Screen sharing failed"}}}}
-    ButtonControl(if(hand)"Hand down" else "Raise hand",hand){hand=!hand;lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-hand-raise").put("raised",hand).toString().toByteArray())}}
-    ButtonControl("Chat",false){showChat=true}
+
+   if(!immersiveScreen){
+    LazyRow(
+     Modifier.fillMaxWidth().height(104.dp).padding(start=12.dp,end=12.dp,top=2.dp,bottom=8.dp),
+     horizontalArrangement=Arrangement.spacedBy(9.dp)
+    ){
+     items(participantTracks){t->
+      Column(Modifier.width(126.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(CARD)){
+       Box(Modifier.weight(1f).fillMaxWidth()){
+        VideoTrackView(trackReference=t,modifier=Modifier.fillMaxSize(),room=room)
+        if(t.participant.identity==room.localParticipant.identity)Text("YOU",Modifier.align(Alignment.TopEnd).padding(5.dp).background(Color(0xFF7138D5),RoundedCornerShape(5.dp)).padding(horizontal=5.dp,vertical=3.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
+       }
+       Text(t.participant.name?:t.participant.identity?.value?:"Participant",Modifier.padding(horizontal=7.dp,vertical=5.dp),color=Color.White,style=MaterialTheme.typography.labelSmall,maxLines=1)
+      }
+     }
+     if(participantTracks.isEmpty()){
+      item{Box(Modifier.fillMaxWidth().height(82.dp),contentAlignment=Alignment.Center){Text("Participants will appear here",color=MUTED,style=MaterialTheme.typography.labelSmall)}}
+     }
+    }
+
+    if(!isTeacher&&invited)Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp).background(Color(0xFF14382B),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
+     Text("Teacher invited you to participate",Modifier.weight(1f),color=Color.White)
+     Button(onClick={askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{media.setMicrophoneEnabled(true);mic=true;invited=false;status="You joined the discussion. Turn on your camera when ready."}catch(e:Exception){status=e.message?: "Microphone error"}}}}){Text("Accept")}
+    }
+
+    Row(
+     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp,vertical=9.dp),
+     horizontalArrangement=Arrangement.spacedBy(8.dp),
+     verticalAlignment=Alignment.CenterVertically
+    ){
+     ClassroomControl(if(mic)"Mic" else "Mic",if(mic)"●" else "♩",mic){
+      if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{media.setMicrophoneEnabled(!mic);mic=!mic}}
+     }
+     ClassroomControl(if(cam)"Stop video" else "Camera",if(cam)"▣" else "▣",cam){
+      if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}
+     }
+     ClassroomControl(if(sharing)"Stop share" else "Share", "▤",sharing){
+      if(!isTeacher&&!speakingAllowed)status="Wait for the teacher to grant participation first" else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
+     }
+     ClassroomControl(if(hand)"Lower hand" else "Raise hand","✋",hand){
+      hand=!hand;lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-hand-raise").put("raised",hand).toString().toByteArray())}
+     }
+     ClassroomControl("People","♟",false){showPeople=true}
+     ClassroomControl("Chat","▢",false){showChat=true}
+    }
    }
   }
-  if(showPeople)AlertDialog(onDismissRequest={showPeople=false},title={Text("Participants · "+people.size)},text={Column{people.forEach{p->Row(verticalAlignment=Alignment.CenterVertically){Text(p.name?:p.identity?.value?:"Participant",Modifier.weight(1f));if(isTeacher&&p.identity!=room.localParticipant.identity)TextButton(onClick={val id=p.identity?.value?:return@TextButton;lifecycleScope.launch(Dispatchers.IO){grant(id);withContext(Dispatchers.Main){room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",id).put("allow",true).toString().toByteArray());status="Invitation sent"}}}){Text("Invite")}}}}},confirmButton={TextButton(onClick={showPeople=false}){Text("Close")}})
-  if(showChat)AlertDialog(onDismissRequest={showChat=false},title={Text("Classroom message")},text={OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message")})},confirmButton={TextButton(onClick={val s=draft.trim();if(s.isNotEmpty())lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-private-message").put("text",s).toString().toByteArray(),)};draft="";showChat=false}){Text("Send")}},dismissButton={TextButton(onClick={showChat=false}){Text("Cancel")}})
+
+  if(showPeople)AlertDialog(
+   onDismissRequest={showPeople=false},
+   title={Text("Participants · ${people.size}")},
+   text={Column{people.forEach{p->Row(verticalAlignment=Alignment.CenterVertically){
+    Text(p.name?:p.identity?.value?:"Participant",Modifier.weight(1f),maxLines=1)
+    if(isTeacher&&p.identity!=room.localParticipant.identity)TextButton(onClick={val id=p.identity?.value?:return@TextButton;lifecycleScope.launch(Dispatchers.IO){try{grant(id);withContext(Dispatchers.Main){room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",id).put("allow",true).toString().toByteArray());status="Invitation sent"}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?: "Could not invite participant"}}}}){Text("Invite")}
+   }}}},
+   confirmButton={TextButton(onClick={showPeople=false}){Text("Close")}}
+  )
+  if(showChat)AlertDialog(
+   onDismissRequest={showChat=false},
+   title={Text("Classroom chat")},
+   text={OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message")})},
+   confirmButton={TextButton(onClick={val message=draft.trim();if(message.isNotEmpty())lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-private-message").put("text",message).toString().toByteArray())};draft="";showChat=false}){Text("Send")}},
+   dismissButton={TextButton(onClick={showChat=false}){Text("Cancel")}}
+  )
  }
- @Composable private fun ButtonControl(label:String,active:Boolean,click:()->Unit){Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.clickable(onClick=click).padding(horizontal=2.dp)){Box(Modifier.size(44.dp).background(if(active)ACCENT else CARD,CircleShape),contentAlignment=Alignment.Center){Text(label.take(1),color=Color.White,fontWeight=FontWeight.Bold)};Text(label,color=MUTED,style=MaterialTheme.typography.labelSmall)}}
+
+ @Composable private fun ClassroomControl(label:String,icon:String,active:Boolean,click:()->Unit){
+  Column(
+   Modifier.widthIn(min=66.dp).clip(RoundedCornerShape(13.dp))
+    .background(if(active)Color(0xFF302052) else Color(0xFF141722))
+    .clickable(onClick=click).padding(horizontal=10.dp,vertical=9.dp),
+   horizontalAlignment=Alignment.CenterHorizontally,
+   verticalArrangement=Arrangement.spacedBy(4.dp)
+  ){
+   Text(icon,color=if(active)Color(0xFFD8C5FF) else Color(0xFFE5E7EF),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
+   Text(label,color=Color(0xFFC4C8D5),style=MaterialTheme.typography.labelSmall,maxLines=1)
+  }
+ }
+
+ private fun endLesson(){
+  val c=URL("$API/classrooms/lessons/$lessonId/end/").openConnection() as HttpURLConnection
+  c.requestMethod="POST";c.connectTimeout=15000;c.readTimeout=20000
+  c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Content-Type","application/json")
+  c.doOutput=true;c.outputStream.use{it.write("{}".toByteArray())}
+  val code=c.responseCode
+  val body=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()}
+  c.disconnect()
+  if(code !in 200..299)error(runCatching{JSONObject(body).optString("detail")}.getOrNull().orEmpty().ifBlank{"Could not end lesson ($code)"})
+ }
  private fun grant(identity:String){
   val c=URL("$API/classrooms/lessons/$lessonId/participants/speaking-permission/").openConnection() as HttpURLConnection
   c.requestMethod="POST";c.connectTimeout=10000;c.readTimeout=15000;c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Content-Type","application/json");c.doOutput=true
