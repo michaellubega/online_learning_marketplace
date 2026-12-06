@@ -35,8 +35,8 @@
   width: 22px;
   height: 22px;
   border-radius: 7px;
-  background: linear-gradient(145deg, #a78bfa, #6d28d9);
-  box-shadow: 0 0 16px rgba(139, 92, 246, 0.55);
+  background: linear-gradient(145deg, #c8f169, #176b52);
+  box-shadow: 0 0 16px rgba(23, 107, 82, 0.35);
 }
 
 .titleBlock {
