@@ -777,6 +777,7 @@ fun EmptyState(
 fun LessonCard(
     item: JSONObject,
     account: JSONObject,
+    hasSubscriptionAccess: Boolean = false,
     onOpen: (String) -> Unit,
     emphasize: Boolean = false,
     now: Long = System.currentTimeMillis(),
@@ -874,7 +875,7 @@ fun LessonCard(
             Spacer(Modifier.weight(1f))
             when {
                 joinable -> SmallActionButton(
-                    text = if (isOwner || free) "Join class" else "Unlock lesson",
+                    text = if (isOwner || free || hasSubscriptionAccess) "Join class" else "Unlock lesson",
                     filled = true,
                     onClick = { if (id.isNotBlank()) onOpen(id) }
                 )
@@ -894,6 +895,7 @@ fun LessonCard(
 fun CompactLessonRow(
     item: JSONObject,
     account: JSONObject,
+    hasSubscriptionAccess: Boolean = false,
     onOpen: (String) -> Unit,
     timeMode: Boolean = false,
     now: Long = System.currentTimeMillis(),
@@ -907,7 +909,12 @@ fun CompactLessonRow(
     val accent = subjectColor(subject)
     val id = item.optString("id")
     val shape = RoundedCornerShape(20.dp)
-    val access = if (free) "Free" else "Subscribers"
+    val access = when {
+        free -> "Free"
+        isOwner -> "Your classroom"
+        hasSubscriptionAccess -> "Subscription active"
+        else -> "Unlock lesson"
+    }
 
     Row(
         modifier = Modifier
