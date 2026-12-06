@@ -45,7 +45,7 @@ jobs:
       - name: Build signed release APK
         working-directory: android
         env:
-          LIVELEARN_KEYSTORE_PATH: app/my-release-key.jks
+          LIVELEARN_KEYSTORE_PATH: my-release-key.jks
           LIVELEARN_KEYSTORE_PASSWORD: ${{ secrets.LIVELEARN_KEYSTORE_PASSWORD }}
           LIVELEARN_KEY_ALIAS: ${{ secrets.LIVELEARN_KEY_ALIAS }}
           LIVELEARN_KEY_PASSWORD: ${{ secrets.LIVELEARN_KEY_PASSWORD }}
