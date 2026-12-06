@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
@@ -138,6 +139,7 @@ class ClassroomActivity:AppCompatActivity(){
   var latestReaction by remember{mutableStateOf("")}
   var showPeople by remember{mutableStateOf(false)}
   var showChat by remember{mutableStateOf(false)}
+  var chatEnabled by remember{mutableStateOf(true)}
   var immersiveScreen by remember{mutableStateOf(false)}
   var draft by remember{mutableStateOf("")}
   val chatMessages=remember{mutableStateListOf<String>()}
@@ -195,18 +197,15 @@ class ClassroomActivity:AppCompatActivity(){
   Column(Modifier.fillMaxSize().background(Color(0xFF070A12))){
    if(!immersiveScreen){
     Row(Modifier.fillMaxWidth().height(58.dp).background(Color(0xFF0C101B)).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-     Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF176B52)),contentAlignment=Alignment.Center){Text("L",color=Color.White,fontWeight=FontWeight.Bold)}
-     Column(Modifier.weight(1f)){
-      Text("LiveLearn",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
-      Text("$title · ${if(isTeacher) "Teacher" else "Student"}",color=Color(0xFF9AA2B6),style=MaterialTheme.typography.labelSmall,maxLines=1)
-     }
+     Box(Modifier.size(26.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF91D94D)),contentAlignment=Alignment.Center){Text("L",color=Color(0xFF102014),fontWeight=FontWeight.ExtraBold)}
+     Text(title,color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium,maxLines=1,modifier=Modifier.weight(1f))
      Row(Modifier.clip(RoundedCornerShape(50)).background(Color(0x33EF4444)).padding(horizontal=8.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
       Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFEF4444)))
       Text("LIVE",color=Color(0xFFFCA5A5),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
      }
      Text("👥 ${people.size}",color=Color(0xFFC7CCDB),style=MaterialTheme.typography.labelSmall)
      if(isTeacher){
-      TextButton(onClick={if(!ending){ending=true;lifecycleScope.launch(Dispatchers.IO){try{endLesson();withContext(Dispatchers.Main){finish()}}catch(e:Exception){withContext(Dispatchers.Main){ending=false;status=e.message?: "Could not end lesson"}}}}},enabled=!ending,contentPadding=PaddingValues(horizontal=7.dp)){Text(if(ending)"Ending…" else "End",color=Color(0xFFFDA4AF),style=MaterialTheme.typography.labelSmall)}
+      Box(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF29131D)).clickable(enabled=!ending){if(!ending){ending=true;lifecycleScope.launch(Dispatchers.IO){try{endLesson();withContext(Dispatchers.Main){finish()}}catch(e:Exception){withContext(Dispatchers.Main){ending=false;status=e.message?: "Could not end lesson"}}}}}.padding(horizontal=12.dp,vertical=11.dp)){Text(if(ending)"Ending…" else "■ End lesson",color=Color(0xFFF5A1B1),fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.labelLarge)}
      }
      TextButton(onClick={finish()},contentPadding=PaddingValues(horizontal=5.dp)){Text("✕",color=Color(0xFFFDA4AF))}
     }
@@ -275,32 +274,49 @@ class ClassroomActivity:AppCompatActivity(){
     }
 
     Row(
-     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp,vertical=9.dp),
-     horizontalArrangement=Arrangement.spacedBy(8.dp),
+     Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=8.dp),
+     horizontalArrangement=Arrangement.spacedBy(6.dp),
      verticalAlignment=Alignment.CenterVertically
     ){
      if(isTeacher){
-      ClassroomControl("Mic","♩",mic){askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{media.setMicrophoneEnabled(!mic);mic=!mic}}}
-      ClassroomControl(if(cam)"Stop video" else "Camera","▣",cam){askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}}
-      ClassroomControl(if(sharing)"Stop share" else "Share","▤",sharing){
+      ClassroomControl("Disable chat","▢̸",!chatEnabled,Modifier.weight(1f)){
+       val next=!chatEnabled
+       lifecycleScope.launch(Dispatchers.IO){
+        try{
+         val c=URL("$API/classrooms/lessons/$lessonId/messages/").openConnection() as HttpURLConnection
+         c.requestMethod="POST";c.connectTimeout=15000;c.readTimeout=20000
+         c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Content-Type","application/json")
+         c.doOutput=true;c.outputStream.use{it.write(JSONObject().put("action","set_conversations").put("enabled",next).toString().toByteArray())}
+         val code=c.responseCode;val body=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()};c.disconnect()
+         if(code !in 200..299)error(runCatching{JSONObject(body).optString("detail")}.getOrNull().orEmpty().ifBlank{"Could not update chat setting"})
+         withContext(Dispatchers.Main){chatEnabled=next;status=if(next)"Classroom chat enabled" else "Classroom chat disabled"}
+        }catch(e:Exception){withContext(Dispatchers.Main){status=e.message?: "Could not update chat"}}
+       }
+      }
+      ClassroomControl("Mic","♩̸",!mic,Modifier.weight(1f)){askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{media.setMicrophoneEnabled(!mic);mic=!mic}}}
+      ClassroomControl("Camera","▣̸",!cam,Modifier.weight(1f)){askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}}
+      ClassroomControl("Share","▰",sharing,Modifier.weight(1f)){
        if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false}
        else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="You are sharing your screen"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
       }
+      ClassroomControl("Hands","✋",false,Modifier.weight(1f)){showPeople=true;status="View participants to manage raised hands"}
+      ClassroomControl("People","♟",false,Modifier.weight(1f)){showPeople=true}
      }else{
-      ClassroomControl("Mic","♩",mic){
+      ClassroomControl("Chat","▢",false,Modifier.weight(1f)){showChat=true}
+      ClassroomControl("Mic","♩̸",!mic,Modifier.weight(1f)){
        if(!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{media.setMicrophoneEnabled(!mic);mic=!mic}}
       }
-      ClassroomControl(if(sharing)"Stop share" else "Share","▤",sharing){
+      ClassroomControl("Camera","▣̸",true,Modifier.weight(1f)){status="Student cameras are disabled"}
+      ClassroomControl("Share","▰",sharing,Modifier.weight(1f)){
        if(!invited)status="Wait for the teacher's invitation before sharing your screen" else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="You are sharing your screen"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
       }
-      ClassroomControl(if(hand)"Lower hand" else "Raise hand","✋",hand){
+      ClassroomControl(if(hand)"Hands" else "Hands","✋",hand,Modifier.weight(1f)){
        hand=!hand
        lifecycleScope.launch{runCatching{room.localParticipant.publishData(JSONObject().put("type","livelearn-hand-raise").put("identity",room.localParticipant.identity?.value).put("name",room.localParticipant.name).put("raised",hand).toString().toByteArray());status=if(hand)"Hand raised" else "Hand lowered"}.onFailure{status="Could not raise hand"}}
       }
+      ClassroomControl("People","♟",false,Modifier.weight(1f)){showPeople=true}
      }
-     ClassroomControl("React","☺",false){latestReaction="Choose a reaction"}
-     ClassroomControl("People","♟",false){showPeople=true}
-     ClassroomControl("Chat","▢",false){showChat=true}
+    }
     }
    }
   }
@@ -385,16 +401,17 @@ class ClassroomActivity:AppCompatActivity(){
    }
   }
   }
- @Composable private fun ClassroomControl(label:String,icon:String,active:Boolean,click:()->Unit){
+ @Composable private fun ClassroomControl(label:String,icon:String,active:Boolean,modifier:Modifier=Modifier,click:()->Unit){
   Column(
-   Modifier.widthIn(min=52.dp).height(50.dp).clip(RoundedCornerShape(10.dp))
-    .background(if(active)Color(0xFF302052) else Color(0xFF141722))
-    .clickable(onClick=click).padding(horizontal=5.dp,vertical=4.dp),
+   modifier.height(62.dp).clip(RoundedCornerShape(14.dp))
+    .background(if(active)Color(0xFF211B35) else Color(0xFF111521))
+    .clickable(onClick=click).padding(horizontal=2.dp,vertical=5.dp),
    horizontalAlignment=Alignment.CenterHorizontally,
-   verticalArrangement=Arrangement.spacedBy(4.dp)
+   verticalArrangement=Arrangement.spacedBy(3.dp),
+   verticalArrangement = Arrangement.Center
   ){
-   Text(icon,color=if(active)Color(0xFFD8C5FF) else Color(0xFFE5E7EF),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
-   Text(label,color=Color(0xFFC4C8D5),style=MaterialTheme.typography.labelSmall,maxLines=1)
+   Text(icon,color=if(active)Color(0xFFD8C5FF) else Color(0xFFE5E7EF),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,maxLines=1)
+   Text(label,color=Color(0xFFD0D3DE),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Medium,maxLines=2,lineHeight=12.sp)
   }
  }
 
