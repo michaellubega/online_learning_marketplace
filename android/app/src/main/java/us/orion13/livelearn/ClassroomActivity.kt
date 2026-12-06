@@ -2,6 +2,7 @@ package us.orion13.livelearn
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import io.livekit.android.compose.local.RoomScope
 import io.livekit.android.compose.state.rememberLocalMedia
@@ -108,6 +110,12 @@ class ClassroomActivity:AppCompatActivity(){
    if(next.isBlank())false else{access=next;val r=d.optString("refresh");if(r.isNotBlank())refresh=r;getSharedPreferences("livelearn_session",MODE_PRIVATE).edit().putString("access",access).putString("refresh",refresh).apply();true}
   }
  }catch(e:Exception){false}
+ private fun setImmersiveLandscape(enabled:Boolean){
+  requestedOrientation=if(enabled)ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+  val controller=WindowInsetsControllerCompat(window,window.decorView)
+  if(enabled)controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+  else controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+ }
  private fun askMedia(permission:String,action:()->Unit){if(ContextCompat.checkSelfPermission(this,permission)==PackageManager.PERMISSION_GRANTED)action() else {afterMediaPermission=action;requestedMediaPermission=permission;permissions.launch(arrayOf(permission))}}
  private fun askScreen(action:(Intent)->Unit){afterScreenCapture=action;val m=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager;screenCapture.launch(m.createScreenCaptureIntent())}
  @Composable private fun RoomUI(room:Room){
@@ -116,7 +124,7 @@ class ClassroomActivity:AppCompatActivity(){
   val media=rememberLocalMedia()
   var mic by remember{mutableStateOf(false)};var cam by remember{mutableStateOf(false)};var sharing by remember{mutableStateOf(false)}
   var invited by remember{mutableStateOf(false)};var speakingAllowed by remember{mutableStateOf(false)};var hand by remember{mutableStateOf(false)}
-  var showPeople by remember{mutableStateOf(false)};var showChat by remember{mutableStateOf(false)}
+  var showPeople by remember{mutableStateOf(false)};var showChat by remember{mutableStateOf(false)};var immersiveScreen by remember{mutableStateOf(false)}
   var draft by remember{mutableStateOf("")};var status by remember{mutableStateOf("Connected")}
   val isTeacher=role=="teacher"
   LaunchedEffect(room){room.events.collect{e->if(e is RoomEvent.DataReceived)runCatching{
@@ -129,27 +137,31 @@ class ClassroomActivity:AppCompatActivity(){
   val screen=tracks.firstOrNull{it.source==Track.Source.SCREEN_SHARE}
   val teacherVideo=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity!=room.localParticipant.identity}
   val self=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity==room.localParticipant.identity}
-  Column(Modifier.fillMaxSize().background(BG).padding(top=8.dp)){
-   Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){
+  LaunchedEffect(screen){if(screen==null&&immersiveScreen){immersiveScreen=false;setImmersiveLandscape(false)}}
+  Column(Modifier.fillMaxSize().background(BG).padding(top=if(immersiveScreen)0.dp else 8.dp)){
+   if(!immersiveScreen) Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){
     Column(Modifier.weight(1f)){Text(title,color=Color.White,fontWeight=FontWeight.Bold);Text("LIVE  ·  "+people.size+" participants",color=LIME,style=MaterialTheme.typography.labelSmall)}
     TextButton(onClick={showPeople=true}){Text("People",color=Color.White)}
     TextButton(onClick={finish()}){Text("Leave",color=Color(0xFFFF7777))}
    }
-   Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal=10.dp).background(Color(0xFF080A10),RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){
+   Box((if(immersiveScreen)Modifier.fillMaxSize() else Modifier.weight(1f).fillMaxWidth().padding(horizontal=10.dp)).background(Color(0xFF080A10),if(immersiveScreen)RoundedCornerShape(0.dp) else RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){
     val main=screen?:teacherVideo
     if(main!=null)VideoTrackView(trackReference=main,modifier=Modifier.fillMaxSize(),room=room) else Column(horizontalAlignment=Alignment.CenterHorizontally){Text("LiveLearn classroom",color=Color.White);Text("Waiting for video or screen share",color=MUTED)}
-    if(screen!=null)Text("SCREEN SHARING",Modifier.align(Alignment.TopStart).padding(10.dp).background(CARD,RoundedCornerShape(6.dp)).padding(8.dp),color=Color.White)
+    if(screen!=null){
+     Text("SCREEN SHARING",Modifier.align(Alignment.TopStart).padding(10.dp).background(CARD,RoundedCornerShape(6.dp)).padding(8.dp),color=Color.White)
+     TextButton(onClick={val next=!immersiveScreen;immersiveScreen=next;setImmersiveLandscape(next)},modifier=Modifier.align(Alignment.TopEnd).padding(8.dp).background(CARD,RoundedCornerShape(20.dp))){Text(if(immersiveScreen)"Exit full screen" else "Full screen · Landscape",color=Color.White)}
+    }
     if(self!=null&&screen!=null)VideoTrackView(trackReference=self,modifier=Modifier.align(Alignment.BottomEnd).padding(10.dp).size(110.dp,140.dp),room=room)
     Text(status,Modifier.align(Alignment.BottomStart).padding(10.dp).background(CARD,RoundedCornerShape(6.dp)).padding(8.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
    }
-   LazyRow(Modifier.fillMaxWidth().height(112.dp).padding(8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   if(!immersiveScreen) LazyRow(Modifier.fillMaxWidth().height(112.dp).padding(8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
     items(tracks.filter{it.source==Track.Source.CAMERA}){t->Column(Modifier.width(112.dp).fillMaxHeight().background(CARD,RoundedCornerShape(8.dp))){VideoTrackView(trackReference=t,modifier=Modifier.weight(1f).fillMaxWidth(),room=room);Text(t.participant.name?:t.participant.identity?.value?:"Participant",Modifier.padding(4.dp),color=Color.White,style=MaterialTheme.typography.labelSmall,maxLines=1)}}
    }
-   if(!isTeacher&&invited)Row(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF14382B),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
+   if(!immersiveScreen&&!isTeacher&&invited)Row(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF14382B),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
     Text("Teacher invited you to participate",Modifier.weight(1f),color=Color.White)
     Button(onClick={askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{media.setMicrophoneEnabled(true);mic=true;invited=false;status="You joined the discussion. Turn on your camera when ready."}catch(e:Exception){status=e.message?:"Microphone error"}}}}){Text("Accept")}
    }
-   Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.SpaceEvenly){
+   if(!immersiveScreen) Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.SpaceEvenly){
     ButtonControl(if(mic)"Mic on" else "Mic off",mic){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{media.setMicrophoneEnabled(!mic);mic=!mic}}}
     ButtonControl(if(cam)"Cam on" else "Cam off",cam){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}}
     ButtonControl(if(sharing)"Stop" else "Share",sharing){if(!isTeacher&&!speakingAllowed)status="Wait for the teacher to grant participation first" else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true}catch(e:Exception){status=e.message?:"Screen sharing failed"}}}}
