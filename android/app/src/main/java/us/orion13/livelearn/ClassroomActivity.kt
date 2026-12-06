@@ -37,7 +37,7 @@ import io.livekit.android.room.track.screencapture.ScreenCaptureParams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.collect
+import io.livekit.android.events.collect
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -139,7 +139,7 @@ class ClassroomActivity:AppCompatActivity(){
     ButtonControl("Chat",false){showChat=true}
    }
   }
-  if(showPeople)AlertDialog(onDismissRequest={showPeople=false},title={Text("Participants · "+people.size)},text={Column{people.forEach{p->Row(verticalAlignment=Alignment.CenterVertically){Text(p.name?:p.identity?.value?:"Participant",Modifier.weight(1f));if(isTeacher&&p.identity!=room.localParticipant.identity)TextButton(onClick={val id=p.identity?.value?:return@TextButton;lifecycleScope.launch(Dispatchers.IO){grant(id);withContext(Dispatchers.Main){room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",id).put("allow",true).toString().toByteArray(),DataPublishReliability.RELIABLE);status="Invitation sent"}}}){Text("Invite")}}}}},confirmButton={TextButton(onClick={showPeople=false}){Text("Close")}})
+  if(showPeople)AlertDialog(onDismissRequest={showPeople=false},title={Text("Participants · "+people.size)},text={Column{people.forEach{p->Row(verticalAlignment=Alignment.CenterVertically){Text(p.name?:p.identity?.value?:"Participant",Modifier.weight(1f));if(isTeacher&&p.identity!=room.localParticipant.identity)TextButton(onClick={val id=p.identity?.value?:return@TextButton;lifecycleScope.launch(Dispatchers.IO){grant(id);withContext(Dispatchers.Main){room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",id).put("allow",true).toString().toByteArray());status="Invitation sent"}}}){Text("Invite")}}}}},confirmButton={TextButton(onClick={showPeople=false}){Text("Close")}})
   if(showChat)AlertDialog(onDismissRequest={showChat=false},title={Text("Classroom message")},text={OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message")})},confirmButton={TextButton(onClick={val s=draft.trim();if(s.isNotEmpty())lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-private-message").put("text",s).toString().toByteArray(),DataPublishReliability.RELIABLE)};draft="";showChat=false}){Text("Send")}},dismissButton={TextButton(onClick={showChat=false}){Text("Cancel")}})
  }
  @Composable private fun ButtonControl(label:String,active:Boolean,click:()->Unit){Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.clickable(onClick=click).padding(horizontal=2.dp)){Box(Modifier.size(44.dp).background(if(active)ACCENT else CARD,CircleShape),contentAlignment=Alignment.Center){Text(label.take(1),color=Color.White,fontWeight=FontWeight.Bold)};Text(label,color=MUTED,style=MaterialTheme.typography.labelSmall)}}
