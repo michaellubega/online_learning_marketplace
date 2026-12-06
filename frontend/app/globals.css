@@ -400,3 +400,7 @@
 /* iPhone/iPad fallback: immersive viewport layout when native Fullscreen API is unavailable. */
 .zoom-live-room.zoom-is-fullscreen{position:fixed!important;inset:0!important;z-index:9999!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;overflow:hidden!important;padding-bottom:env(safe-area-inset-bottom);}
 .zoom-device-permission-button{min-height:36px;padding:0 11px;border:1px solid #8b5cf6;border-radius:9px;background:#35136b;color:#fff;font-size:11px;font-weight:800;white-space:nowrap;}
+
+/* LiveLearn brand mark */
+.brand-mark{width:34px;height:34px;min-width:34px;background:transparent;border-radius:10px;overflow:hidden;}
+.brand-mark img{display:block;width:34px;height:34px;}
