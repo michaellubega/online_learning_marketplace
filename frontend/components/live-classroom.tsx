@@ -136,6 +136,8 @@ function ClassroomRoom({
   const [recipientId, setRecipientId] = useState("");
   const [sending, setSending] = useState(false);
   const [endingLesson, setEndingLesson] = useState(false);
+  const [screenStageFullscreen, setScreenStageFullscreen] = useState(false);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const [notice, setNotice] = useState("");
   const [noticeTone, setNoticeTone] = useState<"info" | "error" | "warn">("info");
   const [unread, setUnread] = useState(0);
@@ -176,6 +178,49 @@ function ClassroomRoom({
     },
     []
   );
+
+  useEffect(() => {
+    const syncFullscreen = () => {
+      const active = document.fullscreenElement === stageRef.current;
+      setScreenStageFullscreen(active);
+      if (!active && typeof screen !== "undefined") {
+        const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void };
+        orientation.unlock?.();
+      }
+    };
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
+
+  const toggleScreenStageFullscreen = async () => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    try {
+      if (document.fullscreenElement === stage) {
+        await document.exitFullscreen();
+        return;
+      }
+      if (!stage.requestFullscreen) {
+        showNotice("Full-screen viewing is not supported by this browser. Try opening LiveLearn in Chrome.", "warn");
+        return;
+      }
+      await stage.requestFullscreen();
+      // Orientation locking is supported by most Android browsers only after
+      // entering fullscreen and from this user-initiated button action.
+      if (typeof screen !== "undefined") {
+        const orientation = screen.orientation as ScreenOrientation & {
+          lock?: (value: "landscape") => Promise<void>;
+        };
+        try {
+          await orientation.lock?.("landscape");
+        } catch {
+          showNotice("Full screen is on. Rotate your device to landscape for a wider view.", "info");
+        }
+      }
+    } catch {
+      showNotice("Could not enter full-screen mode. Rotate your device to landscape instead.", "warn");
+    }
+  };
 
   useEffect(() => {
     if (!notice) return;
@@ -741,7 +786,7 @@ function ClassroomRoom({
 
       <div className={s.body}>
         <div className={s.stageWrap}>
-          <div className={s.stage}>
+          <div ref={stageRef} className={s.stage}>
             {role === "student" && canPublish && participation === "viewer" && inviteVisible && (
               <div className={s.banner}>
                 <div className={s.bannerText}>
@@ -824,6 +869,18 @@ function ClassroomRoom({
                   </button>
                 )}
               </div>
+            )}
+
+            {stageIsScreen && (
+              <button
+                type="button"
+                className={s.stageExpand}
+                onClick={() => void toggleScreenStageFullscreen()}
+                aria-label={screenStageFullscreen ? "Exit full-screen screen share" : "View shared screen full screen"}
+                title={screenStageFullscreen ? "Exit full screen" : "Full screen · landscape"}
+              >
+                {screenStageFullscreen ? "✕ Exit full screen" : "⛶ Full screen"}
+              </button>
             )}
 
             {audioBlocked && (
