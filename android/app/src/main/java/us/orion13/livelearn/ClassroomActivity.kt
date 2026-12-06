@@ -407,7 +407,6 @@ class ClassroomActivity:AppCompatActivity(){
     .background(if(active)Color(0xFF211B35) else Color(0xFF111521))
     .clickable(onClick=click).padding(horizontal=2.dp,vertical=5.dp),
    horizontalAlignment=Alignment.CenterHorizontally,
-   verticalArrangement=Arrangement.spacedBy(3.dp),
    verticalArrangement = Arrangement.Center
   ){
    Text(icon,color=if(active)Color(0xFFD8C5FF) else Color(0xFFE5E7EF),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,maxLines=1)
