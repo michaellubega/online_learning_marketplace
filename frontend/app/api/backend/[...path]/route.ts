@@ -24,7 +24,10 @@ async function proxy(request: Request, context: RouteContext) {
       headers,
       body,
       cache: "no-store",
-      redirect: "manual",
+      // Resolve upstream 307/308 redirects inside the server proxy. Android HttpURLConnection
+      // does not consistently replay POST bodies across these redirects, which can make
+      // token login appear as an empty-response failure.
+      redirect: "follow",
     });
     const responseHeaders = new Headers();
     for (const name of ["content-type", "cache-control", "www-authenticate"]) {
