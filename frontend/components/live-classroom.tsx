@@ -341,16 +341,37 @@ function ClassroomRoom({
     [tracks]
   );
 
-  const screenTrack = tracks.find(
-    (track) => track.source === Track.Source.ScreenShare
+  // Never render our own screen-share publication in the stage. When the
+  // sharer captures the LiveLearn tab/window, showing that local track inside
+  // the captured tab creates a recursive video feedback loop. Remote viewers
+  // still receive and render the teacher's screen-share track normally.
+  const remoteScreenTrack = tracks.find(
+    (track) =>
+      track.source === Track.Source.ScreenShare && !track.participant.isLocal
   );
-  const teacherTrack = teacherIdentity ? cameraTrackFor(teacherIdentity) : undefined;
-  const selectedTrack = selectedIdentity ? cameraTrackFor(selectedIdentity) : undefined;
+  const teacherTrack = teacherIdentity
+    ? tracks.find(
+        (track) =>
+          track.source === Track.Source.Camera &&
+          track.participant.identity === teacherIdentity &&
+          !track.participant.isLocal
+      )
+    : undefined;
+  const selectedTrack = selectedIdentity
+    ? tracks.find(
+        (track) =>
+          track.source === Track.Source.Camera &&
+          track.participant.identity === selectedIdentity &&
+          !track.participant.isLocal
+      )
+    : undefined;
   const anyRemoteCamera = tracks.find(
     (track) => track.source === Track.Source.Camera && !track.participant.isLocal
   );
+  // Local camera stays in the small self-preview; it must not be duplicated
+  // as the main stage when the teacher is the current user.
   const stageTrack =
-    screenTrack ?? selectedTrack ?? teacherTrack ?? anyRemoteCamera ?? undefined;
+    remoteScreenTrack ?? selectedTrack ?? teacherTrack ?? anyRemoteCamera ?? undefined;
   const localCameraTrack = localParticipant
     ? cameraTrackFor(localParticipant.identity)
     : undefined;
