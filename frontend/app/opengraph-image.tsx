@@ -23,22 +23,18 @@ export default function OpenGraphImage() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          <div
-            style={{
-              width: 66,
-              height: 66,
-              borderRadius: 19,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "linear-gradient(135deg,#8b5cf6,#5b21b6)",
-              border: "1px solid rgba(255,255,255,.35)",
-              fontSize: 36,
-              fontWeight: 800,
-            }}
-          >
-            L
-          </div>
+          <svg width="66" height="66" viewBox="0 0 64 64" style={{ borderRadius: 18, flexShrink: 0 }}>
+            <defs>
+              <linearGradient id="logoGradient" x1="8" y1="5" x2="56" y2="59" gradientUnits="userSpaceOnUse">
+                <stop stopColor="#8B5CF6" /><stop offset="1" stopColor="#5B21B6" />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="17" fill="#171044" />
+            <path d="M10 19.5c8-3.5 15.3-2.8 22 2.2v28c-6.7-5-14-5.7-22-2.2z" fill="url(#logoGradient)" stroke="#C4B5FD" strokeWidth="1.5" strokeLinejoin="round" />
+            <path d="M54 19.5c-8-3.5-15.3-2.8-22 2.2v28c6.7-5 14-5.7 22-2.2z" fill="url(#logoGradient)" stroke="#C4B5FD" strokeWidth="1.5" strokeLinejoin="round" />
+            <path d="M28 29.5 42 37l-14 7.5z" fill="#fff" />
+            <path d="M24 13c4.8-4 11.2-4 16 0M27 17c3-2.4 7-2.4 10 0" fill="none" stroke="#DDD6FE" strokeWidth="2.5" strokeLinecap="round" />
+          </svg>
           <div style={{ fontSize: 34, fontWeight: 800, letterSpacing: "-1px" }}>
             LiveLearn
           </div>
