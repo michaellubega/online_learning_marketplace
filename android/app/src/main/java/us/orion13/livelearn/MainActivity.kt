@@ -106,7 +106,7 @@ class MainActivity : AppCompatActivity() {
     private fun signIn(email: String, password: String) {
         notice = ""
         busy = true
-        call("POST", "/auth/token/", JSONObject().put("email", email.trim().lowercase()).put("password", password), false) { data ->
+        call("POST", "/auth/token/", JSONObject().put("email", email.trim()).put("password", password), false) { data ->
             busy = false
             val newAccess = data.optString("access")
             val newRefresh = data.optString("refresh")
@@ -276,30 +276,66 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun request(method: String, path: String, body: JSONObject?, auth: Boolean): JSONObject {
-        val connection = URL(API + path).openConnection() as HttpURLConnection
-        connection.requestMethod = method
-        connection.connectTimeout = 30000
-        connection.readTimeout = 60000
-        connection.setRequestProperty("Accept", "application/json")
-        if (auth && token.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer $token")
-        if (body != null) {
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json")
-            connection.outputStream.use { it.write(body.toString().toByteArray()) }
-        }
-        val code = connection.responseCode
-        val text = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-        connection.disconnect()
-        if (code !in 200..299) {
-            val message = try {
-                val error = JSONObject(text)
-                error.optString("detail").ifBlank { error.optString("message").ifBlank { readableFields(error) } }
-            } catch (_: Exception) {
-                text.trim().take(400).ifBlank { "The server returned an empty response. Please retry." }
+        val originalUrl = URL(API + path)
+        var currentUrl = originalUrl
+        var currentMethod = method
+        var currentBody = body
+
+        // Match browser fetch() redirect behavior. HttpURLConnection does not reliably
+        // replay POST bodies for 307/308 responses, which can break token sign-in.
+        for (redirectCount in 0..5) {
+            val connection = currentUrl.openConnection() as HttpURLConnection
+            connection.instanceFollowRedirects = false
+            connection.requestMethod = currentMethod
+            connection.connectTimeout = 30000
+            connection.readTimeout = 60000
+            connection.setRequestProperty("Accept", "application/json")
+            // Never forward a bearer token to a different host after a redirect.
+            if (auth && token.isNotBlank() && currentUrl.host.equals(originalUrl.host, ignoreCase = true)) {
+                connection.setRequestProperty("Authorization", "Bearer $token")
             }
-            throw Exception("Request failed ($code): ${message.ifBlank { "Please try again." }}")
+            if (currentBody != null && currentMethod != "GET" && currentMethod != "HEAD") {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(currentBody.toString().toByteArray(Charsets.UTF_8)) }
+            }
+
+            val code = connection.responseCode
+            if (code in 300..399) {
+                val location = connection.getHeaderField("Location")
+                connection.disconnect()
+                if (location.isNullOrBlank()) {
+                    throw Exception("Request redirected ($code) without a destination.")
+                }
+                if (redirectCount == 5) throw Exception("Too many server redirects ($code).")
+                currentUrl = URL(currentUrl, location)
+                if (code == HttpURLConnection.HTTP_SEE_OTHER ||
+                    ((code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP) &&
+                        currentMethod == "POST")
+                ) {
+                    currentMethod = "GET"
+                    currentBody = null
+                }
+                // 307/308 intentionally preserve the original method and JSON body.
+                continue
+            }
+
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            connection.disconnect()
+            if (code !in 200..299) {
+                val message = try {
+                    val error = JSONObject(text)
+                    error.optString("detail").ifBlank { error.optString("message").ifBlank { readableFields(error) } }
+                } catch (_: Exception) {
+                    text.trim().take(400).ifBlank { "The server returned an empty response. Please retry." }
+                }
+                throw Exception("Request failed ($code): ${message.ifBlank { "Please try again." }}")
+            }
+            if (text.trim().startsWith("[")) return JSONObject().put("results", JSONArray(text))
+            return JSONObject(text.ifBlank { "{}" })
         }
-        return if (text.trim().startsWith("[")) JSONObject().put("results", JSONArray(text)) else JSONObject(text.ifBlank { "{}" })
+        throw Exception("Too many server redirects.")
     }
 
     private suspend fun refreshAccessToken(): Boolean = withContext(Dispatchers.IO) {
