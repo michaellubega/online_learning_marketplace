@@ -20,6 +20,7 @@ import {
 import type { TrackReference } from "@livekit/components-react";
 import {
   RoomEvent,
+  DisconnectReason,
   Track,
   type Participant,
   type Room,
@@ -259,6 +260,21 @@ function ClassroomRoom({
       if (eventName) eventBus.off(eventName, update);
     };
   }, [room]);
+
+  useEffect(() => {
+    const handleRoomDisconnected = (reason?: DisconnectReason) => {
+      // Deleting the LiveKit room is how the teacher ends a lesson for everyone.
+      // Send learners back to their workspace instead of leaving a dead reconnect screen.
+      if (reason === DisconnectReason.ROOM_DELETED && !leavingRef.current) {
+        leavingRef.current = true;
+        onLeave();
+      }
+    };
+    room.on(RoomEvent.Disconnected, handleRoomDisconnected);
+    return () => {
+      room.off(RoomEvent.Disconnected, handleRoomDisconnected);
+    };
+  }, [room, onLeave]);
 
   useEffect(() => {
     const eventName = (RoomEvent as unknown as Record<string, string | undefined>)
