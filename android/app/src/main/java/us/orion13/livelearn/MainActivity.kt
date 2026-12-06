@@ -252,23 +252,35 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun lessonCard(item: JSONObject): View {
-        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16); background = rounded(Color.WHITE, Color.rgb(231, 227, 238)) }
-        card.addView(label(item.optString("title", "Learning session"), 17f, ink, true))
-        card.addView(label(item.optString("subject_name", "LiveLearn class"), 12f, muted).apply { setPadding(0, 5, 0, 12) })
-        card.addView(button("Open classroom") { openClassroom("classroom/" + item.optString("id")) })
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16, 16, 16, 15); background = rounded(Color.WHITE, line) }
+        val meta = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        meta.addView(label("LEARNING SESSION", 9f, purple, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val status = item.optString("status")
+        if (status.isNotBlank()) meta.addView(TextView(this).apply { text = status.uppercase(); textSize = 9f; setTextColor(purple); setPadding(9, 5, 9, 5); background = rounded(lavender, lavender) })
+        card.addView(meta)
+        card.addView(label(item.optString("title", "Learning session"), 17f, ink, true).apply { setPadding(0, 9, 0, 4) })
+        card.addView(label(item.optString("subject_name", "LiveLearn class"), 12f, muted).apply { setPadding(0, 0, 0, 13) })
+        card.addView(button("Enter classroom  →") { openClassroom("classroom/" + item.optString("id")) })
         return card
     }
 
     private fun profile(page: LinearLayout) {
-        page.addView(label(account.optString("email"), 14f, muted).apply { setPadding(0, 0, 0, 16) })
-        val first = field(page, "First name", account.optString("first_name"))
-        val last = field(page, "Last name", account.optString("last_name"))
-        val phone = field(page, "Phone number", account.optString("phone_number"), true)
-        page.addView(button("Save profile changes") {
-            call("PATCH", "/auth/me/", JSONObject().put("first_name", first.text.toString()).put("last_name", last.text.toString()).put("phone_number", phone.text.toString()), true) {
-                account = it; toast("Profile updated."); showTab("Profile")
-            }
-        }, full().apply { topMargin = 20 })
+        val summary = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(16); background = rounded(Color.WHITE, line) }
+        summary.addView(TextView(this).apply { text = account.optString("first_name").take(1).ifBlank { account.optString("email").take(1) }.uppercase(); textSize = 22f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; background = rounded(purple, purple) }, LinearLayout.LayoutParams(52, 52))
+        val who = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 0, 0, 0) }
+        who.addView(label(listOf(account.optString("first_name"), account.optString("last_name")).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Your profile" }, 16f, ink, true))
+        who.addView(label(account.optString("email"), 11f, muted).apply { setPadding(0, 3, 0, 0) })
+        summary.addView(who)
+        page.addView(summary, full().apply { bottomMargin = 16 })
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16); background = rounded(Color.WHITE, line) }
+        form.addView(label("PERSONAL INFORMATION", 10f, purple, true).apply { setPadding(0, 0, 0, 6) })
+        val first = field(form, "First name", account.optString("first_name"))
+        val last = field(form, "Last name", account.optString("last_name"))
+        val phone = field(form, "Phone number", account.optString("phone_number"), true)
+        page.addView(form, full())
+        page.addView(button("Save changes") {
+            call("PATCH", "/auth/me/", JSONObject().put("first_name", first.text.toString()).put("last_name", last.text.toString()).put("phone_number", phone.text.toString()), true) { account = it; toast("Profile updated."); showTab("Profile") }
+        }, full().apply { topMargin = 14 })
     }
 
     private fun field(page: LinearLayout, title: String, value: String, phone: Boolean = false): EditText {
