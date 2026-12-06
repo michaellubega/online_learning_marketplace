@@ -883,7 +883,11 @@ function ClassroomRoom({
                         participant.isMicrophoneEnabled ? "" : s.miniBadgeMuted
                       }`}
                     >
-                      {participant.isMicrophoneEnabled ? "Mic on" : "Muted"}
+                      {participant.isMicrophoneEnabled ? (
+                        <svg className={s.miniMediaIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3" /><path d="M5 11.5a7 7 0 0 0 14 0" /></svg>
+                      ) : (
+                        <svg className={s.miniMediaIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 3 18 18M9 9v3a3 3 0 0 0 5.1 2.1M15 9V5.5a3 3 0 0 0-5.7-1.3" /></svg>
+                      )}
                     </span>
                   </span>
                 </button>
@@ -1172,8 +1176,11 @@ function ClassroomRoom({
             disabled={updatingConversations}
             title={conversationEnabled ? "Disable student conversations" : "Enable student conversations"}
           >
-            <span className={s.controlIcon}>
-              {conversationEnabled ? "▱" : "▰"}
+            <span className={s.controlIcon} aria-hidden="true">
+              <svg className={s.mediaIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.5A2.5 2.5 0 0 1 3 14V5.5" />
+                {!conversationEnabled && <path d="m4 4 16 16" />}
+              </svg>
             </span>
             {updatingConversations ? "Updating…" : conversationEnabled ? "Disable chat" : "Enable chat"}
           </button>
