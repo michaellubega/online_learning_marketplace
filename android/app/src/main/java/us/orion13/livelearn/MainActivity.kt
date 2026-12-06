@@ -258,7 +258,8 @@ class MainActivity : AppCompatActivity() {
                         signOut("Your session expired. Please sign in again.")
                         return@launch
                     }
-                    // Preserve HTTP status codes (for example, 502) in the UI; stripping the first colon hid the most useful diagnostic detail.\n                    val message = raw.ifBlank { "Connection error. Please try again." }
+                    // Preserve HTTP status codes (for example, 502) in the UI; stripping the first colon hid the most useful diagnostic detail.
+                    val message = raw.ifBlank { "Connection error. Please try again." }
                     if (showError) {
                         if (screen == Screen.App) toast(message)
                         else {
