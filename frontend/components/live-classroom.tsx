@@ -121,9 +121,8 @@ function ClassroomRoom({
   const participants = useParticipants();
   const { localParticipant } = useLocalParticipant();
   const tracks = useTracks(
-    [Track.Source.Camera, Track.Source.ScreenShare],
-    { onlySubscribed: false }
-  ).filter((track): track is TrackReference => Boolean(track.publication));
+    [Track.Source.Camera, Track.Source.ScreenShare]
+  ).filter((track): track is TrackReference => Boolean(track.publication && track.publication.isSubscribed));
 
   const [panel, setPanel] = useState<Panel>(null);
   const [selectedIdentity, setSelectedIdentity] = useState<string | null>(null);
