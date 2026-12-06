@@ -10,6 +10,8 @@ import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.setPadding
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -26,7 +28,9 @@ class MainActivity : AppCompatActivity() {
     private val purple = Color.rgb(101, 48, 188)
     private val ink = Color.rgb(35, 29, 48)
     private val muted = Color.rgb(117, 111, 130)
-    private val bg = Color.rgb(247, 246, 250)
+    private val bg = Color.rgb(247, 245, 252)
+    private val line = Color.rgb(235, 230, 243)
+    private val lavender = Color.rgb(242, 236, 252)
     private lateinit var root: LinearLayout
     private var token = ""
     private var refresh = ""
@@ -47,7 +51,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun shell(): LinearLayout {
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets -> view.setPadding(0, insets.getInsets(WindowInsetsCompat.Type.statusBars()).top, 0, 0); insets }
         setContentView(root)
+        ViewCompat.requestApplyInsets(root)
         return root
     }
 
@@ -183,23 +189,29 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showTab(which: String) {
-        tab = which; shell()
-        val scroll = ScrollView(this)
-        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 18, 20, 24) }
-        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(label("L", 20f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setBackgroundColor(purple); setPadding(0, 8, 0, 8); layoutParams = LinearLayout.LayoutParams(42, 42) })
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 0, 0, 0) }
-        brand.addView(label("LiveLearn", 18f, ink, true)); brand.addView(label("YOUR LEARNING SPACE", 9f, muted, true))
-        head.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        head.addView(textAction("Sign out") { signOut() }); page.addView(head)
-        page.addView(label(when(which) { "Home" -> "YOUR DASHBOARD"; "Classes" -> "LEARNING LIBRARY"; "Timetable" -> "YOUR TIMETABLE"; "Live" -> "LIVE CLASSROOMS"; else -> "ACCOUNT SETTINGS" }, 11f, purple, true).apply { setPadding(0, 28, 0, 10); letterSpacing = .14f })
+        tab = which
+        shell()
+        val scroll = ScrollView(this).apply { clipToPadding = false }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 12, 20, 26) }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val logo = ImageView(this).apply { setImageResource(R.drawable.livelearn_logo); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "LiveLearn" }
+        header.addView(logo, LinearLayout.LayoutParams(44, 44))
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(10, 0, 0, 0) }
+        brand.addView(label("LiveLearn", 18f, ink, true))
+        brand.addView(label("YOUR LEARNING SPACE", 9f, muted, true))
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(textAction("Sign out") { signOut() }.apply { textSize = 12f; setPadding(10, 10, 2, 10) })
+        page.addView(header, full().apply { bottomMargin = 22 })
+        page.addView(label(when(which) { "Home" -> "YOUR DASHBOARD"; "Classes" -> "LEARNING LIBRARY"; "Timetable" -> "YOUR TIMETABLE"; "Live" -> "LIVE CLASSROOMS"; else -> "ACCOUNT SETTINGS" }, 11f, purple, true).apply { letterSpacing = .13f; setPadding(0, 0, 0, 6) })
         when(which) { "Home" -> home(page); "Classes" -> lessonList(page, false); "Timetable" -> timetable(page); "Live" -> lessonList(page, true); "Profile" -> profile(page) }
-        scroll.addView(page); root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setBackgroundColor(Color.WHITE); elevation = 12f }
-        listOf("Home", "Classes", "Timetable", "Live", "Profile").forEach { name ->
-            val item = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(3, 10, 3, 10); setOnClickListener { showTab(name) } }
-            item.addView(label(when(name) { "Home" -> "⌂"; "Classes" -> "▤"; "Live" -> "◉"; else -> "◎" }, 20f, if (name == which) purple else muted, true))
-            item.addView(label(name, 10f, if (name == which) purple else muted, name == which))
+        scroll.addView(page)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setBackgroundColor(Color.WHITE); elevation = 14f; setPadding(7, 6, 7, 6) }
+        listOf("Home" to "⌂", "Classes" to "▤", "Timetable" to "▦", "Live" to "◉", "Profile" to "○").forEach { (name, glyph) ->
+            val selected = name == which
+            val item = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(2, 4, 2, 4); isClickable = true; isFocusable = true; setOnClickListener { showTab(name) } }
+            item.addView(TextView(this).apply { text = glyph; textSize = 21f; gravity = Gravity.CENTER; setTextColor(if (selected) purple else muted); if (selected) background = rounded(lavender, lavender); setPadding(15, 3, 15, 3) })
+            item.addView(label(name, 10f, if (selected) purple else muted, selected).apply { gravity = Gravity.CENTER; setPadding(0, 3, 0, 0) })
             nav.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
         }
         root.addView(nav)
