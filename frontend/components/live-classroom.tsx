@@ -341,11 +341,18 @@ function ClassroomRoom({
     [tracks]
   );
 
+  // Never render this device's own screen-capture track back into its preview.
+  // Doing so captures the classroom UI displaying the shared screen and creates
+  // an infinite mirror/feedback loop for the presenter.
   const screenTrack = tracks.find(
-    (track) => track.source === Track.Source.ScreenShare
+    (track) =>
+      track.source === Track.Source.ScreenShare &&
+      !track.participant.isLocal
   );
   const teacherTrack = teacherIdentity ? cameraTrackFor(teacherIdentity) : undefined;
-  const selectedTrack = selectedIdentity ? cameraTrackFor(selectedIdentity) : undefined;
+  const selectedTrack = selectedIdentity && selectedIdentity !== localParticipant?.identity
+    ? cameraTrackFor(selectedIdentity)
+    : undefined;
   const anyRemoteCamera = tracks.find(
     (track) => track.source === Track.Source.Camera && !track.participant.isLocal
   );
@@ -677,6 +684,13 @@ function ClassroomRoom({
               </div>
             )}
 
+            {!stageTrack && screenOn && (
+              <div className={s.localShareNotice}>
+                <strong>You are sharing your screen</strong>
+                <span>Your shared display is hidden in your own preview to prevent a video feedback loop.</span>
+              </div>
+            )}
+
             {stageTrack && (
               <div className={s.stageBadge}>
                 <span>{stageIsScreen ? "🖥️" : "🎥"}</span>
@@ -687,7 +701,7 @@ function ClassroomRoom({
               </div>
             )}
 
-            {localCameraTrack && !screenOn && (
+            {localCameraTrack && !screenOn && stageTrack?.participant.identity !== localParticipant?.identity && (
               <div className={s.localPreview}>
                 <VideoTrack
                   trackRef={localCameraTrack}
@@ -737,7 +751,7 @@ function ClassroomRoom({
           </div>
 
           <div className={s.thumbs}>
-            {orderedParticipants.map((participant) => {
+            {orderedParticipants.filter((participant) => !participant.isLocal).map((participant) => {
               const camera = cameraTrackFor(participant.identity);
               const name = displayName(participant);
               const isTeacher = participant.identity === teacherIdentity;
