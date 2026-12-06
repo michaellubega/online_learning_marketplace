@@ -198,7 +198,7 @@ class ClassroomActivity:AppCompatActivity(){
      Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF176B52)),contentAlignment=Alignment.Center){Text("L",color=Color.White,fontWeight=FontWeight.Bold)}
      Column(Modifier.weight(1f)){
       Text("LiveLearn",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelLarge)
-      Text(title,color=Color(0xFF9AA2B6),style=MaterialTheme.typography.labelSmall,maxLines=1)
+      Text("$title · ${if(isTeacher) "Teacher" else "Student"}",color=Color(0xFF9AA2B6),style=MaterialTheme.typography.labelSmall,maxLines=1)
      }
      Row(Modifier.clip(RoundedCornerShape(50)).background(Color(0x33EF4444)).padding(horizontal=8.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
       Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFEF4444)))
@@ -243,7 +243,7 @@ class ClassroomActivity:AppCompatActivity(){
 
    if(!immersiveScreen){
     LazyRow(
-     Modifier.fillMaxWidth().height(104.dp).padding(start=12.dp,end=12.dp,top=2.dp,bottom=8.dp),
+     Modifier.fillMaxWidth().height(78.dp).padding(start=8.dp,end=8.dp,top=2.dp,bottom=4.dp),
      horizontalArrangement=Arrangement.spacedBy(9.dp)
     ){
      items(people){person->
@@ -251,7 +251,7 @@ class ClassroomActivity:AppCompatActivity(){
       val displayName=person.name?:identity.ifBlank{"Participant"}
       val personTrack=participantTracks.firstOrNull{it.participant.identity==person.identity}
       val handRaised=raisedHands.contains(identity)||raisedHands.contains(displayName)
-      Column(Modifier.width(126.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(CARD)){
+      Column(Modifier.width(108.dp).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(Color(0xFF111827))){
        Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF171B29)),contentAlignment=Alignment.Center){
         if(personTrack!=null)VideoTrackView(trackReference=personTrack,modifier=Modifier.fillMaxSize(),room=room)
         else Text(displayName.take(2).uppercase(),color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
@@ -386,9 +386,9 @@ class ClassroomActivity:AppCompatActivity(){
   }
  @Composable private fun ClassroomControl(label:String,icon:String,active:Boolean,click:()->Unit){
   Column(
-   Modifier.widthIn(min=66.dp).clip(RoundedCornerShape(13.dp))
+   Modifier.widthIn(min=52.dp).height(50.dp).clip(RoundedCornerShape(10.dp))
     .background(if(active)Color(0xFF302052) else Color(0xFF141722))
-    .clickable(onClick=click).padding(horizontal=10.dp,vertical=9.dp),
+    .clickable(onClick=click).padding(horizontal=5.dp,vertical=4.dp),
    horizontalAlignment=Alignment.CenterHorizontally,
    verticalArrangement=Arrangement.spacedBy(4.dp)
   ){
