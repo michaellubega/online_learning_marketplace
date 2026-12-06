@@ -60,6 +60,7 @@ private val LIME=Color(0xFFC8F169)
 @OptIn(io.livekit.android.annotations.Beta::class)
 class ClassroomActivity:AppCompatActivity(){
  private var lessonId=""
+ private var isPaidLesson=false
  private var access=""
  private var refresh=""
  private var server=""
@@ -83,7 +84,7 @@ class ClassroomActivity:AppCompatActivity(){
  }
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
-  lessonId=intent.getStringExtra("lesson_id").orEmpty();access=intent.getStringExtra("access_token").orEmpty();refresh=intent.getStringExtra("refresh_token").orEmpty()
+  lessonId=intent.getStringExtra("lesson_id").orEmpty();isPaidLesson=intent.getBooleanExtra("is_paid_lesson",false);access=intent.getStringExtra("access_token").orEmpty();refresh=intent.getStringExtra("refresh_token").orEmpty()
   window.statusBarColor=android.graphics.Color.rgb(8,18,14);window.navigationBarColor=android.graphics.Color.rgb(8,18,14)
   androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).let{it.isAppearanceLightStatusBars=false;it.isAppearanceLightNavigationBars=false}
   window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -110,7 +111,9 @@ class ClassroomActivity:AppCompatActivity(){
   val code=response.first;val b=response.second
   if(code !in 200..299){
    val detail=runCatching{JSONObject(b).optString("detail")}.getOrNull().orEmpty()
-   if(code==403 && (detail.contains("active subscription",true)||detail.contains("VIP entitlement",true))){
+   val subscriptionDenied = detail.contains("active subscription",true) || detail.contains("VIP entitlement",true) || detail.contains("subscription required",true) || detail.contains("paid lesson",true)
+   val nonAccessDenial = detail.contains("ended",true) || detail.contains("join window",true) || detail.contains("waiting room",true)
+   if(code==403 && (subscriptionDenied || (isPaidLesson && !nonAccessDenial))){
     error("PAYMENT_REQUIRED: $detail")
    }
    error(detail.ifBlank{"Join failed ($code)"})
@@ -453,10 +456,10 @@ class ClassroomActivity:AppCompatActivity(){
 private fun SubscriptionRequiredPrompt(onViewPlans:()->Unit,onBack:()->Unit){
  AlertDialog(
   onDismissRequest=onBack,
-  title={Text("Subscribe to join this lesson",fontWeight=FontWeight.Bold)},
+  title={Text("Unlock this lesson",fontWeight=FontWeight.Bold)},
   text={
    Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-    Text("This is a paid LiveLearn lesson. An active subscription or VIP access is required to enter.")
+    Text("This lesson is locked for non-subscribers. Subscribe or get VIP access to join the live classroom.")
     Text("ONE MONTH  •  UGX 50,000",fontWeight=FontWeight.Bold,color=Color.White)
     Text("TWO MONTHS  •  UGX 100,000",fontWeight=FontWeight.Bold,color=Color.White)
     HorizontalDivider(color=Color.White.copy(alpha=.15f))
