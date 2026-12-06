@@ -132,6 +132,7 @@ function ClassroomRoom({
   const [mode, setMode] = useState<ComposerMode>("public");
   const [recipientId, setRecipientId] = useState("");
   const [sending, setSending] = useState(false);
+  const [endingLesson, setEndingLesson] = useState(false);
   const [notice, setNotice] = useState("");
   const [noticeTone, setNoticeTone] = useState<"info" | "error" | "warn">("info");
   const [unread, setUnread] = useState(0);
@@ -604,6 +605,33 @@ function ClassroomRoom({
     onLeave();
   };
 
+
+  const handleEndLesson = async () => {
+    if (endingLesson || leavingRef.current) return;
+    if (!window.confirm("End this lesson for everyone now? Students will be disconnected and cannot rejoin.")) return;
+    setEndingLesson(true);
+    try {
+      await apiRequest(
+        `/classrooms/lessons/${lessonId}/end/`,
+        { method: "POST" },
+        true
+      );
+      leavingRef.current = true;
+      try {
+        await room.disconnect();
+      } catch {
+        // The backend has already ended the room; local navigation must continue.
+      }
+      onLeave();
+    } catch (error) {
+      setEndingLesson(false);
+      showNotice(
+        error instanceof Error ? error.message : "Could not end the lesson. Please try again.",
+        "error"
+      );
+    }
+  };
+
   const rawState = String(connectionState);
   const isConnected = rawState === "connected";
   const isReconnecting = rawState.includes("reconnect");
@@ -653,9 +681,14 @@ function ClassroomRoom({
         <span className={s.connPill}>
           <span className={`${s.connDot} ${connTone}`} /> {connLabel}
         </span>
+        <>{role === "teacher" && (
+          <button type="button" className={s.leaveTop} onClick={() => void handleEndLesson()} disabled={endingLesson}>
+            {endingLesson ? "Ending…" : "■ End lesson"}
+          </button>
+        )}
         <button type="button" className={s.leaveTop} onClick={() => void handleLeave()}>
           ✕ <span>Leave</span>
-        </button>
+        </button></>
       </header>
 
       <div className={s.body}>
