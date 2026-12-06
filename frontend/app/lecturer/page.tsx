@@ -77,7 +77,7 @@ export default function LecturerWorkspacePage() {
     event.preventDefault();
     if (lessonType === "subject" && !subjectId) { setMessage("Choose a subject before starting the lesson."); return; }
     setCreating(true);
-    setMessage("");
+    setMessage("Creating your lesson. Please keep this screen open…");
     try {
       const lesson = await apiRequest<{id:string}>("/classrooms/lessons/", {
         method: "POST",
@@ -92,9 +92,10 @@ export default function LecturerWorkspacePage() {
           is_public: lessonType === "general" ? true : isFree,
         }),
       }, true);
+      setMessage("Lesson created. Preparing your secure classroom…");
       router.push(`/classroom/${lesson.id}`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not start the lesson.");
+      setMessage(error instanceof Error ? error.message : "Could not start the lesson. Please check your connection and try again.");
     } finally {
       setCreating(false);
     }
