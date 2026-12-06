@@ -1,314 +1,146 @@
 package us.orion13.livelearn
-
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
-import android.webkit.PermissionRequest
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Toast
-import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.TextView
-import android.widget.ProgressBar
-import android.view.Gravity
-import android.graphics.Color
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
-import io.livekit.android.LiveKit
+import io.livekit.android.compose.local.RoomScope
+import io.livekit.android.compose.state.rememberLocalMedia
+import io.livekit.android.compose.state.rememberParticipants
+import io.livekit.android.compose.state.rememberTracks
+import io.livekit.android.compose.ui.VideoTrackView
+import io.livekit.android.events.RoomEvent
 import io.livekit.android.room.Room
+import io.livekit.android.room.datatrack.DataPublishReliability
+import io.livekit.android.room.track.Track
 import io.livekit.android.room.track.screencapture.ScreenCaptureParams
-import io.livekit.android.room.track.LocalVideoTrackOptions
-import io.livekit.android.room.track.ScreenSharePresets
-import io.livekit.android.room.participant.VideoTrackPublishDefaults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collect
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+private const val API="https://learn.orion13.us/api/backend"
+private val BG=Color(0xFF10131B)
+private val CARD=Color(0xFF202636)
+private val ACCENT=Color(0xFF8757E8)
+private val MUTED=Color(0xFFB7BDCA)
 
-private const val LIVELEARN_URL = "https://learn.orion13.us/classroom/"
-private val TRUSTED_HOSTS = setOf("learn.orion13.us", "learning-marketplace-web-v2.onrender.com")
-
-class ClassroomActivity : AppCompatActivity() {
-    private lateinit var webView: WebView
-    private lateinit var loadingOverlay: LinearLayout
-    private var pendingCapture: CaptureCredentials? = null
-    private var screenRoom: Room? = null
-    private var pendingWebPermission: PermissionRequest? = null
-    private var immersiveMode = false
-
-    private val screenCaptureLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val credentials = pendingCapture
-            pendingCapture = null
-            val data = result.data
-            if (result.resultCode != Activity.RESULT_OK || data == null || credentials == null) {
-                notifyWebScreenState(false, "Screen sharing was cancelled.")
-                return@registerForActivityResult
-            }
-            connectAndShare(credentials, data)
-        }
-
-    private val webPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-            val request = pendingWebPermission ?: return@registerForActivityResult
-            pendingWebPermission = null
-            val allowed = request.resources.filter { resource ->
-                when (resource) {
-                    PermissionRequest.RESOURCE_VIDEO_CAPTURE ->
-                        grants[Manifest.permission.CAMERA] == true ||
-                            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                    PermissionRequest.RESOURCE_AUDIO_CAPTURE ->
-                        grants[Manifest.permission.RECORD_AUDIO] == true ||
-                            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                    else -> false
-                }
-            }
-            if (allowed.isNotEmpty()) request.grant(allowed.toTypedArray()) else request.deny()
-        }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        webView = WebView(this)
-        webView.setBackgroundColor(android.graphics.Color.rgb(20, 23, 30))
-        webView.settings.javaScriptEnabled = true
-        webView.settings.domStorageEnabled = true
-        webView.settings.databaseEnabled = true
-        webView.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-        webView.settings.loadsImagesAutomatically = true
-        webView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
-        webView.settings.mediaPlaybackRequiresUserGesture = false
-        webView.settings.allowFileAccess = false
-        webView.settings.allowContentAccess = false
-        webView.settings.javaScriptCanOpenWindowsAutomatically = false
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onPermissionRequest(request: PermissionRequest) {
-                runOnUiThread {
-                    val needed = mutableListOf<String>()
-                    if (request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) &&
-                        ContextCompat.checkSelfPermission(this@ClassroomActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                        needed += Manifest.permission.CAMERA
-                    }
-                    if (request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE) &&
-                        ContextCompat.checkSelfPermission(this@ClassroomActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                        needed += Manifest.permission.RECORD_AUDIO
-                    }
-                    if (needed.isEmpty()) request.grant(request.resources) else {
-                        pendingWebPermission = request
-                        webPermissionLauncher.launch(needed.distinct().toTypedArray())
-                    }
-                }
-            }
-        }
-        webView.webViewClient = object : WebViewClient() {
-            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                super.onPageStarted(view, url, favicon)
-                val access = JSONObject.quote(intent.getStringExtra("access_token").orEmpty())
-                val refresh = JSONObject.quote(intent.getStringExtra("refresh_token").orEmpty())
-                view.evaluateJavascript("localStorage.setItem('olm_access', $access); localStorage.setItem('olm_refresh', $refresh); localStorage.setItem('olm_last_activity', String(Date.now()));", null)
-            }
-
-            override fun onPageCommitVisible(view: WebView, url: String) {
-                super.onPageCommitVisible(view, url)
-                hideLoadingOverlay()
-            }
-
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val uri = request.url
-                if (uri.scheme == "https" && uri.host in TRUSTED_HOSTS) return false
-                return true
-            }
-        }
-        webView.addJavascriptInterface(NativeBridge(), "LiveLearnNative")
-
-        // Attach WebView immediately and show a lightweight native loading screen.
-        val root = FrameLayout(this)
-        root.setBackgroundColor(Color.rgb(20, 23, 30))
-        root.addView(webView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        loadingOverlay = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.rgb(20, 23, 30))
-            val title = TextView(this@ClassroomActivity).apply { text = "LiveLearn"; textSize = 28f; setTextColor(Color.WHITE); gravity = Gravity.CENTER }
-            val subtitle = TextView(this@ClassroomActivity).apply { text = "Preparing your classroom..."; textSize = 14f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER; setPadding(0, 10, 0, 22) }
-            addView(title)
-            addView(ProgressBar(this@ClassroomActivity).apply { isIndeterminate = true })
-            addView(subtitle)
-        }
-        root.addView(loadingOverlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        setContentView(root)
-        if (savedInstanceState == null) webView.loadUrl(LIVELEARN_URL + intent.getStringExtra("lesson_id").orEmpty()) else {
-            val restored = webView.restoreState(savedInstanceState)
-            if (restored == null) webView.loadUrl(LIVELEARN_URL + intent.getStringExtra("lesson_id").orEmpty())
-        }
-    }
-
-    private fun hideLoadingOverlay() {
-        runOnUiThread { if (::loadingOverlay.isInitialized) loadingOverlay.visibility = android.view.View.GONE }
-    }
-
-    private fun startNativeScreenShare(serverUrl: String, token: String, roomName: String) {
-        if (serverUrl.isBlank() || token.isBlank() || roomName.isBlank()) {
-            notifyWebScreenState(false, "Screen-sharing credentials were incomplete.")
-            return
-        }
-        if (screenRoom != null) {
-            notifyWebScreenState(true, "Your screen is already being shared.")
-            return
-        }
-        pendingCapture = CaptureCredentials(serverUrl, token)
-        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        screenCaptureLauncher.launch(manager.createScreenCaptureIntent())
-    }
-
-    private fun connectAndShare(credentials: CaptureCredentials, permissionData: Intent) {
-        lifecycleScope.launch {
-            var createdRoom: Room? = null
-            try {
-                val room = withContext(Dispatchers.IO) {
-                    LiveKit.create(applicationContext).also { room ->
-                        // Capture at 1080p/30 FPS for sharper slides, code, and small on-screen text.
-                        // Android may negotiate lower effective quality when device or network
-                        // conditions cannot sustain the target settings.
-                        room.screenShareTrackCaptureDefaults = LocalVideoTrackOptions(
-                            isScreencast = true,
-                            captureParams = ScreenSharePresets.H1080_FPS30.capture
-                        )
-                        // Match the 1080p/30 FPS capture with its 5 Mbps screen-share
-                        // encoding preset. Keep simulcast off to reduce mobile CPU overhead.
-                        room.screenShareTrackPublishDefaults = VideoTrackPublishDefaults(
-                            videoEncoding = ScreenSharePresets.H1080_FPS30.encoding,
-                            simulcast = false,
-                        )
-                        room.connect(credentials.serverUrl, credentials.token)
-                    }
-                }
-                createdRoom = room
-                val params = ScreenCaptureParams(permissionData, onStop = {
-                    screenRoom = null
-                    notifyWebScreenState(false, "Screen sharing ended.")
-                })
-                val published = withContext(Dispatchers.IO) {
-                    room.localParticipant.setScreenShareEnabled(true, params)
-                }
-                if (!published) {
-                    withContext(Dispatchers.IO) { room.disconnect(); room.release() }
-                    notifyWebScreenState(false, "LiveKit could not publish the screen. Please try again.")
-                    return@launch
-                }
-                screenRoom = room
-                notifyWebScreenState(true, "Your phone screen is now visible to the class.")
-            } catch (error: Exception) {
-                val failedRoom = createdRoom
-                if (failedRoom != null) {
-                    withContext(Dispatchers.IO) {
-                        try { failedRoom.disconnect() } catch (_: Exception) {}
-                        try { failedRoom.release() } catch (_: Exception) {}
-                    }
-                }
-                screenRoom = null
-                notifyWebScreenState(false, error.message ?: "Could not start screen sharing.")
-            }
-        }
-    }
-
-    private fun stopNativeScreenShare() {
-        val room = screenRoom ?: run {
-            notifyWebScreenState(false, "Screen sharing stopped.")
-            return
-        }
-        lifecycleScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    room.localParticipant.setScreenShareEnabled(false)
-                    room.disconnect()
-                    room.release()
-                }
-                notifyWebScreenState(false, "Screen sharing stopped.")
-            } catch (error: Exception) {
-                notifyWebScreenState(false, error.message ?: "Screen sharing stopped.")
-            } finally {
-                screenRoom = null
-            }
-        }
-    }
-
-    private fun notifyWebScreenState(active: Boolean, message: String) {
-        val safeMessage = message.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")
-        runOnUiThread {
-            if (::webView.isInitialized) {
-                webView.evaluateJavascript(
-                    "window.LiveLearnNativeScreenShareState && window.LiveLearnNativeScreenShareState($active, '$safeMessage');",
-                    null
-                )
-            }
-            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun setImmersiveMode(enabled: Boolean) {
-        immersiveMode = enabled
-        WindowCompat.setDecorFitsSystemWindows(window, !enabled)
-        val controller = WindowInsetsControllerCompat(window, window.decorView)
-        if (enabled) {
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-        } else {
-            controller.show(WindowInsetsCompat.Type.systemBars())
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        if (immersiveMode) {
-            setImmersiveMode(false)
-        } else if (::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
-        }
-    }
-
-    override fun onDestroy() {
-        val room = screenRoom
-        if (room != null) {
-            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-                try { room.localParticipant.setScreenShareEnabled(false) } catch (_: Exception) {}
-                try { room.disconnect() } catch (_: Exception) {}
-                try { room.release() } catch (_: Exception) {}
-            }
-        }
-        if (immersiveMode) setImmersiveMode(false)
-        if (::webView.isInitialized) webView.destroy()
-        super.onDestroy()
-    }
-
-    inner class NativeBridge {
-        @android.webkit.JavascriptInterface
-        fun startScreenShare(serverUrl: String, token: String, roomName: String) {
-            runOnUiThread { startNativeScreenShare(serverUrl, token, roomName) }
-        }
-
-        @android.webkit.JavascriptInterface
-        fun stopScreenShare() {
-            runOnUiThread { stopNativeScreenShare() }
-        }
-
-        @android.webkit.JavascriptInterface
-        fun setFullscreen(enabled: Boolean) {
-            runOnUiThread { setImmersiveMode(enabled) }
-        }
-    }
-
-    private data class CaptureCredentials(val serverUrl: String, val token: String)
+class ClassroomActivity:AppCompatActivity(){
+ private var lessonId=""
+ private var access=""
+ private var server=""
+ private var token=""
+ private var role="student"
+ private var title="Live classroom"
+ private var captureData:Intent?=null
+ private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){g->
+  val ok=g.values.any{it}||listOf(Manifest.permission.CAMERA,Manifest.permission.RECORD_AUDIO).any{ContextCompat.checkSelfPermission(this,it)==PackageManager.PERMISSION_GRANTED}
+  Toast.makeText(this,if(ok)"Permission granted for available devices." else "Permission denied. You can still watch.",Toast.LENGTH_LONG).show()
+ }
+ private val screenCapture=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){r->
+  if(r.resultCode==Activity.RESULT_OK){captureData=r.data;Toast.makeText(this,"Screen capture approved. Tap Share again.",Toast.LENGTH_LONG).show()}
+ }
+ override fun onCreate(savedInstanceState:Bundle?){
+  super.onCreate(savedInstanceState)
+  lessonId=intent.getStringExtra("lesson_id").orEmpty();access=intent.getStringExtra("access_token").orEmpty()
+  window.statusBarColor=android.graphics.Color.rgb(16,19,27);window.navigationBarColor=android.graphics.Color.rgb(16,19,27)
+  window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+  lifecycleScope.launch{try{
+   val d=withContext(Dispatchers.IO){join()}
+   server=d.optString("server_url");token=d.optString("token");role=d.optString("role","student")
+   title=d.optJSONObject("lesson")?.optString("title").orEmpty().ifBlank{"Live classroom"}
+   check(server.isNotBlank()&&token.isNotBlank()){"Missing video credentials"}
+   setContent{MaterialTheme(colorScheme=darkColorScheme(primary=ACCENT,background=BG,surface=CARD,onSurface=Color.White)){RoomScope(url=server,token=token,audio=false,video=false){room->RoomUI(room)}}}
+  }catch(e:Exception){setContent{MaterialTheme(colorScheme=darkColorScheme()){Column(Modifier.fillMaxSize().background(BG).padding(24.dp),verticalArrangement=Arrangement.Center){Text("Unable to join classroom",color=Color.White);Text(e.message?: "Connection failed",color=MUTED);Button(onClick={finish()}){Text("Go back")}}}}}}
+ }
+ private fun join():JSONObject{
+  val c=URL("$API/classrooms/lessons/$lessonId/join-token/").openConnection() as HttpURLConnection
+  c.requestMethod="POST";c.connectTimeout=15000;c.readTimeout=20000;c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Content-Type","application/json");c.doOutput=true;c.outputStream.use{it.write("{}".toByteArray())}
+  val code=c.responseCode;val b=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()};c.disconnect()
+  if(code !in 200..299)error(JSONObject(b).optString("detail").ifBlank{"Join failed ($code)"})
+  return JSONObject(b)
+ }
+ private fun askMedia(){val p=listOf(Manifest.permission.RECORD_AUDIO,Manifest.permission.CAMERA).filter{ContextCompat.checkSelfPermission(this,it)!=PackageManager.PERMISSION_GRANTED}.toTypedArray();if(p.isNotEmpty())permissions.launch(p)}
+ private fun askScreen(){val m=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager;screenCapture.launch(m.createScreenCaptureIntent())}
+ @Composable private fun RoomUI(room:Room){
+  val tracks by rememberTracks(listOf(Track.Source.CAMERA,Track.Source.SCREEN_SHARE))
+  val people by rememberParticipants()
+  val media=rememberLocalMedia()
+  var mic by remember{mutableStateOf(false)};var cam by remember{mutableStateOf(false)};var sharing by remember{mutableStateOf(false)}
+  var invited by remember{mutableStateOf(false)};var hand by remember{mutableStateOf(false)}
+  var showPeople by remember{mutableStateOf(false)};var showChat by remember{mutableStateOf(false)}
+  var draft by remember{mutableStateOf("")};var status by remember{mutableStateOf("Connected")}
+  val isTeacher=role=="teacher"
+  LaunchedEffect(room){room.events.collect{e->if(e is RoomEvent.DataReceived)runCatching{
+   val p=JSONObject(e.data.toString(Charsets.UTF_8))
+   if(p.optString("type")=="sciencehub-speaking-permission"&&p.optString("identity")==room.localParticipant.identity?.value){
+    invited=p.optBoolean("allow");status=if(invited)"Teacher invited you to participate" else "Speaking turn ended"
+    if(!invited){runCatching{media.setMicrophoneEnabled(false)};runCatching{media.setCameraEnabled(false)};mic=false;cam=false}
+   }
+  }}}
+  val screen=tracks.firstOrNull{it.source==Track.Source.SCREEN_SHARE}
+  val teacherVideo=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity!=room.localParticipant.identity}
+  val self=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity==room.localParticipant.identity}
+  Column(Modifier.fillMaxSize().background(BG).padding(top=8.dp)){
+   Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){
+    Column(Modifier.weight(1f)){Text(title,color=Color.White,fontWeight=FontWeight.Bold);Text("LIVE  ·  "+people.size+" participants",color=Color(0xFF69D99A),style=MaterialTheme.typography.labelSmall)}
+    TextButton(onClick={showPeople=true}){Text("People",color=Color.White)}
+    TextButton(onClick={finish()}){Text("Leave",color=Color(0xFFFF7777))}
+   }
+   Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal=10.dp).background(Color(0xFF080A10),RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){
+    val main=screen?:teacherVideo
+    if(main!=null)VideoTrackView(trackReference=main,modifier=Modifier.fillMaxSize(),room=room) else Column(horizontalAlignment=Alignment.CenterHorizontally){Text("LiveLearn classroom",color=Color.White);Text("Waiting for video or screen share",color=MUTED)}
+    if(screen!=null)Text("SCREEN SHARING",Modifier.align(Alignment.TopStart).padding(10.dp).background(CARD,RoundedCornerShape(6.dp)).padding(8.dp),color=Color.White)
+    if(self!=null&&screen!=null)VideoTrackView(trackReference=self,modifier=Modifier.align(Alignment.BottomEnd).padding(10.dp).size(110.dp,140.dp),room=room)
+    Text(status,Modifier.align(Alignment.BottomStart).padding(10.dp).background(CARD,RoundedCornerShape(6.dp)).padding(8.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
+   }
+   LazyRow(Modifier.fillMaxWidth().height(112.dp).padding(8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    items(tracks.filter{it.source==Track.Source.CAMERA}){t->Column(Modifier.width(112.dp).fillMaxHeight().background(CARD,RoundedCornerShape(8.dp))){VideoTrackView(trackReference=t,modifier=Modifier.weight(1f).fillMaxWidth(),room=room);Text(t.participant.name?:t.participant.identity?.value?:"Participant",Modifier.padding(4.dp),color=Color.White,style=MaterialTheme.typography.labelSmall,maxLines=1)}}
+   }
+   if(!isTeacher&&invited)Row(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF342653),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
+    Text("Teacher invited you to participate",Modifier.weight(1f),color=Color.White)
+    Button(onClick={askMedia();lifecycleScope.launch{try{if(ContextCompat.checkSelfPermission(this@ClassroomActivity,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)mic=media.setMicrophoneEnabled(true);if(ContextCompat.checkSelfPermission(this@ClassroomActivity,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)cam=media.setCameraEnabled(true);invited=false;status="You joined the discussion"}catch(e:Exception){status=e.message?:"Device error"}}}){Text("Accept")}
+   }
+   Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.SpaceEvenly){
+    ButtonControl(if(mic)"Mic on" else "Mic off",mic){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else{askMedia();lifecycleScope.launch{mic=media.setMicrophoneEnabled(!mic)}}}
+    ButtonControl(if(cam)"Cam on" else "Cam off",cam){if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else{askMedia();lifecycleScope.launch{cam=media.setCameraEnabled(!cam)}}}
+    ButtonControl(if(sharing)"Stop" else "Share",sharing){if(!isTeacher)status="Screen sharing is available to teachers" else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else if(captureData!=null){val d=captureData;lifecycleScope.launch{media.setScreenShareEnabled(true,ScreenCaptureParams(d!!));sharing=true;captureData=null}}else askScreen()}
+    ButtonControl(if(hand)"Hand down" else "Raise hand",hand){hand=!hand;lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-hand-raise").put("raised",hand).toString().toByteArray(),DataPublishReliability.RELIABLE)}}
+    ButtonControl("Chat",false){showChat=true}
+   }
+  }
+  if(showPeople)AlertDialog(onDismissRequest={showPeople=false},title={Text("Participants · "+people.size)},text={Column{people.forEach{p->Row(verticalAlignment=Alignment.CenterVertically){Text(p.name?:p.identity?.value?:"Participant",Modifier.weight(1f));if(isTeacher&&p.identity!=room.localParticipant.identity)TextButton(onClick={val id=p.identity?.value?:return@TextButton;lifecycleScope.launch(Dispatchers.IO){grant(id);withContext(Dispatchers.Main){room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",id).put("allow",true).toString().toByteArray(),DataPublishReliability.RELIABLE);status="Invitation sent"}}}){Text("Invite")}}}}},confirmButton={TextButton(onClick={showPeople=false}){Text("Close")}})
+  if(showChat)AlertDialog(onDismissRequest={showChat=false},title={Text("Classroom message")},text={OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message")})},confirmButton={TextButton(onClick={val s=draft.trim();if(s.isNotEmpty())lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-private-message").put("text",s).toString().toByteArray(),DataPublishReliability.RELIABLE)};draft="";showChat=false}){Text("Send")}},dismissButton={TextButton(onClick={showChat=false}){Text("Cancel")}})
+ }
+ @Composable private fun ButtonControl(label:String,active:Boolean,click:()->Unit){Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.clickable(onClick=click).padding(horizontal=2.dp)){Box(Modifier.size(44.dp).background(if(active)ACCENT else CARD,CircleShape),contentAlignment=Alignment.Center){Text(label.take(1),color=Color.White,fontWeight=FontWeight.Bold)};Text(label,color=MUTED,style=MaterialTheme.typography.labelSmall)}}
+ private fun grant(identity:String){
+  val c=URL("$API/classrooms/lessons/$lessonId/participants/speaking-permission/").openConnection() as HttpURLConnection
+  c.requestMethod="POST";c.connectTimeout=10000;c.readTimeout=15000;c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Content-Type","application/json");c.doOutput=true
+  c.outputStream.use{it.write(JSONObject().put("participant_identity",identity).put("allow",true).toString().toByteArray())}
+  val code=c.responseCode;val b=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()};c.disconnect()
+  if(code !in 200..299)error(JSONObject(b).optString("detail").ifBlank{"Could not invite participant"})
+ }
 }
