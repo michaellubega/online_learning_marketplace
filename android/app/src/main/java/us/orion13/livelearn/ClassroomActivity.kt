@@ -137,6 +137,7 @@ class ClassroomActivity:AppCompatActivity(){
   var showChat by remember{mutableStateOf(false)}
   var immersiveScreen by remember{mutableStateOf(false)}
   var draft by remember{mutableStateOf("")}
+  val chatMessages=remember{mutableStateListOf<String>()}
   var status by remember{mutableStateOf("Connected")}
   var ending by remember{mutableStateOf(false)}
   val isTeacher=role=="teacher"
@@ -162,6 +163,11 @@ class ClassroomActivity:AppCompatActivity(){
       val who=packet.optString("name").ifBlank{"A participant"}
       latestReaction="$who reacted ${packet.optString("reaction")}"
       status=latestReaction
+     }
+     "livelearn-private-message"->{
+      val who=packet.optString("name").ifBlank{"Participant"}
+      val message=packet.optString("text")
+      if(message.isNotBlank())chatMessages.add("$who: $message")
      }
     }
    }}
@@ -330,8 +336,23 @@ class ClassroomActivity:AppCompatActivity(){
   if(showChat)AlertDialog(
    onDismissRequest={showChat=false},
    title={Text("Classroom chat")},
-   text={OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message")})},
-   confirmButton={TextButton(onClick={val message=draft.trim();if(message.isNotEmpty())lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-private-message").put("text",message).put("name",room.localParticipant.name).toString().toByteArray())};draft="";showChat=false}){Text("Send")}},
+   text={
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+     Column(Modifier.heightIn(max=220.dp).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
+      if(chatMessages.isEmpty())Text("No messages yet",color=MUTED)
+      chatMessages.takeLast(30).forEach{Text(it,color=Color.White,style=MaterialTheme.typography.bodySmall)}
+     }
+     OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message")},singleLine=false)
+    }
+   },
+   confirmButton={TextButton(onClick={
+    val message=draft.trim()
+    if(message.isNotEmpty()){
+     chatMessages.add("You: $message")
+     lifecycleScope.launch{runCatching{room.localParticipant.publishData(JSONObject().put("type","livelearn-private-message").put("text",message).put("name",room.localParticipant.name).toString().toByteArray())}.onFailure{status="Message could not be sent"}}
+    }
+    draft="";showChat=false
+   }){Text("Send")}},
    dismissButton={TextButton(onClick={showChat=false}){Text("Cancel")}}
   )
  }
