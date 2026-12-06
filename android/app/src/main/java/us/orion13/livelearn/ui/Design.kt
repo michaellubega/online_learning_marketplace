@@ -776,13 +776,15 @@ fun EmptyState(
 @Composable
 fun LessonCard(
     item: JSONObject,
+    account: JSONObject,
     onOpen: (String) -> Unit,
     emphasize: Boolean = false,
     now: Long = System.currentTimeMillis(),
     onUnavailable: (String) -> Unit = {}
 ) {
     val live = item.isLive(now)
-    val joinable = item.isJoinable(now)
+    val isOwner = item.isOwnedBy(account)
+    val joinable = item.isJoinable(now) || (isOwner && item.isAvailable(now))
     val free = item.isFreeAccess()
     val subject = item.subjectName()
     val accent = subjectColor(subject)
@@ -872,7 +874,7 @@ fun LessonCard(
             Spacer(Modifier.weight(1f))
             when {
                 joinable -> SmallActionButton(
-                    text = if (!free) "Unlock lesson" else if (live) "Join class" else "Join now",
+                    text = if (isOwner || free) "Join class" else "Unlock lesson",
                     filled = true,
                     onClick = { if (id.isNotBlank()) onOpen(id) }
                 )
@@ -891,13 +893,15 @@ fun LessonCard(
 @Composable
 fun CompactLessonRow(
     item: JSONObject,
+    account: JSONObject,
     onOpen: (String) -> Unit,
     timeMode: Boolean = false,
     now: Long = System.currentTimeMillis(),
     onUnavailable: (String) -> Unit = {}
 ) {
     val live = item.isLive(now)
-    val joinable = item.isJoinable(now)
+    val isOwner = item.isOwnedBy(account)
+    val joinable = item.isJoinable(now) || (isOwner && item.isAvailable(now))
     val free = item.isFreeAccess()
     val subject = item.subjectName()
     val accent = subjectColor(subject)
