@@ -258,7 +258,7 @@ private fun HomeScreen(
                 liveCount = live.size,
                 subjectCount = subjects,
                 onJoin = onOpenLesson,
-                onTimetable = { onTab("Timetable") },
+                onTimetable = { onTab("Classes") },
                 onClasses = { onTab("Classes") }
             )
         }
@@ -273,9 +273,9 @@ private fun HomeScreen(
         }
         item {
             SectionHeader(
-                title = "Up next",
-                actionLabel = "Timetable",
-                onAction = { onTab("Timetable") }
+                title = "Upcoming lessons",
+                actionLabel = "Classes",
+                onAction = { onTab("Classes") }
             )
         }
         if (upcoming.isEmpty()) {
@@ -518,14 +518,6 @@ private fun QuickActions(
                 icon = Icons.AutoMirrored.Filled.List,
                 accent = Color(0xFF2F6BD8)
             ) { onTab("Classes") }
-        )
-        add(
-            QuickAction(
-                title = "Timetable",
-                subtitle = "Your week at a glance",
-                icon = Icons.Filled.DateRange,
-                accent = Color(0xFF7A4FC9)
-            ) { onTab("Timetable") }
         )
         add(
             QuickAction(
@@ -854,7 +846,7 @@ private fun LiveScreen(
         }
         if (live.isEmpty() && opening.isEmpty()) {
             item {
-                LiveEmptyState(onTimetable = { onTab("Timetable") })
+                LiveEmptyState(onTimetable = { onTab("Classes") })
             }
         } else {
             if (live.isNotEmpty()) {
@@ -873,8 +865,8 @@ private fun LiveScreen(
                 item {
                     SectionHeader(
                         title = "Opening now",
-                        actionLabel = "Timetable",
-                        onAction = { onTab("Timetable") }
+                        actionLabel = "Classes",
+                        onAction = { onTab("Classes") }
                     )
                 }
                 items(opening) { lesson ->
@@ -1006,7 +998,7 @@ private fun LiveEmptyState(onTimetable: () -> Unit) {
             )
         ) {
             Text(
-                text = "View timetable",
+                text = "View classes",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.ExtraBold
             )
