@@ -872,7 +872,7 @@ fun LessonCard(
             Spacer(Modifier.weight(1f))
             when {
                 joinable -> SmallActionButton(
-                    text = if (live) "Join class" else "Join now",
+                    text = if (!free) "Unlock lesson" else if (live) "Join class" else "Join now",
                     filled = true,
                     onClick = { if (id.isNotBlank()) onOpen(id) }
                 )
