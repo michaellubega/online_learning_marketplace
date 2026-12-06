@@ -19,7 +19,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val API = "https://learn.orion13.us/api/backend"
+private const val API = "https://learning-marketplace-api-v2.onrender.com/api/v1"
 private const val PREFS = "livelearn_session"
 
 class MainActivity : AppCompatActivity() {
@@ -290,14 +290,14 @@ class MainActivity : AppCompatActivity() {
             try {
                 val result = withContext(Dispatchers.IO) {
                     val c = URL(API + path).openConnection() as HttpURLConnection
-                    c.requestMethod = method; c.connectTimeout = 15000; c.readTimeout = 20000
+                    c.requestMethod = method; c.connectTimeout = 30000; c.readTimeout = 60000
                     c.setRequestProperty("Accept", "application/json")
                     if (auth && token.isNotBlank()) c.setRequestProperty("Authorization", "Bearer $token")
                     if (body != null) { c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.outputStream.use { it.write(body.toString().toByteArray()) } }
                     val code = c.responseCode
                     val text = (if (code in 200..299) c.inputStream else c.errorStream).bufferedReader().use { it.readText() }
                     c.disconnect()
-                    if (code !in 200..299) { val message = try { val error = JSONObject(text); error.optString("detail").ifBlank { error.optString("message").ifBlank { error.toString() } } } catch (_: Exception) { text.trim().take(240).ifBlank { "The server returned an empty response." } }; throw Exception("Request failed ($code): $message") }
+                    if (code !in 200..299) { val message = try { val error = JSONObject(text); error.optString("detail").ifBlank { error.optString("message").ifBlank { error.toString() } } } catch (_: Exception) { text.trim().take(400).ifBlank { "The server returned an empty response. Please retry." } }; throw Exception("Request failed ($code): $message") }
                     if (text.trim().startsWith("[")) JSONObject().put("results", JSONArray(text)) else JSONObject(text)
                 }
                 success(result)
