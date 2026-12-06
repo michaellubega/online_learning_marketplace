@@ -1,8 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs><linearGradient id="g" x1="8" y1="5" x2="56" y2="59" gradientUnits="userSpaceOnUse"><stop stop-color="#8B5CF6"/><stop offset="1" stop-color="#5B21B6"/></linearGradient></defs>
-  <rect width="64" height="64" rx="17" fill="#171044"/>
-  <path d="M10 19.5c8-3.5 15.3-2.8 22 2.2v28c-6.7-5-14-5.7-22-2.2z" fill="url(#g)" stroke="#C4B5FD" stroke-width="1.5" stroke-linejoin="round"/>
-  <path d="M54 19.5c-8-3.5-15.3-2.8-22 2.2v28c6.7-5 14-5.7 22-2.2z" fill="url(#g)" stroke="#C4B5FD" stroke-width="1.5" stroke-linejoin="round"/>
-  <path d="M28 29.5 42 37l-14 7.5z" fill="#fff"/>
-  <path d="M24 13c4.8-4 11.2-4 16 0M27 17c3-2.4 7-2.4 10 0" fill="none" stroke="#DDD6FE" stroke-width="2.5" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="LiveLearn">
+  <path fill="#0F4E3D" d="M17,0h30a17,17 0 0 1,17 17v30a17,17 0 0 1,-17 17h-30a17,17 0 0 1,-17 -17v-30a17,17 0 0 1,17 -17z"/>
+  <path fill="#C8F169" stroke="#E7F6C4" stroke-width="1.5" stroke-linejoin="round" d="M10,19.5c8,-3.5 15.3,-2.8 22,2.2v28c-6.7,-5 -14,-5.7 -22,-2.2z"/>
+  <path fill="#176B52" stroke="#E7F6C4" stroke-width="1.5" stroke-linejoin="round" d="M54,19.5c-8,-3.5 -15.3,-2.8 -22,2.2v28c6.7,-5 14,-5.7 22,-2.2z"/>
+  <path fill="#FFFFFF" d="M28,29.5l14,7.5 -14,7.5z"/>
+  <path fill="none" stroke="#E7F1E4" stroke-width="2.5" stroke-linecap="round" d="M24,13c4.8,-4 11.2,-4 16,0M27,17c3,-2.4 7,-2.4 10,0"/>
 </svg>
