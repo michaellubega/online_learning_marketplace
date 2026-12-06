@@ -727,15 +727,13 @@ class TeacherSpeakingPermissionView(APIView):
 
 
 class TeacherEndLessonView(APIView):
-    """Allow the lesson owner to end the live session before its scheduled end."""
+    """End the lesson record and close its LiveKit room when possible."""
 
     permission_classes = [permissions.IsAuthenticated]
 
-    @transaction.atomic
     def post(self, request, lesson_id):
         lesson = (
-            LiveLesson.objects.select_for_update()
-            .select_related("teacher")
+            LiveLesson.objects.select_related("teacher")
             .filter(id=lesson_id)
             .first()
         )
@@ -748,25 +746,31 @@ class TeacherEndLessonView(APIView):
         if lesson.status == LiveLesson.Status.CANCELLED:
             return Response({"detail": "This lesson has been cancelled."}, status=status.HTTP_409_CONFLICT)
 
-        meeting = LiveMeeting.objects.select_for_update().filter(lesson=lesson).first()
+        # Close the LiveKit room before updating the database, but do not leave
+        # the teacher trapped in a live lesson if the provider API is unavailable.
+        meeting = LiveMeeting.objects.filter(lesson=lesson).first()
+        room_closed = True
         if meeting and meeting.status == LiveMeeting.Status.CREATED:
             try:
                 end_livekit_room(meeting.room_name)
             except Exception:
                 import logging
+                room_closed = False
                 logging.getLogger(__name__).exception(
-                    "Could not end LiveKit room %s for lesson %s",
-                    meeting.room_name,
+                    "LiveKit room closure failed for lesson %s (%s); completing lesson record anyway.",
                     lesson.id,
+                    meeting.room_name,
                 )
-                return Response(
-                    {"detail": "The live room could not be closed. Please try again."},
-                    status=status.HTTP_502_BAD_GATEWAY,
-                )
-            meeting.status = LiveMeeting.Status.ENDED
-            meeting.ended_at = timezone.now()
-            meeting.save(update_fields=("status", "ended_at"))
 
+        now = timezone.now()
+        if meeting and meeting.status == LiveMeeting.Status.CREATED:
+            meeting.status = LiveMeeting.Status.ENDED
+            meeting.ended_at = now
+            meeting.save(update_fields=("status", "ended_at"))
         lesson.status = LiveLesson.Status.COMPLETED
         lesson.save(update_fields=("status",))
-        return Response({"ended": True, "status": lesson.status})
+        return Response({
+            "ended": True,
+            "status": lesson.status,
+            "room_closed": room_closed,
+        })
