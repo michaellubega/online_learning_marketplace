@@ -318,6 +318,7 @@ class ClassroomActivity:AppCompatActivity(){
      }
     }
    }
+  }
 
   if(showPeople)Dialog(onDismissRequest={showPeople=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
    Column(Modifier.fillMaxSize().background(Color(0xFF0C101B)).padding(16.dp)){
