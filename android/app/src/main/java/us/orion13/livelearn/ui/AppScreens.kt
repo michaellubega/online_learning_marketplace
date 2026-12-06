@@ -82,6 +82,7 @@ fun AppScreen(
     account: JSONObject,
     lessons: JSONArray,
     subjects: JSONArray,
+    learners: JSONArray,
     saving: Boolean,
     creating: Boolean,
     onTab: (String) -> Unit,
@@ -125,7 +126,7 @@ fun AppScreen(
     BackHandler(enabled = tab != "Home") { onTab("Home") }
     Scaffold(
         containerColor = Paper,
-        bottomBar = { AppBottomBar(tab, onTab) }
+        bottomBar = { AppBottomBar(tab, account.optString("role"), onTab) }
     ) { padding ->
         AnimatedContent(
             targetState = tab,
@@ -157,14 +158,7 @@ fun AppScreen(
                         onOpenLesson = onOpenLesson,
                         onMessage = onMessage
                     )
-                    "Timetable" -> TimetableScreen(
-                        account = account,
-                        lessons = lessons,
-                        now = now,
-                        onTab = onTab,
-                        onOpenLesson = onOpenLesson,
-                        onMessage = onMessage
-                    )
+                    "Learners" -> LearnersScreen(account = account, learners = learners, onTab = onTab)
                     "Live" -> LiveScreen(
                         account = account,
                         lessons = lessons,
@@ -773,6 +767,34 @@ private fun TimetableScreen(
                         now = now,
                         onUnavailable = onMessage
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LearnersScreen(account: JSONObject, learners: JSONArray, onTab: (String) -> Unit) {
+    val list = learners.toObjectList()
+    var query by rememberSaveable { mutableStateOf("") }
+    val filtered = list.filter { it.displayName().contains(query, true) || it.optString("email").contains(query, true) }
+    LazyColumn(modifier = Modifier.fillMaxSize().statusBarsPadding(), contentPadding = screenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { AppTopBar(tab = "Learners", account = account, onProfile = { onTab("Profile") }) }
+        item { ScreenHeading(title = "Available learners", subtitle = "Browse active learner accounts on LiveLearn.") }
+        item { SearchField(value = query, onChange = { query = it }) }
+        item { Text("${filtered.size} learners", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+        if (filtered.isEmpty()) {
+            item { EmptyState(title = if (list.isEmpty()) "No learners available yet" else "No matching learners", detail = if (list.isEmpty()) "Active student accounts will appear here when learners register." else "Try another name or email address.", icon = Icons.Filled.Person) }
+        } else {
+            items(filtered) { learner ->
+                Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(SurfaceWhite).border(1.dp, Line, RoundedCornerShape(18.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(learner.displayName(), size = 44.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(learner.displayName(), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(learner.optString("email"), color = Muted, fontSize = 11.sp)
+                    }
+                    Text("ACTIVE", color = Emerald, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
