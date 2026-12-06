@@ -35,7 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val LIVELEARN_URL = "https://learn.orion13.us/"
+private const val LIVELEARN_URL = "https://learn.orion13.us/mobile"
 private val TRUSTED_HOSTS = setOf("learn.orion13.us", "learning-marketplace-web-v2.onrender.com")
 
 class MainActivity : AppCompatActivity() {
