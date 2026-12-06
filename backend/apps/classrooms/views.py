@@ -168,10 +168,13 @@ class LessonJoinTokenView(APIView):
         if moderation_entry and moderation_entry.status != WaitingRoomEntry.Status.ADMITTED:
             raise PermissionDenied("You are in the waiting room. The teacher must admit you before you can rejoin.")
         is_teacher = user.pk == lesson.teacher_id and _is_teacher_role(user)
-        # Free lessons are open to every authenticated student; paid lessons
-        # require an active subscription or VIP entitlement.
-        is_student = user.role == "student" and (lesson.is_general_meeting or lesson.is_free or user_has_subscription_access(user))
-        if not (is_teacher or is_student or user.is_staff):
+        # Students and approved teachers may join lessons as learners.
+        # The lesson owner enters as host; other teachers need the same access
+        # as learners (free lesson, active subscription, or VIP entitlement).
+        eligible_learner_role = str(getattr(user, "role", "")).strip().lower() in {"student", "lecturer", "teacher", "admin"}
+        has_lesson_access = lesson.is_general_meeting or lesson.is_free or user_has_subscription_access(user)
+        is_eligible_learner = eligible_learner_role and has_lesson_access
+        if not (is_teacher or is_eligible_learner or user.is_staff):
             raise PermissionDenied("You must be this lesson's teacher or have an active subscription/VIP entitlement to join.")
         now = timezone.now()
         if now >= lesson.ends_at:
