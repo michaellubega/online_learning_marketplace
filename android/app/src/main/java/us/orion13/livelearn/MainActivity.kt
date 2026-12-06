@@ -131,8 +131,8 @@ class MainActivity : AppCompatActivity() {
         brand.addView(label("LiveLearn", 18f, ink, true)); brand.addView(label("YOUR LEARNING SPACE", 9f, muted, true))
         head.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(textAction("Sign out") { signOut() }); page.addView(head)
-        page.addView(label(when(which) { "Home" -> "YOUR DASHBOARD"; "Classes" -> "LEARNING LIBRARY"; "Live" -> "LIVE CLASSROOMS"; else -> "ACCOUNT SETTINGS" }, 11f, purple, true).apply { setPadding(0, 28, 0, 10); letterSpacing = .14f })
-        when(which) { "Home" -> home(page); "Classes" -> lessonList(page, false); "Live" -> lessonList(page, true); "Profile" -> profile(page) }
+        page.addView(label(when(which) { "Home" -> "YOUR DASHBOARD"; "Classes" -> "LEARNING LIBRARY"; "Timetable" -> "YOUR TIMETABLE"; "Live" -> "LIVE CLASSROOMS"; else -> "ACCOUNT SETTINGS" }, 11f, purple, true).apply { setPadding(0, 28, 0, 10); letterSpacing = .14f })
+        when(which) { "Home" -> home(page); "Classes" -> lessonList(page, false); "Timetable" -> timetable(page); "Live" -> lessonList(page, true); "Profile" -> profile(page) }
         scroll.addView(page); root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setBackgroundColor(Color.WHITE); elevation = 12f }
         listOf("Home", "Classes", "Timetable", "Live", "Profile").forEach { name ->
@@ -160,7 +160,13 @@ class MainActivity : AppCompatActivity() {
         else for (i in 0 until minOf(3, lessons.length)) page.addView(lessonCard(lessons.optJSONObject(i) ?: JSONObject()), full().apply { topMargin = 8 })
     }
 
-    private fun timetable(page: LinearLayout) {\n        page.addView(label("Your scheduled learning sessions, all in one place.", 14f, muted).apply { setPadding(0, 0, 0, 14) })\n        if (lessons.length == 0) page.addView(tile("Your timetable is clear", "Scheduled lessons will appear here.") {})\n        else for (i in 0 until lessons.length) page.addView(lessonCard(lessons.optJSONObject(i) ?: JSONObject()), full().apply { topMargin = 9 })\n    }\n\n    private fun lessonList(page: LinearLayout, liveOnly: Boolean) {
+    private fun timetable(page: LinearLayout) {
+        page.addView(label("Your scheduled learning sessions, all in one place.", 14f, muted).apply { setPadding(0, 0, 0, 14) })
+        if (lessons.length == 0) page.addView(tile("Your timetable is clear", "Scheduled lessons will appear here.") {})
+        else for (i in 0 until lessons.length) page.addView(lessonCard(lessons.optJSONObject(i) ?: JSONObject()), full().apply { topMargin = 9 })
+    }
+
+    private fun lessonList(page: LinearLayout, liveOnly: Boolean) {
         page.addView(label(if (liveOnly) "Join a classroom currently in session." else "Browse your available learning sessions.", 14f, muted).apply { setPadding(0, 0, 0, 14) })
         var shown = 0
         for (i in 0 until lessons.length) {
@@ -192,9 +198,17 @@ class MainActivity : AppCompatActivity() {
         }, full().apply { topMargin = 20 })
     }
 
-    private fun field(title: String, value: String, phone: Boolean = false): EditText {
-        root.addView(label(title, 12f, ink, true).apply { setPadding(0, 10, 0, 6) })
-        return EditText(this).apply { setText(value); hint = title; textSize = 15f; setPadding(14); inputType = if (phone) InputType.TYPE_CLASS_PHONE else InputType.TYPE_CLASS_TEXT; background = rounded(Color.WHITE, Color.LTGRAY); root.addView(this, full()) }
+    private fun field(page: LinearLayout, title: String, value: String, phone: Boolean = false): EditText {
+        page.addView(label(title, 12f, ink, true).apply { setPadding(0, 10, 0, 6) })
+        return EditText(this).apply {
+            setText(value)
+            hint = title
+            textSize = 15f
+            setPadding(14)
+            inputType = if (phone) InputType.TYPE_CLASS_PHONE else InputType.TYPE_CLASS_TEXT
+            background = rounded(Color.WHITE, Color.LTGRAY)
+            page.addView(this, full())
+        }
     }
 
     private fun tile(title: String, detail: String, action: () -> Unit) = LinearLayout(this).apply {
