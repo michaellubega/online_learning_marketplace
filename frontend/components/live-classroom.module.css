@@ -885,3 +885,9 @@
   font-size: 11.5px;
   line-height: 1.45;
 }
+
+.miniMediaIcon {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
