@@ -164,10 +164,11 @@ class LessonJoinTokenView(APIView):
         if not lesson:
             return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
         user = request.user
-        moderation_entry = WaitingRoomEntry.objects.filter(lesson=lesson, participant_identity=str(user.pk)).first()
-        if moderation_entry and moderation_entry.status != WaitingRoomEntry.Status.ADMITTED:
-            raise PermissionDenied("You are in the waiting room. The teacher must admit you before you can rejoin.")
         is_teacher = user.pk == lesson.teacher_id and _is_teacher_role(user)
+        moderation_entry = WaitingRoomEntry.objects.filter(lesson=lesson, participant_identity=str(user.pk)).first()
+        # A host must never be blocked by a learner moderation/waiting-room record.
+        if not (is_teacher or user.is_staff) and moderation_entry and moderation_entry.status != WaitingRoomEntry.Status.ADMITTED:
+            raise PermissionDenied("You are in the waiting room. The teacher must admit you before you can rejoin.")
         # Students and approved teachers may join lessons as learners.
         # The lesson owner enters as host; other teachers need the same access
         # as learners (free lesson, active subscription, or VIP entitlement).
