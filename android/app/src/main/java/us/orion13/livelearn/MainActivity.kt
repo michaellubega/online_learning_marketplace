@@ -217,7 +217,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun openClassroom(id: String) {
         val selectedLesson = lessons.toObjectList().firstOrNull { it.optString("id") == id }
-        val isPaidLesson = selectedLesson != null && !selectedLesson.isFreeAccess()
+        val isPaidLesson = selectedLesson != null && !selectedLesson.optBoolean("is_free") && !selectedLesson.optBoolean("is_general_meeting")
         startActivity(
             Intent(this, ClassroomActivity::class.java)
                 .putExtra("lesson_id", id)
