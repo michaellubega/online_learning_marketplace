@@ -156,12 +156,15 @@ class ClassroomActivity:AppCompatActivity(){
       }
      }
      "livelearn-hand-raise"->if(isTeacher&&packet.optBoolean("raised")){
-      val who=packet.optString("name").ifBlank{packet.optString("identity").ifBlank{"A student"}}
-      if(!raisedHands.contains(who))raisedHands.add(who)
+      val identity=packet.optString("identity")
+      val who=packet.optString("name").ifBlank{identity.ifBlank{"A student"}}
+      val key=identity.ifBlank{who}
+      if(!raisedHands.contains(key))raisedHands.add(key)
       status="$who raised a hand"
      }else if(isTeacher){
-      val who=packet.optString("name").ifBlank{packet.optString("identity")}
-      raisedHands.remove(who)
+      val identity=packet.optString("identity")
+      val who=packet.optString("name")
+      raisedHands.remove(identity.ifBlank{who})
      }
      "livelearn-reaction"->{
       val who=packet.optString("name").ifBlank{"A participant"}
@@ -247,16 +250,25 @@ class ClassroomActivity:AppCompatActivity(){
      Modifier.fillMaxWidth().height(104.dp).padding(start=12.dp,end=12.dp,top=2.dp,bottom=8.dp),
      horizontalArrangement=Arrangement.spacedBy(9.dp)
     ){
-     items(participantTracks){t->
+     items(people){person->
+      val identity=person.identity?.value.orEmpty()
+      val displayName=person.name?:identity.ifBlank{"Participant"}
+      val personTrack=participantTracks.firstOrNull{it.participant.identity==person.identity}
+      val handRaised=raisedHands.contains(identity)||raisedHands.contains(displayName)
       Column(Modifier.width(126.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(CARD)){
-       Box(Modifier.weight(1f).fillMaxWidth()){
-        VideoTrackView(trackReference=t,modifier=Modifier.fillMaxSize(),room=room)
-        if(t.participant.identity==room.localParticipant.identity)Text("YOU",Modifier.align(Alignment.TopEnd).padding(5.dp).background(Color(0xFF7138D5),RoundedCornerShape(5.dp)).padding(horizontal=5.dp,vertical=3.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
+       Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF171B29)),contentAlignment=Alignment.Center){
+        if(personTrack!=null)VideoTrackView(trackReference=personTrack,modifier=Modifier.fillMaxSize(),room=room)
+        else Text(displayName.take(2).uppercase(),color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
+        if(person.identity==room.localParticipant.identity)Text("YOU",Modifier.align(Alignment.TopEnd).padding(5.dp).background(Color(0xFF7138D5),RoundedCornerShape(5.dp)).padding(horizontal=5.dp,vertical=3.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
+        if(isTeacher&&handRaised)Text("✋",Modifier.align(Alignment.TopStart).padding(5.dp).background(Color(0xFF7138D5),CircleShape).padding(horizontal=7.dp,vertical=4.dp),color=Color.White,style=MaterialTheme.typography.titleMedium)
        }
-       Text(t.participant.name?:t.participant.identity?.value?:"Participant",Modifier.padding(horizontal=7.dp,vertical=5.dp),color=Color.White,style=MaterialTheme.typography.labelSmall,maxLines=1)
+       Row(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+        Text(displayName,Modifier.weight(1f),color=Color.White,style=MaterialTheme.typography.labelSmall,maxLines=1)
+        if(isTeacher&&handRaised)Text("✋",color=Color(0xFFC8F169),style=MaterialTheme.typography.labelSmall)
+       }
       }
      }
-     if(participantTracks.isEmpty()){
+     if(people.isEmpty()){
       item{Box(Modifier.fillMaxWidth().height(82.dp),contentAlignment=Alignment.Center){Text("Participants will appear here",color=MUTED,style=MaterialTheme.typography.labelSmall)}}
      }
     }
