@@ -685,6 +685,7 @@ private fun ClassesScreen(
             items(filtered) { lesson ->
                 LessonCard(
                     item = lesson,
+                    account = account,
                     onOpen = onOpenLesson,
                     now = now,
                     onUnavailable = onMessage
@@ -842,6 +843,7 @@ private fun LiveScreen(
                 items(live) { lesson ->
                     LessonCard(
                         item = lesson,
+                        account = account,
                         onOpen = onOpenLesson,
                         emphasize = true,
                         now = now,
@@ -860,6 +862,7 @@ private fun LiveScreen(
                 items(opening) { lesson ->
                     LessonCard(
                         item = lesson,
+                        account = account,
                         onOpen = onOpenLesson,
                         now = now,
                         onUnavailable = onMessage
@@ -878,6 +881,7 @@ private fun LiveScreen(
             items(upcoming) { lesson ->
                 CompactLessonRow(
                     item = lesson,
+                    account = account,
                     onOpen = onOpenLesson,
                     now = now,
                     onUnavailable = onMessage
