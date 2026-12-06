@@ -19,6 +19,30 @@ export default function DashboardPage() {
     apiRequest<User>("/auth/me/",{},true).then(async data=>{setUser(data);setMessage(""); if(data.role==="student"){const [available,access]=await Promise.all([apiRequest<Lesson[]>("/classrooms/lessons/",{},true),apiRequest<Access>("/payments/subscription/status/",{},true)]);setLessons(available);setHasPaidAccess(access.has_access);}})
       .catch(err=>{clearTokens();setMessage(err.message || "Your session expired. Please sign in again.");});
   },[]);
+  useEffect(()=>{
+    if(!user || user.role!=="student") return;
+    const refresh=async()=>{
+      try{
+        const [available,access]=await Promise.all([
+          apiRequest<Lesson[]>("/classrooms/lessons/",{},true),
+          apiRequest<Access>("/payments/subscription/status/",{},true)
+        ]);
+        setLessons(available);
+        setHasPaidAccess(access.has_access || access.is_vip);
+      }catch{
+        // Keep the last successful lesson list during temporary network interruptions.
+      }
+    };
+    const timer=window.setInterval(refresh,5000);
+    const onVisible=()=>{if(document.visibilityState==="visible") void refresh();};
+    window.addEventListener("focus",refresh);
+    document.addEventListener("visibilitychange",onVisible);
+    return ()=>{
+      window.clearInterval(timer);
+      window.removeEventListener("focus",refresh);
+      document.removeEventListener("visibilitychange",onVisible);
+    };
+  },[user]);
   return <><SiteHeader/><main className="page-shell narrow"><div className="page-kicker">YOUR SPACE</div><h1 className="page-title">My learning dashboard</h1>
     {message && <div className="notice">{message} {message.includes("sign in") && <Link href="/login">Log in</Link>}</div>}
     {user && <><section className="panel profile-panel"><div className="avatar">{(user.first_name||user.email).slice(0,1).toUpperCase()}</div><div><h2>{user.first_name||"Welcome"} {user.last_name}</h2><p className="muted">{user.email}</p><span className="status-pill">{user.role==="lecturer"?"Teacher":user.role==="admin"?"Administrator":"Student"}</span></div></section>
