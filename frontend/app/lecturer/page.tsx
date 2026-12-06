@@ -150,7 +150,6 @@ export default function LecturerWorkspacePage() {
         </article>)}</div> : <p className="muted">No active lesson. Start a new lesson above to open your classroom.</p>}
       </section>
 
->
     </>}
   </main><SiteFooter/></>;
 }
