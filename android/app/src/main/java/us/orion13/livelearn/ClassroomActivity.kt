@@ -131,6 +131,8 @@ class ClassroomActivity:AppCompatActivity(){
   var invited by remember{mutableStateOf(false)}
   var speakingAllowed by remember{mutableStateOf(false)}
   var hand by remember{mutableStateOf(false)}
+  val raisedHands=remember{mutableStateListOf<String>()}
+  var latestReaction by remember{mutableStateOf("")}
   var showPeople by remember{mutableStateOf(false)}
   var showChat by remember{mutableStateOf(false)}
   var immersiveScreen by remember{mutableStateOf(false)}
@@ -141,20 +143,36 @@ class ClassroomActivity:AppCompatActivity(){
 
   LaunchedEffect(room){
    room.events.collect{e->if(e is RoomEvent.DataReceived)runCatching{
-    val p=JSONObject(e.data.toString(Charsets.UTF_8))
-    if(p.optString("type")=="sciencehub-speaking-permission"&&p.optString("identity")==room.localParticipant.identity?.value){
-     invited=p.optBoolean("allow");speakingAllowed=invited
-     status=if(invited)"Teacher invited you to participate" else "Speaking turn ended"
-     if(!invited){runCatching{media.setMicrophoneEnabled(false)};runCatching{media.setCameraEnabled(false)};mic=false;cam=false}
+    val packet=JSONObject(e.data.toString(Charsets.UTF_8))
+    when(packet.optString("type")){
+     "sciencehub-speaking-permission"->if(packet.optString("identity")==room.localParticipant.identity?.value){
+      invited=packet.optBoolean("allow");speakingAllowed=invited
+      status=if(invited)"Teacher invited you to participate" else "Speaking turn ended"
+      if(!invited){runCatching{media.setMicrophoneEnabled(false)};mic=false}
+     }
+     "livelearn-hand-raise"->if(isTeacher&&packet.optBoolean("raised")){
+      val who=packet.optString("name").ifBlank{packet.optString("identity").ifBlank{"A student"}}
+      if(!raisedHands.contains(who))raisedHands.add(who)
+      status="$who raised a hand"
+     }else if(isTeacher){
+      val who=packet.optString("name").ifBlank{packet.optString("identity")}
+      raisedHands.remove(who)
+     }
+     "livelearn-reaction"->{
+      val who=packet.optString("name").ifBlank{"A participant"}
+      latestReaction="$who reacted ${packet.optString("reaction")}"
+      status=latestReaction
+     }
     }
    }}
   }
+  LaunchedEffect(isTeacher){if(!isTeacher)runCatching{media.setCameraEnabled(false)}}
 
   val screen=tracks.firstOrNull{it.source==Track.Source.SCREEN_SHARE}
   val self=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity==room.localParticipant.identity}
   val teacherVideo=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity!=room.localParticipant.identity}
   val mainTrack=screen?:if(isTeacher)self?:teacherVideo else teacherVideo?:self
-  val participantTracks=tracks.filter{it.source==Track.Source.CAMERA}
+  val participantTracks=tracks.filter{it.source==Track.Source.CAMERA&&(isTeacher||it.participant.identity!=room.localParticipant.identity)}
 
   LaunchedEffect(screen){if(screen==null&&immersiveScreen){immersiveScreen=false;setImmersiveLandscape(false)}}
 
@@ -246,15 +264,21 @@ class ClassroomActivity:AppCompatActivity(){
      ClassroomControl(if(mic)"Mic" else "Mic",if(mic)"●" else "♩",mic){
       if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{media.setMicrophoneEnabled(!mic);mic=!mic}}
      }
-     ClassroomControl(if(cam)"Stop video" else "Camera",if(cam)"▣" else "▣",cam){
-      if(!isTeacher&&!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}
+     if(isTeacher){
+      ClassroomControl("Mic","♩",mic){askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{media.setMicrophoneEnabled(!mic);mic=!mic}}}
+     }else{
+      ClassroomControl("Mic","♩",mic){
+       if(!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{media.setMicrophoneEnabled(!mic);mic=!mic}}
+      }
+      ClassroomControl(if(sharing)"Stop share" else "Share","▤",sharing){
+       if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="You are sharing your screen"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
+      }
+      ClassroomControl(if(hand)"Lower hand" else "Raise hand","✋",hand){
+       hand=!hand
+       lifecycleScope.launch{runCatching{room.localParticipant.publishData(JSONObject().put("type","livelearn-hand-raise").put("identity",room.localParticipant.identity?.value).put("name",room.localParticipant.name).put("raised",hand).toString().toByteArray());status=if(hand)"Hand raised" else "Hand lowered"}.onFailure{status="Could not raise hand"}}
+      }
      }
-     ClassroomControl(if(sharing)"Stop share" else "Share", "▤",sharing){
-      if(!isTeacher&&!speakingAllowed)status="Wait for the teacher to grant participation first" else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
-     }
-     ClassroomControl(if(hand)"Lower hand" else "Raise hand","✋",hand){
-      hand=!hand;lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-hand-raise").put("raised",hand).toString().toByteArray())}
-     }
+     ClassroomControl("React","☺",false){latestReaction="Choose a reaction"}
      ClassroomControl("People","♟",false){showPeople=true}
      ClassroomControl("Chat","▢",false){showChat=true}
     }
@@ -264,17 +288,26 @@ class ClassroomActivity:AppCompatActivity(){
   if(showPeople)AlertDialog(
    onDismissRequest={showPeople=false},
    title={Text("Participants · ${people.size}")},
-   text={Column{people.forEach{p->Row(verticalAlignment=Alignment.CenterVertically){
-    Text(p.name?:p.identity?.value?:"Participant",Modifier.weight(1f),maxLines=1)
-    if(isTeacher&&p.identity!=room.localParticipant.identity)TextButton(onClick={val id=p.identity?.value?:return@TextButton;lifecycleScope.launch(Dispatchers.IO){try{grant(id);withContext(Dispatchers.Main){room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",id).put("allow",true).toString().toByteArray());status="Invitation sent"}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?: "Could not invite participant"}}}}){Text("Invite")}
-   }}}},
+   text={Column{
+    if(isTeacher&&raisedHands.isNotEmpty()){Text("Raised hands",fontWeight=FontWeight.Bold);raisedHands.forEach{Text("✋  $it")}}
+    people.forEach{p->Row(verticalAlignment=Alignment.CenterVertically){
+     Text(p.name?:p.identity?.value?:"Participant",Modifier.weight(1f),maxLines=1)
+     if(isTeacher&&p.identity!=room.localParticipant.identity)TextButton(onClick={val id=p.identity?.value?:return@TextButton;lifecycleScope.launch(Dispatchers.IO){try{grant(id);withContext(Dispatchers.Main){room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",id).put("allow",true).toString().toByteArray());status="Invitation sent"}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?: "Could not invite participant"}}}}){Text("Allow audio")}
+    }}
+   }},
    confirmButton={TextButton(onClick={showPeople=false}){Text("Close")}}
+  )
+  if(latestReaction=="Choose a reaction")AlertDialog(
+   onDismissRequest={latestReaction=""},
+   title={Text("Send a reaction")},
+   text={Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("👏","👍","❤️","😂","🎉").forEach{emoji->TextButton(onClick={lifecycleScope.launch{runCatching{room.localParticipant.publishData(JSONObject().put("type","livelearn-reaction").put("reaction",emoji).put("name",room.localParticipant.name).toString().toByteArray());status="Reaction sent"};latestReaction=""}){Text(emoji,style=MaterialTheme.typography.headlineMedium)}}}},
+   confirmButton={TextButton(onClick={latestReaction=""}){Text("Close")}}
   )
   if(showChat)AlertDialog(
    onDismissRequest={showChat=false},
    title={Text("Classroom chat")},
    text={OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message")})},
-   confirmButton={TextButton(onClick={val message=draft.trim();if(message.isNotEmpty())lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-private-message").put("text",message).toString().toByteArray())};draft="";showChat=false}){Text("Send")}},
+   confirmButton={TextButton(onClick={val message=draft.trim();if(message.isNotEmpty())lifecycleScope.launch{room.localParticipant.publishData(JSONObject().put("type","livelearn-private-message").put("text",message).put("name",room.localParticipant.name).toString().toByteArray())};draft="";showChat=false}){Text("Send")}},
    dismissButton={TextButton(onClick={showChat=false}){Text("Cancel")}}
   )
  }
