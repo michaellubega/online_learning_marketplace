@@ -204,7 +204,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun openClassroom(route: String) {
         val id = route.substringAfterLast('/')
-        startActivity(Intent(this, ClassroomActivity::class.java).putExtra("lesson_id", id))
+        startActivity(Intent(this, ClassroomActivity::class.java)
+            .putExtra("lesson_id", id)
+            .putExtra("access_token", token)
+            .putExtra("refresh_token", refresh))
     }
 
     private fun call(method: String, path: String, body: JSONObject?, auth: Boolean, showError: Boolean = true, success: (JSONObject) -> Unit) {
