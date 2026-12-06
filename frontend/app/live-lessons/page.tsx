@@ -74,10 +74,16 @@ export default function LiveLessonsPage() {
 
   useEffect(() => {
     if (!user) return;
-    const timer = window.setInterval(() => {
-      loadLessons().catch(() => undefined);
-    }, 15000);
-    return () => window.clearInterval(timer);
+    const refresh = () => loadLessons().catch(() => undefined);
+    const timer = window.setInterval(refresh, 5000);
+    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [user, loadLessons]);
 
   const isTeacher = user?.role === "lecturer";
