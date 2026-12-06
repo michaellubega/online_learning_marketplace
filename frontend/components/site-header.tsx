@@ -14,7 +14,7 @@ export default function SiteHeader() {
  function signOut(){clearTokens();setSignedIn(false);setIsAdmin(false);router.push("/");}
  return <header className="site-header"><div className="nav-wrap">
   <Link className="brand" href="/"><span className="brand-mark"><img src="/livelearn-mark.svg?v=2" alt="LiveLearn" width="34" height="34" /></span><span className="brand-name">LiveLearn</span></Link>
-  <nav className="nav-links" aria-label="Main navigation"><Link href="/courses">Explore classes</Link><Link href="/timetable">Class timetable</Link>
+  <nav className="nav-links" aria-label="Main navigation"><Link href="/courses">Explore classes</Link>
   {signedIn?<><Link href="/live-lessons">Live lessons</Link><Link href="/dashboard">Workspace</Link><Link href="/profile">My profile</Link>{isAdmin&&<Link href="/admin-dashboard">Admin</Link>}<button className="nav-signout" onClick={signOut}>Sign out</button></>:<><Link href="/login">Sign in</Link><Link className="button button-small" href="/register">Get started</Link></>}
   </nav></div></header>;
 }
