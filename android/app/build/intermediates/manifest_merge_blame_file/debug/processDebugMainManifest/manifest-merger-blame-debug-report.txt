@@ -1,0 +1,197 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="us.orion13.livelearn"
+4    android:versionCode="3"
+5    android:versionName="1.2.0" >
+6
+7    <uses-sdk
+8        android:minSdkVersion="26"
+9        android:targetSdkVersion="35" />
+10
+11    <uses-permission android:name="android.permission.INTERNET" />
+11-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:2:5-67
+11-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:2:22-64
+12    <uses-permission android:name="android.permission.CAMERA" />
+12-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:3:5-65
+12-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:3:22-62
+13    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+13-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:4:5-71
+13-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:4:22-68
+14    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+14-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:5:5-77
+14-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:5:22-74
+15    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+15-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:6:5-94
+15-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:6:22-91
+16    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+16-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:7:5-77
+16-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:7:22-74
+17    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+17-->[io.livekit:livekit-android:2.29.2] C:\Users\dieve\.gradle\caches\8.14\transforms\bdf17c9077c7ec3b5db38bab04bfcee0\transformed\livekit-android-2.29.2\AndroidManifest.xml:22:5-79
+17-->[io.livekit:livekit-android:2.29.2] C:\Users\dieve\.gradle\caches\8.14\transforms\bdf17c9077c7ec3b5db38bab04bfcee0\transformed\livekit-android-2.29.2\AndroidManifest.xml:22:22-76
+18
+19    <permission
+19-->[androidx.core:core:1.15.0] C:\Users\dieve\.gradle\caches\8.14\transforms\5804a45a804383069d7d5b3c916a2dfa\transformed\core-1.15.0\AndroidManifest.xml:22:5-24:47
+20        android:name="us.orion13.livelearn.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+20-->[androidx.core:core:1.15.0] C:\Users\dieve\.gradle\caches\8.14\transforms\5804a45a804383069d7d5b3c916a2dfa\transformed\core-1.15.0\AndroidManifest.xml:23:9-81
+21        android:protectionLevel="signature" />
+21-->[androidx.core:core:1.15.0] C:\Users\dieve\.gradle\caches\8.14\transforms\5804a45a804383069d7d5b3c916a2dfa\transformed\core-1.15.0\AndroidManifest.xml:24:9-44
+22
+23    <uses-permission android:name="us.orion13.livelearn.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+23-->[androidx.core:core:1.15.0] C:\Users\dieve\.gradle\caches\8.14\transforms\5804a45a804383069d7d5b3c916a2dfa\transformed\core-1.15.0\AndroidManifest.xml:26:5-97
+23-->[androidx.core:core:1.15.0] C:\Users\dieve\.gradle\caches\8.14\transforms\5804a45a804383069d7d5b3c916a2dfa\transformed\core-1.15.0\AndroidManifest.xml:26:22-94
+24    <uses-permission
+24-->[com.github.davidliu:audioswitch:039a35aefab7747c557242fa216c9ea11743b604] C:\Users\dieve\.gradle\caches\8.14\transforms\1a2c67a38cdcae4b366d9b66a9a41508\transformed\audioswitch-039a35aefab7747c557242fa216c9ea11743b604\AndroidManifest.xml:7:5-9:38
+25        android:name="android.permission.BLUETOOTH"
+25-->[com.github.davidliu:audioswitch:039a35aefab7747c557242fa216c9ea11743b604] C:\Users\dieve\.gradle\caches\8.14\transforms\1a2c67a38cdcae4b366d9b66a9a41508\transformed\audioswitch-039a35aefab7747c557242fa216c9ea11743b604\AndroidManifest.xml:8:9-52
+26        android:maxSdkVersion="30" />
+26-->[com.github.davidliu:audioswitch:039a35aefab7747c557242fa216c9ea11743b604] C:\Users\dieve\.gradle\caches\8.14\transforms\1a2c67a38cdcae4b366d9b66a9a41508\transformed\audioswitch-039a35aefab7747c557242fa216c9ea11743b604\AndroidManifest.xml:9:9-35
+27    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+27-->[com.github.davidliu:audioswitch:039a35aefab7747c557242fa216c9ea11743b604] C:\Users\dieve\.gradle\caches\8.14\transforms\1a2c67a38cdcae4b366d9b66a9a41508\transformed\audioswitch-039a35aefab7747c557242fa216c9ea11743b604\AndroidManifest.xml:10:5-80
+27-->[com.github.davidliu:audioswitch:039a35aefab7747c557242fa216c9ea11743b604] C:\Users\dieve\.gradle\caches\8.14\transforms\1a2c67a38cdcae4b366d9b66a9a41508\transformed\audioswitch-039a35aefab7747c557242fa216c9ea11743b604\AndroidManifest.xml:10:22-77
+28
+29    <application
+29-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:8:5-36:19
+30        android:allowBackup="false"
+30-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:9:9-36
+31        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+31-->[androidx.core:core:1.15.0] C:\Users\dieve\.gradle\caches\8.14\transforms\5804a45a804383069d7d5b3c916a2dfa\transformed\core-1.15.0\AndroidManifest.xml:28:18-86
+32        android:debuggable="true"
+33        android:extractNativeLibs="false"
+34        android:hardwareAccelerated="true"
+34-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:15:9-43
+35        android:icon="@mipmap/ic_launcher"
+35-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:11:9-43
+36        android:label="LiveLearn"
+36-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:10:9-34
+37        android:roundIcon="@mipmap/ic_launcher"
+37-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:12:9-48
+38        android:theme="@style/AppTheme"
+38-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:13:9-40
+39        android:usesCleartextTraffic="false" >
+39-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:14:9-45
+40        <activity
+40-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\debug\AndroidManifest.xml:4:9-8:47
+41            android:name="us.orion13.livelearn.PreviewActivity"
+41-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\debug\AndroidManifest.xml:5:13-44
+42            android:exported="true"
+42-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\debug\AndroidManifest.xml:6:13-36
+43            android:label="LiveLearn UI Preview"
+43-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\debug\AndroidManifest.xml:7:13-49
+44            android:theme="@style/AppTheme" />
+44-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\debug\AndroidManifest.xml:8:13-44
+45        <activity
+45-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:16:9-26:20
+46            android:name="us.orion13.livelearn.MainActivity"
+46-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:17:13-41
+47            android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
+47-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:18:13-83
+48            android:exported="true"
+48-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:21:13-36
+49            android:hardwareAccelerated="true"
+49-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:19:13-47
+50            android:windowSoftInputMode="adjustResize" >
+50-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:20:13-55
+51            <intent-filter>
+51-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:22:13-25:29
+52                <action android:name="android.intent.action.MAIN" />
+52-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:23:17-69
+52-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:23:25-66
+53
+54                <category android:name="android.intent.category.LAUNCHER" />
+54-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:24:17-77
+54-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:24:27-74
+55            </intent-filter>
+56        </activity>
+57        <activity
+57-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:27:9-31:40
+58            android:name="us.orion13.livelearn.ClassroomActivity"
+58-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:28:13-46
+59            android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
+59-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:29:13-83
+60            android:exported="false"
+60-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:31:13-37
+61            android:hardwareAccelerated="true" />
+61-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:30:13-47
+62
+63        <service
+63-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:32:9-35:63
+64            android:name="io.livekit.android.room.track.screencapture.ScreenCaptureService"
+64-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:33:13-92
+65            android:enabled="true"
+65-->[io.livekit:livekit-android:2.29.2] C:\Users\dieve\.gradle\caches\8.14\transforms\bdf17c9077c7ec3b5db38bab04bfcee0\transformed\livekit-android-2.29.2\AndroidManifest.xml:32:13-35
+66            android:exported="false"
+66-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:34:13-37
+67            android:foregroundServiceType="mediaProjection|mediaProjection"
+67-->C:\Users\dieve\OneDrive\Desktop\Livelearn\online_learning_marketplace\android\app\src\main\AndroidManifest.xml:35:13-60
+68            android:stopWithTask="true" />
+68-->[io.livekit:livekit-android:2.29.2] C:\Users\dieve\.gradle\caches\8.14\transforms\bdf17c9077c7ec3b5db38bab04bfcee0\transformed\livekit-android-2.29.2\AndroidManifest.xml:34:13-40
+69
+70        <provider
+70-->[androidx.emoji2:emoji2:1.3.0] C:\Users\dieve\.gradle\caches\8.14\transforms\4e13b73fde07133f1ba9fbca488ba8cd\transformed\emoji2-1.3.0\AndroidManifest.xml:24:9-32:20
+71            android:name="androidx.startup.InitializationProvider"
+71-->[androidx.emoji2:emoji2:1.3.0] C:\Users\dieve\.gradle\caches\8.14\transforms\4e13b73fde07133f1ba9fbca488ba8cd\transformed\emoji2-1.3.0\AndroidManifest.xml:25:13-67
+72            android:authorities="us.orion13.livelearn.androidx-startup"
+72-->[androidx.emoji2:emoji2:1.3.0] C:\Users\dieve\.gradle\caches\8.14\transforms\4e13b73fde07133f1ba9fbca488ba8cd\transformed\emoji2-1.3.0\AndroidManifest.xml:26:13-68
+73            android:exported="false" >
+73-->[androidx.emoji2:emoji2:1.3.0] C:\Users\dieve\.gradle\caches\8.14\transforms\4e13b73fde07133f1ba9fbca488ba8cd\transformed\emoji2-1.3.0\AndroidManifest.xml:27:13-37
+74            <meta-data
+74-->[androidx.emoji2:emoji2:1.3.0] C:\Users\dieve\.gradle\caches\8.14\transforms\4e13b73fde07133f1ba9fbca488ba8cd\transformed\emoji2-1.3.0\AndroidManifest.xml:29:13-31:52
+75                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+75-->[androidx.emoji2:emoji2:1.3.0] C:\Users\dieve\.gradle\caches\8.14\transforms\4e13b73fde07133f1ba9fbca488ba8cd\transformed\emoji2-1.3.0\AndroidManifest.xml:30:17-75
+76                android:value="androidx.startup" />
+76-->[androidx.emoji2:emoji2:1.3.0] C:\Users\dieve\.gradle\caches\8.14\transforms\4e13b73fde07133f1ba9fbca488ba8cd\transformed\emoji2-1.3.0\AndroidManifest.xml:31:17-49
+77            <meta-data
+77-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\dieve\.gradle\caches\8.14\transforms\41ffb7d0e59a4979fd4a34209d076c1a\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:29:13-31:52
+78                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
+78-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\dieve\.gradle\caches\8.14\transforms\41ffb7d0e59a4979fd4a34209d076c1a\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:30:17-78
+79                android:value="androidx.startup" />
+79-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\dieve\.gradle\caches\8.14\transforms\41ffb7d0e59a4979fd4a34209d076c1a\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:31:17-49
+80            <meta-data
+80-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:29:13-31:52
+81                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+81-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:30:17-85
+82                android:value="androidx.startup" />
+82-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:31:17-49
+83        </provider>
+84
+85        <receiver
+85-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:34:9-52:20
+86            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+86-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:35:13-76
+87            android:directBootAware="false"
+87-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:36:13-44
+88            android:enabled="true"
+88-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:37:13-35
+89            android:exported="true"
+89-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:38:13-36
+90            android:permission="android.permission.DUMP" >
+90-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:39:13-57
+91            <intent-filter>
+91-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:40:13-42:29
+92                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+92-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:41:17-91
+92-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:41:25-88
+93            </intent-filter>
+94            <intent-filter>
+94-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:43:13-45:29
+95                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+95-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:44:17-85
+95-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:44:25-82
+96            </intent-filter>
+97            <intent-filter>
+97-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:46:13-48:29
+98                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+98-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:47:17-88
+98-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:47:25-85
+99            </intent-filter>
+100            <intent-filter>
+100-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:49:13-51:29
+101                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+101-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:50:17-95
+101-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\dieve\.gradle\caches\8.14\transforms\99c0a8c83cfb2bebbf29b0e262feb1fb\transformed\profileinstaller-1.3.1\AndroidManifest.xml:50:25-92
+102            </intent-filter>
+103        </receiver>
+104    </application>
+105
+106</manifest>

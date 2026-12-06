@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import secrets
 from livekit import api
@@ -123,3 +124,81 @@ def end_livekit_room(room_name):
         finally:
             await client.aclose()
     asyncio.run(_end())
+
+
+def mute_livekit_participant_tracks(meeting, identity, scope="all"):
+    """Mute a connected participant's published tracks.
+
+    ``scope`` is one of ``audio``, ``video``, ``screen`` or ``all``. LiveKit
+    represents a screen share as a video track whose source is screen_share,
+    so the two video scopes are distinguished by the published track source.
+    """
+    async def _mute():
+        websocket_url, key, secret = _livekit_credentials()
+        server_api_url = websocket_url.rstrip("/").replace("wss://", "https://", 1).replace("ws://", "http://", 1)
+        client = api.LiveKitAPI(server_api_url, key, secret)
+        try:
+            response = await client.room.list_participants(
+                api.ListParticipantsRequest(room=meeting.room_name)
+            )
+            target = next(
+                (p for p in response.participants if p.identity == identity), None
+            )
+            if target is None:
+                raise LookupError("That participant is not connected to the classroom.")
+            muted = 0
+            for track in target.tracks:
+                track_type = int(getattr(track, "type", -1))
+                source = int(getattr(track, "source", -1))
+                is_audio = track_type == 0 or source in (2, 4)
+                is_screen = source == 3 or source == 4
+                is_video = track_type == 1 and not is_screen
+                should_mute = (
+                    scope == "all"
+                    or (scope == "audio" and is_audio and not is_screen)
+                    or (scope == "video" and is_video)
+                    or (scope == "screen" and is_screen)
+                )
+                if not should_mute:
+                    continue
+                await client.room.mute_published_track(
+                    api.MuteRoomTrackRequest(
+                        room=meeting.room_name,
+                        identity=identity,
+                        track_sid=track.sid,
+                        muted=True,
+                    )
+                )
+                muted += 1
+            return muted
+        finally:
+            await client.aclose()
+    return asyncio.run(_mute())
+
+
+def send_livekit_data(meeting, payload, destination_identities=None):
+    """Best-effort real-time classroom signal.
+
+    Chat, hand raises and permissions are persisted in the backend; this packet
+    only nudges connected clients to refresh immediately. Failure is harmless
+    because clients also poll the authoritative endpoints.
+    """
+    async def _send():
+        websocket_url, key, secret = _livekit_credentials()
+        server_api_url = websocket_url.rstrip("/").replace("wss://", "https://", 1).replace("ws://", "http://", 1)
+        client = api.LiveKitAPI(server_api_url, key, secret)
+        try:
+            kwargs = {
+                "room": meeting.room_name,
+                "data": json.dumps(payload).encode("utf-8"),
+            }
+            if destination_identities:
+                kwargs["destination_identities"] = list(destination_identities)
+            data_packet = getattr(api, "DataPacket", None)
+            reliable = getattr(getattr(data_packet, "Kind", None), "RELIABLE", None)
+            if reliable is not None:
+                kwargs["kind"] = reliable
+            await client.room.send_data(api.SendDataRequest(**kwargs))
+        finally:
+            await client.aclose()
+    return asyncio.run(_send())

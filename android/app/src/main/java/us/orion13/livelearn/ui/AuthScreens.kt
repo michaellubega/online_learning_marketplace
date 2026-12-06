@@ -10,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -141,6 +142,7 @@ fun WelcomeScreen(
         lightNavigationBarIcons = false,
         navigationBar = Paper
     )
+    val panelMinHeight = (LocalConfiguration.current.screenHeightDp * 0.34f).dp
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -165,102 +167,41 @@ fun WelcomeScreen(
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .fillMaxWidth()
                     .padding(horizontal = 26.dp)
             ) {
                 Spacer(Modifier.height(22.dp))
                 BrandLockup(
                     markSize = 46.dp,
                     titleColor = Color.White,
-                    subtitleColor = Lime
+                    showTagline = false
                 )
-                Spacer(Modifier.height(38.dp))
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 26.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
                 Text(
                     text = "Learn live.",
                     color = Color.White,
-                    fontSize = 44.sp,
-                    lineHeight = 46.sp,
+                    fontSize = 46.sp,
+                    lineHeight = 50.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-1.8).sp
                 )
-                Text(
-                    text = "Grow together.",
-                    color = Lime,
-                    fontSize = 44.sp,
-                    lineHeight = 48.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-1.8).sp
-                )
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = "Scheduled classes with one verified teacher for every subject, from S1 to S6.",
-                    color = Color(0xFFCFE3D9),
-                    fontSize = 15.sp,
-                    lineHeight = 23.sp
-                )
-                Spacer(Modifier.height(24.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    WelcomeChip("Live classes")
-                    WelcomeChip("Verified teachers")
-                    WelcomeChip("S1 – S6")
-                }
-                Spacer(Modifier.height(26.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .border(1.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(24.dp))
-                        .padding(18.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LiveDot(color = Lime, size = 7.dp)
-                        Spacer(Modifier.width(7.dp))
-                        Text(
-                            text = "LIVE CLASSROOM",
-                            color = Lime,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = "S1 – S6",
-                            color = Color(0xFFCFE3D9),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = "One teacher. One subject. Every lesson.",
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        lineHeight = 21.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Join scheduled classes, follow your timetable and learn with your classmates in real time.",
-                        color = Color(0xFFBFD6CB),
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp
-                    )
-                }
-                Spacer(Modifier.height(22.dp))
             }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = panelMinHeight)
                     .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
                     .background(Paper)
                     .padding(horizontal = 24.dp, vertical = 20.dp)
-                    .navigationBarsPadding()
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.Center
             ) {
                 if (notice.isNotBlank()) {
                     Notice(notice, noticeIsError)
@@ -269,44 +210,8 @@ fun WelcomeScreen(
                 GradientButton(text = "Sign in", onClick = onSignIn)
                 Spacer(Modifier.height(9.dp))
                 SecondaryButton(text = "Create an account", onClick = onCreate)
-                Spacer(Modifier.height(13.dp))
-                Text(
-                    text = "Mathematics  ·  Biology  ·  Chemistry  ·  Physics",
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MutedSoft,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp,
-                    textAlign = TextAlign.Center
-                )
             }
         }
-    }
-}
-
-@Composable
-private fun WelcomeChip(text: String) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.White.copy(alpha = 0.08f))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier
-                .size(5.dp)
-                .clip(CircleShape)
-                .background(Lime)
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = text,
-            color = Color.White,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold
-        )
     }
 }
 

@@ -3,7 +3,9 @@ package us.orion13.livelearn.ui
 import androidx.compose.ui.graphics.Color
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -13,15 +15,71 @@ enum class AuthMode { SignIn, Register }
  * Lesson + account helpers
  * -------------------------------------------------------------------------- */
 
-fun JSONObject.isLive(): Boolean {
-    val status = optString("status").lowercase(Locale.getDefault())
-    return status in setOf("live", "ongoing", "active", "in_progress")
-}
+private const val JOIN_WINDOW_MS = 15L * 60L * 1000L
 
-fun JSONArray.toLessonList(): List<JSONObject> = buildList {
+fun JSONArray.toObjectList(): List<JSONObject> = buildList {
     for (index in 0 until length()) {
         optJSONObject(index)?.let { add(it) }
     }
+}
+
+fun JSONArray.toLessonList(): List<JSONObject> = toObjectList()
+
+fun parseInstantMillis(raw: String): Long {
+    if (raw.isBlank()) return 0L
+    return runCatching { Instant.parse(raw).toEpochMilli() }
+        .recoverCatching { OffsetDateTime.parse(raw).toInstant().toEpochMilli() }
+        .getOrDefault(0L)
+}
+
+fun JSONObject.startMillis(): Long = parseInstantMillis(startsAt())
+
+fun JSONObject.endsAtMillis(): Long {
+    val explicitEnd = parseInstantMillis(optString("ends_at"))
+    if (explicitEnd > 0L) return explicitEnd
+    val start = startMillis()
+    if (start <= 0L) return 0L
+    return start + optInt("duration_minutes").coerceAtLeast(0) * 60_000L
+}
+
+fun JSONObject.isScheduledStatus(): Boolean {
+    val status = optString("status").lowercase(Locale.getDefault())
+    return status.isBlank() || status == "scheduled"
+}
+
+fun JSONObject.hasEnded(now: Long = System.currentTimeMillis()): Boolean {
+    val end = endsAtMillis()
+    return end > 0L && now >= end
+}
+
+/** Scheduled lessons that have not finished yet. */
+fun JSONObject.isAvailable(now: Long = System.currentTimeMillis()): Boolean =
+    isScheduledStatus() && !hasEnded(now)
+
+/** The lesson is running right now. */
+fun JSONObject.isLive(now: Long = System.currentTimeMillis()): Boolean {
+    if (!isAvailable(now)) return false
+    val start = startMillis()
+    val end = endsAtMillis()
+    return start > 0L && now >= start && now < end
+}
+
+/** The backend opens the classroom 15 minutes before the start time. */
+fun JSONObject.isJoinable(now: Long = System.currentTimeMillis()): Boolean {
+    if (!isAvailable(now)) return false
+    val end = endsAtMillis()
+    if (optBoolean("is_general_meeting")) return end > 0L && now < end
+    val start = startMillis()
+    return start > 0L && now >= start - JOIN_WINDOW_MS && now < end
+}
+
+fun JSONObject.isFreeAccess(): Boolean =
+    optBoolean("is_free") || optBoolean("is_general_meeting")
+
+fun JSONObject.accessLabel(): String = when {
+    optBoolean("is_general_meeting") -> "Free · open to everyone"
+    optBoolean("is_free") -> "Free lesson"
+    else -> "Subscribers / VIP"
 }
 
 fun JSONObject.displayName(): String {

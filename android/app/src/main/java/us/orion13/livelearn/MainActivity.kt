@@ -22,10 +22,12 @@ import us.orion13.livelearn.ui.AuthScreen
 import us.orion13.livelearn.ui.BootScreen
 import us.orion13.livelearn.ui.LiveLearnTheme
 import us.orion13.livelearn.ui.WelcomeScreen
+import us.orion13.livelearn.ui.toObjectList
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.Instant
 
-private const val API = "https://learning-marketplace-api-v2.onrender.com/api/v1"
+internal const val API = "https://learning-marketplace-api-v2.onrender.com/api/v1"
 private const val PREFS = "livelearn_session"
 
 private enum class Screen { Boot, Welcome, Login, Register, App }
@@ -37,7 +39,9 @@ class MainActivity : AppCompatActivity() {
     private var tab by mutableStateOf("Home")
     private var account by mutableStateOf(JSONObject())
     private var lessons by mutableStateOf(JSONArray())
+    private var subjects by mutableStateOf(JSONArray())
     private var busy by mutableStateOf(false)
+    private var creating by mutableStateOf(false)
     private var notice by mutableStateOf("")
     private var noticeIsError by mutableStateOf(true)
 
@@ -49,6 +53,11 @@ class MainActivity : AppCompatActivity() {
         refresh = prefs.getString("refresh", "") ?: ""
         setContent { LiveLearnTheme { Root() } }
         if (token.isBlank()) screen = Screen.Welcome else loadAccount()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (screen == Screen.App) refreshLessons()
     }
 
     @Composable
@@ -69,11 +78,20 @@ class MainActivity : AppCompatActivity() {
                 onSubmit = { email, phone, password -> register(email, phone, password) }
             )
             Screen.App -> AppScreen(
-                tab, account, lessons, busy,
+                tab = tab,
+                account = account,
+                lessons = lessons,
+                subjects = subjects,
+                saving = busy,
+                creating = creating,
                 onTab = { tab = it },
                 onSignOut = { signOut() },
                 onOpenLesson = { openClassroom(it) },
                 onSaveProfile = { first, last, phone -> saveProfile(first, last, phone) },
+                onCreateLesson = { subjectId, general, duration, isFree ->
+                    createLesson(subjectId, general, duration, isFree)
+                },
+                onMessage = { toast(it) },
                 onAdmin = { toast("Administrator tools are being prepared for the native app.") }
             )
         }
@@ -123,6 +141,7 @@ class MainActivity : AppCompatActivity() {
         screen = Screen.Boot
         call("GET", "/auth/me/", null, true) { data ->
             account = data
+            if (isTeacher()) loadSubjects()
             call("GET", "/classrooms/lessons/", null, true, showError = false, onError = {
                 lessons = JSONArray()
                 tab = "Home"
@@ -132,6 +151,18 @@ class MainActivity : AppCompatActivity() {
                 tab = "Home"
                 screen = Screen.App
             }
+        }
+    }
+
+    private fun loadSubjects() {
+        call("GET", "/classrooms/subjects/", null, true, showError = false) { data ->
+            subjects = data.optJSONArray("results") ?: JSONArray()
+        }
+    }
+
+    private fun refreshLessons() {
+        call("GET", "/classrooms/lessons/", null, true, showError = false) { list ->
+            lessons = list.optJSONArray("results") ?: list.optJSONArray("lessons") ?: JSONArray()
         }
     }
 
@@ -149,6 +180,41 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun createLesson(subjectId: String?, general: Boolean, duration: Int, isFree: Boolean) {
+        if (creating) return
+        creating = true
+        val subjectName = subjects.toObjectList()
+            .firstOrNull { it.optString("id") == subjectId }
+            ?.optString("name")
+            .orEmpty()
+        val body = JSONObject()
+            .put("subject", if (general) JSONObject.NULL else subjectId)
+            .put("is_general_meeting", general)
+            .put("title", if (general) "General Meeting" else "${subjectName.ifBlank { "Subject" }} Class")
+            .put("description", "")
+            .put("starts_at", Instant.now().toString())
+            .put("duration_minutes", duration)
+            .put("is_free", if (general) true else isFree)
+        call(
+            "POST",
+            "/classrooms/lessons/",
+            body,
+            true,
+            showError = false,
+            onError = { error ->
+                creating = false
+                toast(error.message?.substringAfter(": ")?.ifBlank { "Could not start the lesson." } ?: "Could not start the lesson.")
+            }
+        ) { created ->
+            creating = false
+            toast("Your lesson is live.")
+            refreshLessons()
+            tab = "Live"
+            val id = created.optString("id")
+            if (id.isNotBlank()) openClassroom(id)
+        }
+    }
+
     private fun openClassroom(id: String) {
         startActivity(
             Intent(this, ClassroomActivity::class.java)
@@ -156,6 +222,11 @@ class MainActivity : AppCompatActivity() {
                 .putExtra("access_token", token)
                 .putExtra("refresh_token", refresh)
         )
+    }
+
+    private fun isTeacher(): Boolean {
+        val role = account.optString("role")
+        return role.equals("lecturer", ignoreCase = true) || role.equals("teacher", ignoreCase = true)
     }
 
     private fun call(
@@ -168,52 +239,92 @@ class MainActivity : AppCompatActivity() {
         success: (JSONObject) -> Unit
     ) {
         lifecycleScope.launch {
-            try {
-                val result = withContext(Dispatchers.IO) {
-                    val connection = URL(API + path).openConnection() as HttpURLConnection
-                    connection.requestMethod = method
-                    connection.connectTimeout = 30000
-                    connection.readTimeout = 60000
-                    connection.setRequestProperty("Accept", "application/json")
-                    if (auth && token.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer $token")
-                    if (body != null) {
-                        connection.doOutput = true
-                        connection.setRequestProperty("Content-Type", "application/json")
-                        connection.outputStream.use { it.write(body.toString().toByteArray()) }
+            var refreshed = false
+            while (true) {
+                try {
+                    val result = withContext(Dispatchers.IO) { request(method, path, body, auth) }
+                    success(result)
+                    return@launch
+                } catch (error: Exception) {
+                    val raw = error.message ?: "Connection error. Please try again."
+                    val unauthorized = auth && raw.contains("401")
+                    if (unauthorized && !refreshed && refresh.isNotBlank() && refreshAccessToken()) {
+                        refreshed = true
+                        continue
                     }
-                    val code = connection.responseCode
-                    val text = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-                    connection.disconnect()
-                    if (code !in 200..299) {
-                        val message = try {
-                            val error = JSONObject(text)
-                            error.optString("detail").ifBlank { error.optString("message").ifBlank { readableFields(error) } }
-                        } catch (_: Exception) {
-                            text.trim().take(400).ifBlank { "The server returned an empty response. Please retry." }
+                    busy = false
+                    creating = false
+                    if (unauthorized) {
+                        signOut("Your session expired. Please sign in again.")
+                        return@launch
+                    }
+                    val message = raw.substringAfter(": ", raw).ifBlank { raw }
+                    if (showError) {
+                        if (screen == Screen.App) toast(message)
+                        else {
+                            notice = message
+                            noticeIsError = true
+                            if (screen == Screen.Boot) screen = Screen.Welcome
                         }
-                        throw Exception("Request failed ($code): ${message.ifBlank { "Please try again." }}")
                     }
-                    if (text.trim().startsWith("[")) JSONObject().put("results", JSONArray(text)) else JSONObject(text.ifBlank { "{}" })
-                }
-                success(result)
-            } catch (error: Exception) {
-                busy = false
-                val raw = error.message ?: "Connection error. Please try again."
-                if (auth && raw.contains("401")) {
-                    signOut("Please sign in again.")
+                    onError?.invoke(error)
                     return@launch
                 }
-                val message = raw.substringAfter(": ", raw).ifBlank { raw }
-                if (showError) {
-                    if (screen == Screen.App) toast(message)
-                    else {
-                        notice = message
-                        noticeIsError = true
-                        if (screen == Screen.Boot) screen = Screen.Welcome
-                    }
-                }
-                onError?.invoke(error)
             }
+        }
+    }
+
+    private fun request(method: String, path: String, body: JSONObject?, auth: Boolean): JSONObject {
+        val connection = URL(API + path).openConnection() as HttpURLConnection
+        connection.requestMethod = method
+        connection.connectTimeout = 30000
+        connection.readTimeout = 60000
+        connection.setRequestProperty("Accept", "application/json")
+        if (auth && token.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer $token")
+        if (body != null) {
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.outputStream.use { it.write(body.toString().toByteArray()) }
+        }
+        val code = connection.responseCode
+        val text = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        connection.disconnect()
+        if (code !in 200..299) {
+            val message = try {
+                val error = JSONObject(text)
+                error.optString("detail").ifBlank { error.optString("message").ifBlank { readableFields(error) } }
+            } catch (_: Exception) {
+                text.trim().take(400).ifBlank { "The server returned an empty response. Please retry." }
+            }
+            throw Exception("Request failed ($code): ${message.ifBlank { "Please try again." }}")
+        }
+        return if (text.trim().startsWith("[")) JSONObject().put("results", JSONArray(text)) else JSONObject(text.ifBlank { "{}" })
+    }
+
+    private suspend fun refreshAccessToken(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val connection = URL(API + "/auth/token/refresh/").openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 30000
+            connection.readTimeout = 30000
+            connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.doOutput = true
+            connection.outputStream.use { it.write(JSONObject().put("refresh", refresh).toString().toByteArray()) }
+            val code = connection.responseCode
+            val text = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            connection.disconnect()
+            if (code !in 200..299) return@withContext false
+            val data = JSONObject(text)
+            val newAccess = data.optString("access")
+            if (newAccess.isBlank()) return@withContext false
+            token = newAccess
+            val rotated = data.optString("refresh")
+            if (rotated.isNotBlank()) refresh = rotated
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("access", token).putString("refresh", refresh).apply()
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -222,7 +333,9 @@ class MainActivity : AppCompatActivity() {
         refresh = ""
         account = JSONObject()
         lessons = JSONArray()
+        subjects = JSONArray()
         busy = false
+        creating = false
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply()
         open(Screen.Welcome, message, error = true)
     }

@@ -2,6 +2,7 @@ import os
 import secrets
 import uuid
 from datetime import timedelta
+from django.contrib.auth import get_user_model
 from django.utils import timezone
 from django.db import transaction
 from django.db.models import Q
@@ -9,9 +10,9 @@ from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLesson, LiveMeeting, LessonAttendance, WaitingRoomEntry, ClassroomMessage
+from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLesson, LiveMeeting, LessonAttendance, WaitingRoomEntry, ClassroomMessage, ClassroomHandRaise
 from .serializers import SubjectSerializer, LiveLessonSerializer
-from .services import create_or_get_meeting, issue_livekit_token, issue_livekit_guest_token, remove_livekit_participant, set_livekit_participant_publish_permission, end_livekit_room
+from .services import create_or_get_meeting, issue_livekit_token, issue_livekit_guest_token, remove_livekit_participant, set_livekit_participant_publish_permission, end_livekit_room, mute_livekit_participant_tracks, send_livekit_data
 from apps.payments.services import user_has_subscription_access
 
 
@@ -183,7 +184,7 @@ class LessonJoinTokenView(APIView):
             attendance.last_seen_at = now
             attendance.join_count += 1
             attendance.save(update_fields=("last_seen_at", "join_count"))
-        return Response({"lesson": LiveLessonSerializer(lesson).data, "role": "teacher" if is_teacher or user.is_staff else "student", **connection})
+        return Response({"lesson": LiveLessonSerializer(lesson).data, "role": "teacher" if is_teacher or user.is_staff else "student", "teacher_identity": str(lesson.teacher_id or ""), "can_publish": bool(is_teacher or user.is_staff), **connection})
 
 class TeacherScreenShareTokenView(APIView):
     """Issue a short-lived, screen-only LiveKit identity for the lesson teacher."""
@@ -228,7 +229,7 @@ class TeacherScreenShareTokenView(APIView):
 
 
 class LessonMessagesView(APIView):
-    """Persist teacher announcements and private learner messages."""
+    """Persisted classroom chat: public messages, private messages and announcements."""
 
     permission_classes = [permissions.IsAuthenticated]
 
@@ -242,61 +243,287 @@ class LessonMessagesView(APIView):
         return lesson
 
     @staticmethod
-    def _serialize(message):
+    def _is_member(lesson, user):
+        if user.pk == lesson.teacher_id or user.is_staff:
+            return True
+        return LessonAttendance.objects.filter(lesson=lesson, user=user).exists()
+
+    @staticmethod
+    def _serialize(message, viewer):
+        sender_role = "teacher" if message.sender_id == message.lesson.teacher_id else "student"
+        recipient_name = None
+        if message.recipient_id:
+            recipient_name = message.recipient.get_full_name() or message.recipient.email
         return {
             "id": str(message.id),
             "kind": message.kind,
             "text": message.text,
+            "sender_id": str(message.sender_id),
             "sender_name": message.sender.get_full_name() or message.sender.email,
-            "created_at": message.created_at,
+            "sender_role": sender_role,
+            "recipient_id": str(message.recipient_id) if message.recipient_id else None,
+            "recipient_name": recipient_name,
+            "created_at": message.created_at.isoformat(),
+            "is_mine": message.sender_id == viewer.pk,
         }
 
     def get(self, request, lesson_id):
         lesson = self._lesson(lesson_id)
         if not lesson:
             return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
-        is_teacher = request.user.pk == lesson.teacher_id or request.user.is_staff
-        if is_teacher:
-            messages = lesson.classroom_messages.filter(
-                Q(kind=ClassroomMessage.Kind.ANNOUNCEMENT) |
-                Q(kind=ClassroomMessage.Kind.PRIVATE, recipient=request.user)
-            ).select_related("sender")
-        else:
-            if not LessonAttendance.objects.filter(lesson=lesson, user=request.user).exists():
-                raise PermissionDenied("Join this lesson before accessing its messages.")
-            messages = lesson.classroom_messages.filter(
-                Q(kind=ClassroomMessage.Kind.ANNOUNCEMENT) |
-                Q(kind=ClassroomMessage.Kind.PRIVATE, sender=request.user)
-            ).select_related("sender")
-        return Response({"messages": [self._serialize(item) for item in messages[:100]]})
+        if not self._is_member(lesson, request.user):
+            raise PermissionDenied("Join this lesson before accessing its messages.")
+        visible = (
+            Q(kind=ClassroomMessage.Kind.PUBLIC)
+            | Q(kind=ClassroomMessage.Kind.ANNOUNCEMENT)
+            | Q(kind=ClassroomMessage.Kind.PRIVATE, sender=request.user)
+            | Q(kind=ClassroomMessage.Kind.PRIVATE, recipient=request.user)
+        )
+        latest = list(
+            lesson.classroom_messages.filter(visible)
+            .select_related("sender", "recipient", "lesson")
+            .order_by("-created_at")[:200]
+        )
+        latest.reverse()
+        return Response({"messages": [self._serialize(item, request.user) for item in latest]})
 
     def post(self, request, lesson_id):
         lesson = self._lesson(lesson_id)
         if not lesson:
             return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
+        if not self._is_member(lesson, request.user):
+            raise PermissionDenied("Join this lesson before sending a message.")
         text = str(request.data.get("text", "")).strip()
-        kind = str(request.data.get("kind", "")).strip()
         if not text:
             return Response({"detail": "Write a message first."}, status=status.HTTP_400_BAD_REQUEST)
         if len(text) > 1000:
             return Response({"detail": "Messages must be 1,000 characters or fewer."}, status=status.HTTP_400_BAD_REQUEST)
+        kind = str(request.data.get("kind", ClassroomMessage.Kind.PUBLIC)).strip() or ClassroomMessage.Kind.PUBLIC
+        if kind not in ClassroomMessage.Kind.values:
+            return Response({"detail": "Choose a valid message type."}, status=status.HTTP_400_BAD_REQUEST)
 
         is_teacher = request.user.pk == lesson.teacher_id or request.user.is_staff
-        if is_teacher:
-            if kind != ClassroomMessage.Kind.ANNOUNCEMENT:
-                raise PermissionDenied("Teachers can send classroom announcements here.")
-            recipient = None
-        else:
-            if kind != ClassroomMessage.Kind.PRIVATE:
-                raise PermissionDenied("Only the teacher can send classroom announcements.")
-            if not LessonAttendance.objects.filter(lesson=lesson, user=request.user).exists():
-                raise PermissionDenied("Join this lesson before messaging the teacher.")
-            recipient = lesson.teacher
+        if kind == ClassroomMessage.Kind.ANNOUNCEMENT and not is_teacher:
+            raise PermissionDenied("Only the teacher can send classroom announcements.")
+
+        recipient = None
+        if kind == ClassroomMessage.Kind.PRIVATE:
+            recipient_id = str(request.data.get("recipient_id", "")).strip()
+            if not recipient_id:
+                return Response({"detail": "Choose who should receive this private message."}, status=status.HTTP_400_BAD_REQUEST)
+            recipient = get_user_model().objects.filter(pk=recipient_id).first()
+            if not recipient:
+                return Response({"detail": "That recipient is not available."}, status=status.HTTP_400_BAD_REQUEST)
+            if recipient.pk == request.user.pk:
+                return Response({"detail": "Choose someone else for a private message."}, status=status.HTTP_400_BAD_REQUEST)
+            if not self._is_member(lesson, recipient):
+                raise PermissionDenied("That person is not part of this classroom.")
+            # A learner may only privately message the teacher. The teacher may
+            # privately reply to any learner who has joined the lesson.
+            if not is_teacher and recipient.pk != lesson.teacher_id:
+                raise PermissionDenied("Learners can only send private messages to the teacher.")
 
         message = ClassroomMessage.objects.create(
             lesson=lesson, sender=request.user, recipient=recipient, kind=kind, text=text
         )
-        return Response(self._serialize(message), status=status.HTTP_201_CREATED)
+        try:
+            meeting = getattr(lesson, "meeting", None)
+            if meeting:
+                targets = [str(recipient.pk)] if recipient else None
+                send_livekit_data(
+                    meeting,
+                    {"type": "classroom_message", "kind": kind, "lesson_id": str(lesson.id)},
+                    targets,
+                )
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception("Could not signal classroom message %s", message.id)
+        return Response(self._serialize(message, request.user), status=status.HTTP_201_CREATED)
+
+
+class LessonHandRaiseView(APIView):
+    """Persist and broadcast raised hands for a live lesson."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def _lesson(self, lesson_id):
+        _complete_expired_lessons()
+        lesson = LiveLesson.objects.select_related("teacher").filter(
+            id=lesson_id, status=LiveLesson.Status.SCHEDULED
+        ).first()
+        if not lesson or lesson.ends_at <= timezone.now():
+            return None
+        return lesson
+
+    @staticmethod
+    def _is_member(lesson, user):
+        return LessonMessagesView._is_member(lesson, user)
+
+    @staticmethod
+    def _serialize(hand, viewer):
+        return {
+            "user_id": str(hand.user_id),
+            "name": hand.user.get_full_name() or hand.user.email,
+            "raised_at": hand.raised_at.isoformat(),
+            "acknowledged": hand.acknowledged_at is not None,
+            "is_mine": hand.user_id == viewer.pk,
+        }
+
+    def get(self, request, lesson_id):
+        lesson = self._lesson(lesson_id)
+        if not lesson:
+            return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
+        if not self._is_member(lesson, request.user):
+            raise PermissionDenied("Join this lesson before viewing raised hands.")
+        hands = list(
+            ClassroomHandRaise.objects.filter(lesson=lesson, is_active=True)
+            .select_related("user")
+            .order_by("raised_at")
+        )
+        return Response({
+            "hand_raises": [self._serialize(hand, request.user) for hand in hands],
+            "is_raised": any(hand.user_id == request.user.pk for hand in hands),
+        })
+
+    def post(self, request, lesson_id):
+        lesson = self._lesson(lesson_id)
+        if not lesson:
+            return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
+        if not self._is_member(lesson, request.user):
+            raise PermissionDenied("Join this lesson before raising your hand.")
+        is_teacher = request.user.pk == lesson.teacher_id or request.user.is_staff
+        target_id = str(request.data.get("user_id", "")).strip()
+
+        # A teacher can dismiss any learner's raised hand.
+        if target_id and is_teacher:
+            hand = ClassroomHandRaise.objects.filter(
+                lesson=lesson, user_id=target_id, is_active=True
+            ).first()
+            if not hand:
+                return Response({"detail": "That hand is no longer raised."}, status=status.HTTP_404_NOT_FOUND)
+            hand.is_active = False
+            hand.acknowledged_at = timezone.now()
+            hand.save(update_fields=("is_active", "acknowledged_at", "updated_at"))
+            self._signal(lesson, [target_id], {"type": "hand_raise", "user_id": target_id, "raised": False, "lesson_id": str(lesson.id)})
+            return Response({"user_id": target_id, "is_raised": False})
+
+        if request.user.pk == lesson.teacher_id:
+            return Response({"detail": "The teacher does not need to raise a hand."}, status=status.HTTP_400_BAD_REQUEST)
+
+        raised = request.data.get("raised")
+        if raised is None:
+            raised = not ClassroomHandRaise.objects.filter(
+                lesson=lesson, user=request.user, is_active=True
+            ).exists()
+        raised = bool(raised)
+        hand, _ = ClassroomHandRaise.objects.update_or_create(
+            lesson=lesson,
+            user=request.user,
+            defaults={
+                "is_active": raised,
+                "acknowledged_at": None if raised else timezone.now(),
+                "raised_at": timezone.now(),
+            },
+        )
+        self._signal(
+            lesson,
+            [str(lesson.teacher_id)] if lesson.teacher_id else None,
+            {"type": "hand_raise", "user_id": str(request.user.pk), "raised": raised, "lesson_id": str(lesson.id)},
+        )
+        return Response({
+            "user_id": str(request.user.pk),
+            "is_raised": raised,
+            "raised_at": hand.raised_at.isoformat() if raised else None,
+        })
+
+    @staticmethod
+    def _signal(lesson, targets, payload):
+        try:
+            meeting = getattr(lesson, "meeting", None)
+            if meeting:
+                send_livekit_data(meeting, payload, targets)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception("Could not signal hand raise for lesson %s", lesson.id)
+
+
+class TeacherParticipantModerationView(APIView):
+    """Server-authorized teacher moderation of a connected participant."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    ACTIONS = {"remove", "mute_audio", "stop_video", "stop_screen_share", "allow_speaking", "revoke_speaking"}
+
+    def post(self, request, lesson_id):
+        _complete_expired_lessons()
+        lesson = LiveLesson.objects.select_related("teacher").filter(
+            id=lesson_id, status=LiveLesson.Status.SCHEDULED
+        ).first()
+        if not lesson:
+            return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
+        if request.user.pk != lesson.teacher_id and not request.user.is_staff:
+            raise PermissionDenied("Only this lesson's teacher can manage participants.")
+        identity = str(request.data.get("participant_identity", "")).strip()
+        action = str(request.data.get("action", "")).strip()
+        if not identity or identity == str(request.user.pk):
+            return Response({"detail": "Choose a participant other than yourself."}, status=status.HTTP_400_BAD_REQUEST)
+        if action not in self.ACTIONS:
+            return Response({"detail": "Unknown participant action."}, status=status.HTTP_400_BAD_REQUEST)
+        meeting = getattr(lesson, "meeting", None)
+        if not meeting:
+            return Response({"detail": "The live meeting is not ready."}, status=status.HTTP_409_CONFLICT)
+        try:
+            if action == "remove":
+                remove_livekit_participant(meeting, identity)
+            elif action in ("allow_speaking", "revoke_speaking"):
+                allowed = action == "allow_speaking"
+                set_livekit_participant_publish_permission(meeting, identity, allowed)
+                self._signal(meeting, [identity], {
+                    "type": "speaking_permission",
+                    "allow": allowed,
+                    "lesson_id": str(lesson.id),
+                })
+            else:
+                scope = {"mute_audio": "audio", "stop_video": "video", "stop_screen_share": "screen"}[action]
+                mute_livekit_participant_tracks(meeting, identity, scope)
+                self._signal(meeting, [identity], {
+                    "type": "media_control",
+                    "action": action,
+                    "lesson_id": str(lesson.id),
+                })
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception("Participant moderation failed for %s", identity)
+            return Response({"detail": "Could not complete that action. Please try again."}, status=status.HTTP_502_BAD_GATEWAY)
+        return Response({"participant_identity": identity, "action": action})
+
+    @staticmethod
+    def _signal(meeting, targets, payload):
+        try:
+            send_livekit_data(meeting, payload, targets)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception("Could not signal participant control")
+
+
+class LessonLeaveView(APIView):
+    """Record that a participant left and detach them from the live room."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, lesson_id):
+        lesson = LiveLesson.objects.filter(id=lesson_id).first()
+        if not lesson:
+            return Response({"detail": "Lesson not found."}, status=status.HTTP_404_NOT_FOUND)
+        LessonAttendance.objects.filter(lesson=lesson, user=request.user).update(last_seen_at=timezone.now())
+        meeting = getattr(lesson, "meeting", None)
+        if meeting and meeting.status == LiveMeeting.Status.CREATED:
+            try:
+                remove_livekit_participant(meeting, str(request.user.pk))
+            except Exception:
+                # The client is about to disconnect anyway; failing to remove it
+                # from LiveKit must not block leaving the classroom.
+                pass
+        return Response({"left": True})
 
 
 def _verify_public_host_code(request):

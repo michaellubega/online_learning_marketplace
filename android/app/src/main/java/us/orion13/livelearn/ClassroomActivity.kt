@@ -41,7 +41,6 @@ import io.livekit.android.events.collect
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-private const val API="https://learn.orion13.us/api/backend"
 private val BG=Color(0xFF08120E)
 private val CARD=Color(0xFF15251E)
 private val ACCENT=Color(0xFF176B52)
@@ -52,6 +51,7 @@ private val LIME=Color(0xFFC8F169)
 class ClassroomActivity:AppCompatActivity(){
  private var lessonId=""
  private var access=""
+ private var refresh=""
  private var server=""
  private var token=""
  private var role="student"
@@ -73,7 +73,7 @@ class ClassroomActivity:AppCompatActivity(){
  }
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
-  lessonId=intent.getStringExtra("lesson_id").orEmpty();access=intent.getStringExtra("access_token").orEmpty()
+  lessonId=intent.getStringExtra("lesson_id").orEmpty();access=intent.getStringExtra("access_token").orEmpty();refresh=intent.getStringExtra("refresh_token").orEmpty()
   window.statusBarColor=android.graphics.Color.rgb(8,18,14);window.navigationBarColor=android.graphics.Color.rgb(8,18,14)
   androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).let{it.isAppearanceLightStatusBars=false;it.isAppearanceLightNavigationBars=false}
   window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -86,12 +86,28 @@ class ClassroomActivity:AppCompatActivity(){
   }catch(e:Exception){setContent{MaterialTheme(colorScheme=darkColorScheme()){Column(Modifier.fillMaxSize().background(BG).padding(24.dp),verticalArrangement=Arrangement.Center){Text("Unable to join classroom",color=Color.White);Text(e.message?: "Connection failed",color=MUTED);Button(onClick={finish()}){Text("Go back")}}}}}}
  }
  private fun join():JSONObject{
+  var response=postJoin()
+  if(response.first==401 && refresh.isNotBlank() && refreshAccess())response=postJoin()
+  val code=response.first;val b=response.second
+  if(code !in 200..299)error(runCatching{JSONObject(b).optString("detail")}.getOrNull().orEmpty().ifBlank{"Join failed ($code)"})
+  return JSONObject(b)
+ }
+ private fun postJoin():Pair<Int,String>{
   val c=URL("$API/classrooms/lessons/$lessonId/join-token/").openConnection() as HttpURLConnection
   c.requestMethod="POST";c.connectTimeout=15000;c.readTimeout=20000;c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Content-Type","application/json");c.doOutput=true;c.outputStream.use{it.write("{}".toByteArray())}
   val code=c.responseCode;val b=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()};c.disconnect()
-  if(code !in 200..299)error(JSONObject(b).optString("detail").ifBlank{"Join failed ($code)"})
-  return JSONObject(b)
+  return code to b
  }
+ private fun refreshAccess():Boolean=try{
+  val c=URL("$API/auth/token/refresh/").openConnection() as HttpURLConnection
+  c.requestMethod="POST";c.connectTimeout=15000;c.readTimeout=20000;c.setRequestProperty("Accept","application/json");c.setRequestProperty("Content-Type","application/json");c.doOutput=true
+  c.outputStream.use{it.write(JSONObject().put("refresh",refresh).toString().toByteArray())}
+  val code=c.responseCode;val b=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()};c.disconnect()
+  if(code !in 200..299)false else{
+   val d=JSONObject(b);val next=d.optString("access")
+   if(next.isBlank())false else{access=next;val r=d.optString("refresh");if(r.isNotBlank())refresh=r;getSharedPreferences("livelearn_session",MODE_PRIVATE).edit().putString("access",access).putString("refresh",refresh).apply();true}
+  }
+ }catch(e:Exception){false}
  private fun askMedia(permission:String,action:()->Unit){if(ContextCompat.checkSelfPermission(this,permission)==PackageManager.PERMISSION_GRANTED)action() else {afterMediaPermission=action;requestedMediaPermission=permission;permissions.launch(arrayOf(permission))}}
  private fun askScreen(action:(Intent)->Unit){afterScreenCapture=action;val m=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager;screenCapture.launch(m.createScreenCaptureIntent())}
  @Composable private fun RoomUI(room:Room){

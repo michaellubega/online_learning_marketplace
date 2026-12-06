@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Person
@@ -48,6 +49,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalTime
@@ -78,13 +81,41 @@ fun AppScreen(
     tab: String,
     account: JSONObject,
     lessons: JSONArray,
+    subjects: JSONArray,
     saving: Boolean,
+    creating: Boolean,
     onTab: (String) -> Unit,
     onSignOut: () -> Unit,
     onOpenLesson: (String) -> Unit,
     onSaveProfile: (String, String, String) -> Unit,
+    onCreateLesson: (String?, Boolean, Int, Boolean) -> Unit,
+    onMessage: (String) -> Unit,
     onAdmin: () -> Unit
 ) {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var showCreate by rememberSaveable { mutableStateOf(false) }
+
+    // Keep "live", "opens soon" and "ended" states accurate without a reload.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(15_000)
+            now = System.currentTimeMillis()
+        }
+    }
+
+    if (showCreate) {
+        CreateLessonScreen(
+            subjects = subjects,
+            creating = creating,
+            onBack = { showCreate = false },
+            onStart = { subjectId, general, duration, isFree ->
+                showCreate = false
+                onCreateLesson(subjectId, general, duration, isFree)
+            }
+        )
+        return
+    }
+
     SystemBars(
         lightStatusBarIcons = false,
         lightNavigationBarIcons = false,
@@ -111,27 +142,37 @@ fun AppScreen(
                     "Home" -> HomeScreen(
                         account = account,
                         lessons = lessons,
+                        now = now,
                         onTab = onTab,
                         onOpenLesson = onOpenLesson,
+                        onMessage = onMessage,
+                        onStartLesson = { showCreate = true },
                         onAdmin = onAdmin
                     )
                     "Classes" -> ClassesScreen(
                         account = account,
                         lessons = lessons,
+                        now = now,
                         onTab = onTab,
-                        onOpenLesson = onOpenLesson
+                        onOpenLesson = onOpenLesson,
+                        onMessage = onMessage
                     )
                     "Timetable" -> TimetableScreen(
                         account = account,
                         lessons = lessons,
+                        now = now,
                         onTab = onTab,
-                        onOpenLesson = onOpenLesson
+                        onOpenLesson = onOpenLesson,
+                        onMessage = onMessage
                     )
                     "Live" -> LiveScreen(
                         account = account,
                         lessons = lessons,
+                        now = now,
                         onTab = onTab,
-                        onOpenLesson = onOpenLesson
+                        onOpenLesson = onOpenLesson,
+                        onMessage = onMessage,
+                        onStartLesson = { showCreate = true }
                     )
                     else -> ProfileScreen(
                         account = account,
@@ -155,14 +196,19 @@ private val screenPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp
 private fun HomeScreen(
     account: JSONObject,
     lessons: JSONArray,
+    now: Long,
     onTab: (String) -> Unit,
     onOpenLesson: (String) -> Unit,
+    onMessage: (String) -> Unit,
+    onStartLesson: () -> Unit,
     onAdmin: () -> Unit
 ) {
-    val all = lessons.toLessonList().sortedBy { it.startsAt() }
-    val live = all.filter { it.isLive() }
-    val upcoming = all.filter { !it.isLive() }
-    val next = upcoming.firstOrNull()
+    val all = lessons.toLessonList()
+        .filter { it.isAvailable(now) }
+        .sortedBy { it.startMillis() }
+    val live = all.filter { it.isLive(now) }
+    val next = all.firstOrNull { !it.isLive(now) }
+    val upcoming = all.filter { !it.isLive(now) }
     val subjects = all.map { it.subjectName() }.distinct().size
     val name = account.firstName()
 
@@ -213,6 +259,7 @@ private fun HomeScreen(
             HeroCard(
                 live = live.firstOrNull(),
                 next = next,
+                nextJoinable = next?.isJoinable(now) == true,
                 total = all.size,
                 liveCount = live.size,
                 subjectCount = subjects,
@@ -226,6 +273,7 @@ private fun HomeScreen(
             QuickActions(
                 role = account.optString("role"),
                 onTab = onTab,
+                onStartLesson = onStartLesson,
                 onAdmin = onAdmin
             )
         }
@@ -246,7 +294,12 @@ private fun HomeScreen(
             }
         } else {
             items(upcoming.take(3)) { lesson ->
-                CompactLessonRow(item = lesson, onOpen = onOpenLesson)
+                CompactLessonRow(
+                    item = lesson,
+                    onOpen = onOpenLesson,
+                    now = now,
+                    onUnavailable = onMessage
+                )
             }
         }
     }
@@ -265,6 +318,7 @@ private fun greetingForNow(): String {
 private fun HeroCard(
     live: JSONObject?,
     next: JSONObject?,
+    nextJoinable: Boolean,
     total: Int,
     liveCount: Int,
     subjectCount: Int,
@@ -364,6 +418,10 @@ private fun HeroCard(
                             val id = live.optString("id")
                             if (id.isNotBlank()) onJoin(id)
                         }
+                        next != null && nextJoinable -> {
+                            val id = next.optString("id")
+                            if (id.isNotBlank()) onJoin(id) else onTimetable()
+                        }
                         next != null -> onTimetable()
                         else -> onClasses()
                     }
@@ -379,6 +437,7 @@ private fun HeroCard(
                 Text(
                     text = when {
                         live != null -> "Join class"
+                        next != null && nextJoinable -> "Join now"
                         next != null -> "View timetable"
                         else -> "Explore classes"
                     },
@@ -444,9 +503,20 @@ private data class QuickAction(
 private fun QuickActions(
     role: String,
     onTab: (String) -> Unit,
+    onStartLesson: () -> Unit,
     onAdmin: () -> Unit
 ) {
     val actions = buildList {
+        if (role.equals("LECTURER", ignoreCase = true) || role.equals("TEACHER", ignoreCase = true)) {
+            add(
+                QuickAction(
+                    title = "Start a lesson",
+                    subtitle = "Create a live classroom",
+                    icon = Icons.Filled.Add,
+                    accent = Emerald
+                ) { onStartLesson() }
+            )
+        }
         add(
             QuickAction(
                 title = "Classes",
@@ -519,19 +589,23 @@ private fun QuickActions(
 private fun ClassesScreen(
     account: JSONObject,
     lessons: JSONArray,
+    now: Long,
     onTab: (String) -> Unit,
-    onOpenLesson: (String) -> Unit
+    onOpenLesson: (String) -> Unit,
+    onMessage: (String) -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("All") }
-    val all = lessons.toLessonList().sortedBy { it.startsAt() }
+    val all = lessons.toLessonList()
+        .filter { it.isAvailable(now) }
+        .sortedBy { it.startMillis() }
     val filtered = all.filter { lesson ->
         val matchesText = query.isBlank() ||
             lesson.lessonTitle().contains(query, ignoreCase = true) ||
             lesson.subjectName().contains(query, ignoreCase = true)
         val matchesFilter = when (filter) {
-            "Live" -> lesson.isLive()
-            "Upcoming" -> !lesson.isLive()
+            "Live" -> lesson.isLive(now) || lesson.isJoinable(now)
+            "Upcoming" -> lesson.startMillis() > now
             else -> true
         }
         matchesText && matchesFilter
@@ -608,7 +682,12 @@ private fun ClassesScreen(
             }
         } else {
             items(filtered) { lesson ->
-                LessonCard(item = lesson, onOpen = onOpenLesson)
+                LessonCard(
+                    item = lesson,
+                    onOpen = onOpenLesson,
+                    now = now,
+                    onUnavailable = onMessage
+                )
             }
         }
     }
@@ -622,10 +701,14 @@ private fun ClassesScreen(
 private fun TimetableScreen(
     account: JSONObject,
     lessons: JSONArray,
+    now: Long,
     onTab: (String) -> Unit,
-    onOpenLesson: (String) -> Unit
+    onOpenLesson: (String) -> Unit,
+    onMessage: (String) -> Unit
 ) {
-    val all = lessons.toLessonList().sortedBy { it.startsAt() }
+    val all = lessons.toLessonList()
+        .filter { it.isAvailable(now) }
+        .sortedBy { it.startMillis() }
     val groups = all.groupBy { it.dateKey() }
 
     LazyColumn(
@@ -686,7 +769,9 @@ private fun TimetableScreen(
                     CompactLessonRow(
                         item = dateLessons[index],
                         onOpen = onOpenLesson,
-                        timeMode = true
+                        timeMode = true,
+                        now = now,
+                        onUnavailable = onMessage
                     )
                 }
             }
@@ -702,12 +787,20 @@ private fun TimetableScreen(
 private fun LiveScreen(
     account: JSONObject,
     lessons: JSONArray,
+    now: Long,
     onTab: (String) -> Unit,
-    onOpenLesson: (String) -> Unit
+    onOpenLesson: (String) -> Unit,
+    onMessage: (String) -> Unit,
+    onStartLesson: () -> Unit
 ) {
-    val all = lessons.toLessonList().sortedBy { it.startsAt() }
-    val live = all.filter { it.isLive() }
-    val startingSoon = all.filter { !it.isLive() }.take(3)
+    val all = lessons.toLessonList()
+        .filter { it.isAvailable(now) }
+        .sortedBy { it.startMillis() }
+    val live = all.filter { it.isLive(now) }
+    val opening = all.filter { it.isJoinable(now) && !it.isLive(now) }
+    val upcoming = all.filter { !it.isJoinable(now) && it.startMillis() > now }.take(3)
+    val isTeacher = account.optString("role").equals("lecturer", ignoreCase = true) ||
+        account.optString("role").equals("teacher", ignoreCase = true)
 
     LazyColumn(
         modifier = Modifier
@@ -729,26 +822,64 @@ private fun LiveScreen(
                 subtitle = "Join a class while it is in session, right from your phone."
             )
         }
-        if (live.isEmpty()) {
+        if (isTeacher) {
+            item {
+                PrimaryButton(
+                    text = "Start a live lesson",
+                    onClick = onStartLesson
+                )
+            }
+        }
+        if (live.isEmpty() && opening.isEmpty()) {
             item {
                 LiveEmptyState(onTimetable = { onTab("Timetable") })
             }
         } else {
-            item { LiveBanner(count = live.size) }
-            items(live) { lesson ->
-                LessonCard(item = lesson, onOpen = onOpenLesson, emphasize = true)
+            if (live.isNotEmpty()) {
+                item { LiveBanner(count = live.size) }
+                items(live) { lesson ->
+                    LessonCard(
+                        item = lesson,
+                        onOpen = onOpenLesson,
+                        emphasize = true,
+                        now = now,
+                        onUnavailable = onMessage
+                    )
+                }
+            }
+            if (opening.isNotEmpty()) {
+                item {
+                    SectionHeader(
+                        title = "Opening now",
+                        actionLabel = "Timetable",
+                        onAction = { onTab("Timetable") }
+                    )
+                }
+                items(opening) { lesson ->
+                    LessonCard(
+                        item = lesson,
+                        onOpen = onOpenLesson,
+                        now = now,
+                        onUnavailable = onMessage
+                    )
+                }
             }
         }
-        if (startingSoon.isNotEmpty()) {
+        if (upcoming.isNotEmpty()) {
             item {
                 SectionHeader(
-                    title = "Starting soon",
+                    title = "Upcoming",
                     actionLabel = "Timetable",
                     onAction = { onTab("Timetable") }
                 )
             }
-            items(startingSoon) { lesson ->
-                CompactLessonRow(item = lesson, onOpen = onOpenLesson)
+            items(upcoming) { lesson ->
+                CompactLessonRow(
+                    item = lesson,
+                    onOpen = onOpenLesson,
+                    now = now,
+                    onUnavailable = onMessage
+                )
             }
         }
     }

@@ -569,6 +569,22 @@ fun SubjectBadge(subject: String, accent: Color = subjectColor(subject)) {
 }
 
 @Composable
+fun AccessPill(free: Boolean) {
+    Text(
+        text = if (free) "FREE" else "SUBSCRIBERS",
+        color = if (free) Emerald else Muted,
+        fontSize = 8.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.6.sp,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(7.dp))
+            .background(if (free) LimeSoft else Color(0xFFF2F4F1))
+            .padding(horizontal = 7.dp, vertical = 4.dp)
+    )
+}
+
+@Composable
 fun StatusPill(text: String, live: Boolean) {
     Row(
         modifier = Modifier
@@ -761,14 +777,22 @@ fun EmptyState(
 fun LessonCard(
     item: JSONObject,
     onOpen: (String) -> Unit,
-    emphasize: Boolean = false
+    emphasize: Boolean = false,
+    now: Long = System.currentTimeMillis(),
+    onUnavailable: (String) -> Unit = {}
 ) {
-    val live = item.isLive()
+    val live = item.isLive(now)
+    val joinable = item.isJoinable(now)
+    val free = item.isFreeAccess()
     val subject = item.subjectName()
     val accent = subjectColor(subject)
     val shape = RoundedCornerShape(24.dp)
     val id = item.optString("id")
-    val status = item.statusLabel()
+    val status = when {
+        live -> "LIVE"
+        joinable -> "OPEN NOW"
+        else -> item.statusLabel().ifBlank { "SCHEDULED" }
+    }
 
     Column(
         modifier = Modifier
@@ -783,7 +807,7 @@ fun LessonCard(
             .background(SurfaceWhite)
             .border(
                 width = 1.dp,
-                color = if (emphasize) accent.copy(alpha = 0.42f) else Line,
+                color = if (emphasize || joinable) accent.copy(alpha = 0.42f) else Line,
                 shape = shape
             )
             .padding(18.dp)
@@ -791,10 +815,7 @@ fun LessonCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             SubjectBadge(subject, accent)
             Spacer(Modifier.weight(1f))
-            StatusPill(
-                text = if (live) "LIVE" else status.ifBlank { "SCHEDULED" },
-                live = live
-            )
+            StatusPill(text = status, live = live || joinable)
         }
         Spacer(Modifier.height(13.dp))
         Text(
@@ -822,29 +843,47 @@ fun LessonCard(
                 text = bits.joinToString("  ·  "),
                 color = Muted,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
+            Spacer(Modifier.width(8.dp))
+            AccessPill(free)
         }
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (live) {
+                if (live || joinable) {
                     LiveDot(color = Emerald, size = 7.dp)
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(
-                    text = if (live) "In session now" else "Scheduled class",
-                    color = if (live) Emerald else Muted,
+                    text = when {
+                        live -> "In session now"
+                        joinable -> "Opening now"
+                        else -> "Scheduled class"
+                    },
+                    color = if (live || joinable) Emerald else Muted,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
             Spacer(Modifier.weight(1f))
-            SmallActionButton(
-                text = if (live) "Join class" else "Open",
-                filled = live,
-                onClick = { if (id.isNotBlank()) onOpen(id) }
-            )
+            when {
+                joinable -> SmallActionButton(
+                    text = if (live) "Join class" else "Join now",
+                    filled = true,
+                    onClick = { if (id.isNotBlank()) onOpen(id) }
+                )
+                else -> SmallActionButton(
+                    text = "Opens soon",
+                    filled = false,
+                    onClick = {
+                        onUnavailable("This classroom opens 15 minutes before the lesson starts.")
+                    }
+                )
+            }
         }
     }
 }
@@ -853,21 +892,30 @@ fun LessonCard(
 fun CompactLessonRow(
     item: JSONObject,
     onOpen: (String) -> Unit,
-    timeMode: Boolean = false
+    timeMode: Boolean = false,
+    now: Long = System.currentTimeMillis(),
+    onUnavailable: (String) -> Unit = {}
 ) {
-    val live = item.isLive()
+    val live = item.isLive(now)
+    val joinable = item.isJoinable(now)
+    val free = item.isFreeAccess()
     val subject = item.subjectName()
     val accent = subjectColor(subject)
     val id = item.optString("id")
     val shape = RoundedCornerShape(20.dp)
+    val access = if (free) "Free" else "Subscribers"
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(SurfaceWhite)
-            .border(1.dp, if (live) accent.copy(alpha = 0.38f) else Line, shape)
-            .clickable(role = Role.Button) { if (id.isNotBlank()) onOpen(id) }
+            .border(1.dp, if (live || joinable) accent.copy(alpha = 0.38f) else Line, shape)
+            .clickable(role = Role.Button) {
+                if (id.isBlank()) return@clickable
+                if (joinable) onOpen(id)
+                else onUnavailable("This classroom opens 15 minutes before the lesson starts.")
+            }
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -928,31 +976,36 @@ fun CompactLessonRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (!timeMode) {
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = listOfNotNull(
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = if (timeMode) {
+                    access
+                } else {
+                    listOfNotNull(
                         timeLabel(item.startsAt()).takeIf { it.isNotBlank() },
-                        item.durationLabel().takeIf { it.isNotBlank() }
-                    ).joinToString("  ·  "),
-                    color = Muted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
+                        item.durationLabel().takeIf { it.isNotBlank() },
+                        access
+                    ).joinToString("  ·  ")
+                },
+                color = if (free) Emerald else Muted,
+                fontSize = 10.sp,
+                fontWeight = if (free) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         Spacer(Modifier.width(8.dp))
         Box(
             modifier = Modifier
                 .size(34.dp)
                 .clip(CircleShape)
-                .background(if (live) Soft else Paper),
+                .background(if (live || joinable) Soft else Paper),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = if (live) Icons.Filled.PlayArrow else Icons.AutoMirrored.Filled.ArrowForward,
+                imageVector = if (live || joinable) Icons.Filled.PlayArrow else Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
-                tint = if (live) Emerald else Muted,
+                tint = if (live || joinable) Emerald else Muted,
                 modifier = Modifier.size(17.dp)
             )
         }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getAccessToken, apiRequest } from "@/lib/api";
+import { postAuthDestination } from "@/lib/device";
 import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
 
@@ -23,7 +24,7 @@ export default function HomePage() {
    setIsNativeApp(Boolean((window as Window & { LiveLearnNative?: unknown }).LiveLearnNative));
    const authenticated = Boolean(getAccessToken());
    setSignedIn(authenticated);
-   if (authenticated) router.replace("/dashboard");
+   if (authenticated) router.replace(postAuthDestination());
    apiRequest<PublicLesson[]>("/classrooms/public-lessons/").then(setLiveLessons).catch(() => setLiveLessons([]));
  }, [router]);
  if (signedIn === null || signedIn === true) return null;

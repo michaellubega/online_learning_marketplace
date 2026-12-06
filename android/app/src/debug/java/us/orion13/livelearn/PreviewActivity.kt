@@ -37,9 +37,10 @@ class PreviewActivity : ComponentActivity() {
                     id = "1",
                     subject = "Mathematics",
                     title = "Quadratic equations — live practice",
-                    startsAt = "2026-12-06T10:00:00Z",
+                    startsAt = java.time.Instant.now().minusSeconds(600).toString(),
                     duration = 60,
-                    status = "live"
+                    status = "scheduled",
+                    isFree = true
                 )
             )
             .put(
@@ -49,7 +50,8 @@ class PreviewActivity : ComponentActivity() {
                     title = "Cell structure and transport",
                     startsAt = "2026-12-07T14:30:00Z",
                     duration = 50,
-                    status = "scheduled"
+                    status = "scheduled",
+                    isFree = false
                 )
             )
             .put(
@@ -59,7 +61,8 @@ class PreviewActivity : ComponentActivity() {
                     title = "Acids, bases and salts",
                     startsAt = "2026-12-08T09:00:00Z",
                     duration = 45,
-                    status = "scheduled"
+                    status = "scheduled",
+                    isFree = true
                 )
             )
             .put(
@@ -69,7 +72,8 @@ class PreviewActivity : ComponentActivity() {
                     title = "Newton's laws in motion",
                     startsAt = "2026-12-10T16:00:00Z",
                     duration = 60,
-                    status = "scheduled"
+                    status = "scheduled",
+                    isFree = false
                 )
             )
             .put(
@@ -79,7 +83,19 @@ class PreviewActivity : ComponentActivity() {
                     title = "Guided comprehension",
                     startsAt = "2026-12-11T11:00:00Z",
                     duration = 40,
-                    status = "scheduled"
+                    status = "scheduled",
+                    isFree = true
+                )
+            )
+            .put(
+                lesson(
+                    id = "6",
+                    subject = "History",
+                    title = "Ended lesson (should be hidden)",
+                    startsAt = java.time.Instant.now().minusSeconds(3 * 60 * 60).toString(),
+                    duration = 30,
+                    status = "scheduled",
+                    isFree = true
                 )
             )
 
@@ -92,11 +108,15 @@ class PreviewActivity : ComponentActivity() {
                     tab = tab,
                     account = account,
                     lessons = lessons,
+                    subjects = JSONArray(),
                     saving = false,
+                    creating = false,
                     onTab = { tab = it },
                     onSignOut = {},
                     onOpenLesson = {},
                     onSaveProfile = { _, _, _ -> },
+                    onCreateLesson = { _, _, _, _ -> },
+                    onMessage = {},
                     onAdmin = {}
                 )
             }
@@ -109,7 +129,8 @@ class PreviewActivity : ComponentActivity() {
         title: String,
         startsAt: String,
         duration: Int,
-        status: String
+        status: String,
+        isFree: Boolean
     ): JSONObject = JSONObject()
         .put("id", id)
         .put("subject_name", subject)
@@ -117,4 +138,5 @@ class PreviewActivity : ComponentActivity() {
         .put("starts_at", startsAt)
         .put("duration_minutes", duration)
         .put("status", status)
+        .put("is_free", isFree)
 }

@@ -1,0 +1,19 @@
+{
+    "logs": [
+        {
+            "outputFile": "us.orion13.livelearn.app-mergeReleaseResources-48:/values-v30/values-v30.xml",
+            "map": [
+                {
+                    "source": "C:\\Users\\dieve\\.gradle\\caches\\8.14\\transforms\\fd0d10c5e7462db6843c3ded74de7891\\transformed\\material3-release\\res\\values-v30\\values-v30.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "72",
+                        "endOffsets": "123"
+                    }
+                }
+            ]
+        }
+    ]
+}

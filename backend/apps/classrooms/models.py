@@ -116,6 +116,7 @@ class WaitingRoomEntry(models.Model):
 
 class ClassroomMessage(models.Model):
     class Kind(models.TextChoices):
+        PUBLIC = "public", "Public message"
         PRIVATE = "private", "Private message"
         ANNOUNCEMENT = "announcement", "Announcement"
 
@@ -132,3 +133,23 @@ class ClassroomMessage(models.Model):
 
     def __str__(self):
         return f"{self.kind}: {self.sender} — {self.lesson}"
+
+
+class ClassroomHandRaise(models.Model):
+    """Persisted hand-raise state so a teacher never misses a request."""
+
+    lesson = models.ForeignKey(LiveLesson, on_delete=models.CASCADE, related_name="hand_raises")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="classroom_hand_raises")
+    raised_at = models.DateTimeField(default=timezone.now)
+    acknowledged_at = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("raised_at",)
+        constraints = [
+            models.UniqueConstraint(fields=("lesson", "user"), name="unique_lesson_hand_raise")
+        ]
+
+    def __str__(self):
+        return f"{self.user} — {self.lesson} ({'raised' if self.is_active else 'lowered'})"
