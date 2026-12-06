@@ -37,9 +37,9 @@ export const metadata: Metadata = {
     images: ["/opengraph-image"],
   },
   icons: {
-    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }, { url: "/favicon.svg", sizes: "any" }],
-    shortcut: ["/favicon.svg"],
-    apple: [{ url: "/favicon.svg", type: "image/svg+xml" }],
+    icon: [{ url: "/favicon.svg?v=green-20261206", type: "image/svg+xml" }, { url: "/favicon.svg?v=green-20261206", sizes: "any" }],
+    shortcut: ["/favicon.svg?v=green-20261206"],
+    apple: [{ url: "/favicon.svg?v=green-20261206", type: "image/svg+xml" }],
   },
 };
 
