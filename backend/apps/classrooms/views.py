@@ -264,7 +264,7 @@ class LessonMessagesView(APIView):
 
     @staticmethod
     def _serialize(message, viewer):
-        sender_role = "teacher" if message.sender_id == message.lesson.teacher_id else "student"
+        sender_role = "teacher" if _has_teacher_privileges(message.sender) or message.sender_id == message.lesson.teacher_id else "student"
         recipient_name = None
         if message.recipient_id:
             recipient_name = message.recipient.get_full_name() or message.recipient.email
@@ -440,7 +440,7 @@ class LessonHandRaiseView(APIView):
             return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
         if not self._is_member(lesson, request.user):
             raise PermissionDenied("Join this lesson before raising your hand.")
-        is_teacher = request.user.pk == lesson.teacher_id or request.user.is_staff
+        is_teacher = _has_teacher_privileges(request.user)
         target_id = str(request.data.get("user_id", "")).strip()
 
         # A teacher can dismiss any learner's raised hand.
