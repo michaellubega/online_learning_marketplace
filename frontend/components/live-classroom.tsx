@@ -247,6 +247,7 @@ function ClassroomRoom({
   const [showMicTest, setShowMicTest] = useState(false);
   const [showReactionPicker, setShowReactionPicker] = useState(false);
   const [reactionBurst, setReactionBurst] = useState<{ emoji: string; name: string; id: number } | null>(null);
+  const [screenShareMessage, setScreenShareMessage] = useState<{ sender: string; text: string; id: number } | null>(null);
   const [inviteVisible, setInviteVisible] = useState(false);
   const [participation, setParticipation] = useState<"viewer" | "participating">("viewer");
   const [, setPermissionTick] = useState(0);
@@ -271,6 +272,7 @@ function ClassroomRoom({
   const micOn = Boolean(localParticipant?.isMicrophoneEnabled);
   const camOn = Boolean(localParticipant?.isCameraEnabled);
   const screenOn = Boolean(localParticipant?.isScreenShareEnabled);
+  const screenShareActive = screenOn || tracks.some((track) => track.source === Track.Source.ScreenShare);
   const handRaised = hands.some((hand) => hand.is_mine);
   const screenShareSupported =
     typeof navigator !== "undefined" &&
@@ -388,16 +390,27 @@ function ClassroomRoom({
   useEffect(() => {
     if (!messages.length) return;
     const newest = messages[messages.length - 1];
-    if (newest.id !== lastMessageIdRef.current) {
+    if (lastMessageIdRef.current === null) {
       lastMessageIdRef.current = newest.id;
-      if (panelRef.current !== "chat" && !newest.is_mine) {
-        setUnread((value) => value + 1);
+    } else if (newest.id !== lastMessageIdRef.current) {
+      lastMessageIdRef.current = newest.id;
+      if (!newest.is_mine) {
+        if (panelRef.current !== "chat") setUnread((value) => value + 1);
+        if (screenShareActive) {
+          setScreenShareMessage({ sender: newest.sender_name || "A participant", text: newest.text, id: Date.now() });
+        }
       }
     }
     if (panelRef.current === "chat" && chatListRef.current) {
       chatListRef.current.scrollTop = chatListRef.current.scrollHeight;
     }
-  }, [messages]);
+  }, [messages, screenShareActive]);
+
+  useEffect(() => {
+    if (!screenShareMessage) return;
+    const timer = window.setTimeout(() => setScreenShareMessage(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [screenShareMessage]);
 
   useEffect(() => {
     const update = () => setAudioBlocked(!room.canPlaybackAudio);
@@ -937,8 +950,8 @@ function ClassroomRoom({
               </div>
             )}
 
-            {reactionBurst && <div key={reactionBurst.id} aria-live="polite" style={{ position: "absolute", zIndex: 30, left: "50%", top: "42%", transform: "translate(-50%, -50%)", pointerEvents: "none", textAlign: "center", animation: "livelearn-reaction-float 2.2s ease-out forwards", filter: "drop-shadow(0 5px 14px rgba(0,0,0,.45))" }}><div style={{ fontSize: "clamp(64px, 12vw, 112px)", lineHeight: 1 }}>{reactionBurst.emoji}</div><div style={{ marginTop: 8, color: "white", fontSize: 14, fontWeight: 700, textShadow: "0 2px 5px #000" }}>{reactionBurst.name}</div></div>}
-            <style>{`@keyframes livelearn-reaction-float { 0% { opacity: 0; transform: translate(-50%, 35px) scale(.45); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.12); } 30% { transform: translate(-50%, -8px) scale(1); } 78% { opacity: 1; transform: translate(-50%, -48px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -90px) scale(.82); } }`}</style>
+            {screenShareMessage && <div key={screenShareMessage.id} role="status" aria-live="polite" style={{ position: "absolute", zIndex: 40, top: 16, left: "50%", transform: "translateX(-50%)", width: "min(92%, 520px)", padding: "12px 16px", borderRadius: 14, background: "rgba(15,23,42,.94)", border: "1px solid rgba(200,241,105,.65)", color: "white", boxShadow: "0 12px 32px rgba(0,0,0,.35)", pointerEvents: "none", animation: "livelearn-message-pop .22s ease-out" }}><div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 800, color: "#C8F169", letterSpacing: ".04em" }}> <span aria-hidden="true">💬</span> NEW CLASS MESSAGE</div><div style={{ marginTop: 4, fontWeight: 700 }}>{screenShareMessage.sender}</div><div style={{ marginTop: 2, fontSize: 14, lineHeight: 1.4, overflowWrap: "anywhere" }}>{screenShareMessage.text}</div></div>}\n            {reactionBurst && <div key={reactionBurst.id} aria-live="polite" style={{ position: "absolute", zIndex: 30, left: "50%", top: "42%", transform: "translate(-50%, -50%)", pointerEvents: "none", textAlign: "center", animation: "livelearn-reaction-float 2.2s ease-out forwards", filter: "drop-shadow(0 5px 14px rgba(0,0,0,.45))" }}><div style={{ fontSize: "clamp(64px, 12vw, 112px)", lineHeight: 1 }}>{reactionBurst.emoji}</div><div style={{ marginTop: 8, color: "white", fontSize: 14, fontWeight: 700, textShadow: "0 2px 5px #000" }}>{reactionBurst.name}</div></div>}
+            <style>{`@keyframes livelearn-message-pop { from { opacity: 0; transform: translate(-50%, -10px) scale(.97); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } } @keyframes livelearn-reaction-float { 0% { opacity: 0; transform: translate(-50%, 35px) scale(.45); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.12); } 30% { transform: translate(-50%, -8px) scale(1); } 78% { opacity: 1; transform: translate(-50%, -48px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -90px) scale(.82); } }`}</style>
             {stageTrack ? (
               <VideoTrack
                 trackRef={stageTrack}
