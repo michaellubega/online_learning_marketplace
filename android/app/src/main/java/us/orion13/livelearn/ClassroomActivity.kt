@@ -509,7 +509,7 @@ class ClassroomActivity:AppCompatActivity(){
     title={Text("Send a reaction")},
     text={
      Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-      listOf("👍","👏","❤️","🎉").forEach{emoji->
+      listOf("👍","👎","👏","❤️","🎉").forEach{emoji->
        TextButton(onClick={
         lifecycleScope.launch{
          runCatching{
