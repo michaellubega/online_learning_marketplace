@@ -93,7 +93,7 @@ class ClassroomActivity:AppCompatActivity(){
    server=d.optString("server_url");token=d.optString("token");role=d.optString("role","student")
    title=d.optJSONObject("lesson")?.optString("title").orEmpty().ifBlank{"Live classroom"}
    check(server.isNotBlank()&&token.isNotBlank()){"Missing video credentials"}
-   setContent{MaterialTheme(colorScheme=darkColorScheme(primary=ACCENT,background=BG,surface=CARD,onSurface=Color.White)){RoomScope(url=server,token=token,audio=false,video=false){room->RoomUI(room)}}}
+   setContent{MaterialTheme(colorScheme=darkColorScheme(primary=ACCENT,background=BG,surface=CARD,onSurface=Color.White)){RoomScope(url=server.trim(),token=token.trim(),audio=false,video=false,connect=true,onConnected={Toast.makeText(this@ClassroomActivity,"Connected to live classroom",Toast.LENGTH_SHORT).show()},onError={_,error->runOnUiThread{Toast.makeText(this@ClassroomActivity,"LiveKit connection failed: ${error?.message ?: "Check your internet connection"}",Toast.LENGTH_LONG).show()}}){room->RoomUI(room)}}}
   }catch(e:Exception){
    val reason=e.message.orEmpty()
    if(reason.startsWith("PAYMENT_REQUIRED:")){
