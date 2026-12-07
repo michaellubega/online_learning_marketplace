@@ -677,6 +677,20 @@
 
 .personTop { display: flex; align-items: center; gap: 9px; }
 
+.subscriberTick {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #168FE5;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+}
+
 .personAvatar {
   width: 34px;
   height: 34px;
