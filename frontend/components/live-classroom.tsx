@@ -1382,7 +1382,7 @@ function ClassroomRoom({
         </button>
         {showReactionPicker && (
           <div role="group" aria-label="Choose a reaction" style={{ display: "flex", alignItems: "center", gap: 6, padding: 8, borderRadius: 14, background: "#172033", border: "1px solid rgba(148,163,184,.25)" }}>
-            {["👍", "👏", "❤️", "🎉"].map((emoji) => (
+            {["👍", "👎", "👏", "❤️", "🎉"].map((emoji) => (
               <button key={emoji} type="button" onClick={() => void sendReaction(emoji)} aria-label={`Send ${emoji} reaction`} style={{ border: 0, borderRadius: 10, padding: "8px 10px", background: "#263244", color: "white", fontSize: 22, cursor: "pointer" }}>{emoji}</button>
             ))}
           </div>
