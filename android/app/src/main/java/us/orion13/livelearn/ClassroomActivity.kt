@@ -287,6 +287,12 @@ class ClassroomActivity:AppCompatActivity(){
   val keyboard=LocalSoftwareKeyboardController.current
   val chatMessages=remember{mutableStateListOf<String>()}
   var status by remember{mutableStateOf("Connected")}
+  LaunchedEffect(status) {
+   if(status=="You can speak now. Unmute your microphone when ready.") {
+    delay(4000)
+    if(status=="You can speak now. Unmute your microphone when ready.") status="Connected"
+   }
+  }
   var networkQuality by remember{mutableStateOf(room.localParticipant.connectionQuality.name.lowercase())}
   // Do not render this device's own screen-capture track. Showing it inside the
   // classroom that is being captured creates an infinite video feedback loop.
