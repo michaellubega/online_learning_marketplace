@@ -21,6 +21,11 @@ def _is_teacher_role(user):
     return str(getattr(user, "role", "")).strip().lower() in {"lecturer", "teacher"}
 
 
+def _has_teacher_privileges(user):
+    """Every approved teacher has host controls in every classroom."""
+    return _is_teacher_role(user) or bool(user.is_staff) or str(getattr(user, "role", "")).strip().lower() == "admin"
+
+
 def _complete_expired_lessons():
     """Close scheduled lessons at their exact configured end time."""
     now = timezone.now()
@@ -165,9 +170,7 @@ class LessonJoinTokenView(APIView):
         # The lesson's teacher foreign key is the authoritative ownership check.
         # Do not require a particular account role: an owner may have been
         # promoted to admin or had their role label changed after creating it.
-        is_teacher = user.pk == lesson.teacher_id
-        is_admin = bool(user.is_staff or str(getattr(user, "role", "")).strip().lower() == "admin")
-        is_host = is_teacher or is_admin
+        is_host = _has_teacher_privileges(user)
         moderation_entry = WaitingRoomEntry.objects.filter(lesson=lesson, participant_identity=str(user.pk)).first()
         # Hosts/admins must never be blocked by a learner moderation record.
         if not is_host and moderation_entry and moderation_entry.status != WaitingRoomEntry.Status.ADMITTED:
@@ -208,7 +211,7 @@ class TeacherScreenShareTokenView(APIView):
         ).first()
         if not lesson:
             return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
-        if request.user.pk != lesson.teacher_id and not request.user.is_staff:
+        if not _has_teacher_privileges(request.user):
             raise PermissionDenied("Only the teacher can share their screen from the Android app.")
         if lesson.ends_at <= timezone.now():
             raise PermissionDenied("This lesson has ended.")
@@ -255,7 +258,7 @@ class LessonMessagesView(APIView):
 
     @staticmethod
     def _is_member(lesson, user):
-        if user.pk == lesson.teacher_id or user.is_staff:
+        if _has_teacher_privileges(user) or user.pk == lesson.teacher_id:
             return True
         return LessonAttendance.objects.filter(lesson=lesson, user=user).exists()
 
@@ -314,7 +317,7 @@ class LessonMessagesView(APIView):
             return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
         if not self._is_member(lesson, request.user):
             raise PermissionDenied("Join this lesson before sending a message.")
-        is_teacher = request.user.pk == lesson.teacher_id or request.user.is_staff
+        is_teacher = _has_teacher_privileges(request.user)
         if request.data.get("action") == "set_conversations":
             if not is_teacher:
                 raise PermissionDenied("Only the teacher can enable or disable conversations.")
@@ -453,8 +456,8 @@ class LessonHandRaiseView(APIView):
             self._signal(lesson, [target_id], {"type": "hand_raise", "user_id": target_id, "raised": False, "lesson_id": str(lesson.id)})
             return Response({"user_id": target_id, "is_raised": False})
 
-        if request.user.pk == lesson.teacher_id:
-            return Response({"detail": "The teacher does not need to raise a hand."}, status=status.HTTP_400_BAD_REQUEST)
+        if _has_teacher_privileges(request.user):
+            return Response({"detail": "Teachers do not need to raise a hand."}, status=status.HTTP_400_BAD_REQUEST)
 
         raised = request.data.get("raised")
         if raised is None:
@@ -506,8 +509,8 @@ class TeacherParticipantModerationView(APIView):
         ).first()
         if not lesson:
             return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
-        if request.user.pk != lesson.teacher_id and not request.user.is_staff:
-            raise PermissionDenied("Only this lesson's teacher can manage participants.")
+        if not _has_teacher_privileges(request.user):
+            raise PermissionDenied("Only approved teachers can manage participants.")
         identity = str(request.data.get("participant_identity", "")).strip()
         action = str(request.data.get("action", "")).strip()
         if not identity or identity == str(request.user.pk):
@@ -656,7 +659,7 @@ class TeacherWaitingRoomQueueView(APIView):
             return Response({"detail":"Lesson not found."}, status=status.HTTP_404_NOT_FOUND)
         if lesson.status != LiveLesson.Status.SCHEDULED:
             return Response({"detail":"This lesson has ended; its waiting room is closed."}, status=status.HTTP_410_GONE)
-        if request.user.pk != lesson.teacher_id and not request.user.is_staff:
+        if not _has_teacher_privileges(request.user):
             raise PermissionDenied("Only this lesson's teacher can manage its waiting room.")
         entries = WaitingRoomEntry.objects.filter(lesson=lesson, status=WaitingRoomEntry.Status.WAITING).order_by("requested_at")
         return Response({"requests":[{"id":str(e.id),"name":e.participant_name,"requested_at":e.requested_at} for e in entries]})
@@ -668,7 +671,7 @@ class TeacherWaitingRoomDecisionView(APIView):
         lesson = LiveLesson.objects.filter(id=lesson_id).first()
         if not lesson:
             return Response({"detail":"Lesson not found."}, status=status.HTTP_404_NOT_FOUND)
-        if request.user.pk != lesson.teacher_id and not request.user.is_staff:
+        if not _has_teacher_privileges(request.user):
             raise PermissionDenied("Only this lesson's teacher can manage its waiting room.")
         entry = WaitingRoomEntry.objects.filter(id=request_id, lesson=lesson, status=WaitingRoomEntry.Status.WAITING).first()
         if not entry:
@@ -688,7 +691,7 @@ class TeacherMoveParticipantToWaitingRoomView(APIView):
         lesson = LiveLesson.objects.select_related("teacher").filter(id=lesson_id, status=LiveLesson.Status.SCHEDULED).first()
         if not lesson:
             return Response({"detail":"Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
-        if request.user.pk != lesson.teacher_id and not request.user.is_staff:
+        if not _has_teacher_privileges(request.user):
             raise PermissionDenied("Only this lesson's teacher can move participants to the waiting room.")
         identity = str(request.data.get("participant_identity","")).strip()
         name = str(request.data.get("participant_name","")).strip()[:120] or "Participant"
@@ -721,8 +724,8 @@ class TeacherSpeakingPermissionView(APIView):
         lesson = LiveLesson.objects.filter(id=lesson_id, status=LiveLesson.Status.SCHEDULED).first()
         if not lesson:
             return Response({"detail":"Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
-        if request.user.pk != lesson.teacher_id and not request.user.is_staff:
-            raise PermissionDenied("Only this lesson's teacher can control who speaks.")
+        if not _has_teacher_privileges(request.user):
+            raise PermissionDenied("Only approved teachers can control who speaks.")
         identity = str(request.data.get("participant_identity","")).strip()
         allowed = request.data.get("allow") is True
         if not identity or identity == str(request.user.pk):
@@ -769,8 +772,8 @@ class TeacherEndLessonView(APIView):
         )
         if not lesson:
             return Response({"detail": "Lesson not found."}, status=status.HTTP_404_NOT_FOUND)
-        if request.user.pk != lesson.teacher_id and not request.user.is_staff and getattr(request.user, "role", "") != "admin":
-            raise PermissionDenied("Only this lesson's teacher can end the live session.")
+        if not _has_teacher_privileges(request.user):
+            raise PermissionDenied("Only approved teachers can end live sessions.")
         if lesson.status == LiveLesson.Status.COMPLETED:
             return Response({"ended": True, "status": lesson.status, "already_ended": True})
         if lesson.status == LiveLesson.Status.CANCELLED:
@@ -804,3 +807,23 @@ class TeacherEndLessonView(APIView):
             "status": lesson.status,
             "room_closed": room_closed,
         })
+
+
+
+class LessonParticipantSubscriptionStatusView(APIView):
+    """Return subscription badges for the current classroom participants."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, lesson_id):
+        lesson = LiveLesson.objects.filter(id=lesson_id, status=LiveLesson.Status.SCHEDULED).first()
+        if not lesson or lesson.ends_at <= timezone.now():
+            return Response({"subscribed_users": []})
+        if not LessonMessagesView._is_member(lesson, request.user) and not _has_teacher_privileges(request.user):
+            raise PermissionDenied("Join this lesson before viewing participant subscription badges.")
+        User = get_user_model()
+        participant_ids = request.query_params.getlist("identity")
+        if not participant_ids:
+            return Response({"subscribed_users": []})
+        users = User.objects.filter(pk__in=participant_ids)
+        subscribed = [str(user.pk) for user in users if user_has_subscription_access(user)]
+        return Response({"subscribed_users": subscribed})
