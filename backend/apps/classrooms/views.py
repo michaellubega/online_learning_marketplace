@@ -734,6 +734,25 @@ class TeacherSpeakingPermissionView(APIView):
             set_livekit_participant_publish_permission(meeting, identity, allowed)
         except Exception:
             return Response({"detail":"Could not update the learner's microphone permission."}, status=status.HTTP_502_BAD_GATEWAY)
+
+        # Send an explicit, targeted classroom event as well as changing the
+        # LiveKit publish permission. Native Android clients rely on this event
+        # to display the invitation and enable the microphone action.
+        try:
+            send_livekit_data(
+                meeting,
+                {
+                    "type": "speaking_permission",
+                    "allow": allowed,
+                    "lesson_id": str(lesson.id),
+                },
+                [identity],
+            )
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception(
+                "Could not notify participant %s about speaking permission", identity
+            )
         return Response({"participant_identity":identity,"can_speak":allowed})
 
 
