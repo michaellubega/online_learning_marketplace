@@ -510,7 +510,7 @@ class ClassroomActivity:AppCompatActivity(){
      verticalAlignment=Alignment.CenterVertically
     ){
      if(isTeacher){
-      ClassroomControl("Disable chat","▢̸",!chatEnabled,Modifier.weight(1f)){
+      ClassroomControl("Disable chat","▢̸",chatEnabled,Modifier.weight(1f)){
        val next=!chatEnabled
        lifecycleScope.launch(Dispatchers.IO){
         try{
@@ -704,6 +704,8 @@ class ClassroomActivity:AppCompatActivity(){
   }
   val mediaControl=label=="Mic"||label=="Camera"
   val surfaceColor=when {
+   label=="Disable chat"&&active->Color(0xFF12633D)
+   label=="Disable chat"&&!active->Color(0xFF8F2632)
    mediaControl&&active->Color(0xFF8F2632)
    mediaControl&&!active->Color(0xFF12633D)
    active->Color(0xFF38256A)
