@@ -106,6 +106,16 @@ class ClassroomActivity:AppCompatActivity(){
  private var afterMediaPermission:(()->Unit)?=null
  private var requestedMediaPermission:String?=null
  private var afterScreenCapture:((Intent)->Unit)?=null
+ private fun startMicrophoneForegroundService(){
+  ContextCompat.startForegroundService(this,Intent(this,LiveLearnMicrophoneService::class.java))
+ }
+ private fun stopMicrophoneForegroundService(){
+  stopService(Intent(this,LiveLearnMicrophoneService::class.java))
+ }
+ override fun onDestroy(){
+  stopMicrophoneForegroundService()
+  super.onDestroy()
+ }
  private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){g->
   val requested=requestedMediaPermission
   val ok=requested!=null && (g[requested]==true || ContextCompat.checkSelfPermission(this,requested)==PackageManager.PERMISSION_GRANTED)
@@ -339,6 +349,7 @@ class ClassroomActivity:AppCompatActivity(){
        status=if(invited)"Teacher invited you to participate" else "Speaking turn ended"
        if(!invited){
         runCatching{media.setMicrophoneEnabled(false)}
+        stopMicrophoneForegroundService()
         runCatching{media.setScreenShareEnabled(false)}
         mic=false;sharing=false
        }
@@ -470,7 +481,7 @@ class ClassroomActivity:AppCompatActivity(){
 
     if(!isTeacher&&invited)Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp).background(Color(0xFF14382B),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
      Text("Teacher invited you to participate",Modifier.weight(1f),color=Color.White)
-     Button(onClick={askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{media.setMicrophoneEnabled(true);mic=true;status="You are invited to participate. You can use audio and screen sharing."}catch(e:Exception){status=e.message?: "Microphone error"}}}}){Text("Accept")}
+     Button(onClick={askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{startMicrophoneForegroundService();delay(300);media.setMicrophoneEnabled(true);mic=true;status="You are invited to participate. Your microphone will stay connected while you use other apps."}catch(e:Exception){stopMicrophoneForegroundService();status=e.message?: "Microphone error"}}}}){Text("Accept")}
     }
 
     Row(
@@ -493,7 +504,7 @@ class ClassroomActivity:AppCompatActivity(){
         }catch(e:Exception){withContext(Dispatchers.Main){status=e.message?: "Could not update chat"}}
        }
       }
-      ClassroomControl("Mic","♩̸",!mic,Modifier.weight(1f)){askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{media.setMicrophoneEnabled(!mic);mic=!mic}}}
+      ClassroomControl("Mic","♩̸",!mic,Modifier.weight(1f)){askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{if(!mic){startMicrophoneForegroundService();delay(300);media.setMicrophoneEnabled(true);mic=true;status="Microphone active in the background"}else{media.setMicrophoneEnabled(false);mic=false;stopMicrophoneForegroundService();status="Microphone muted"}}catch(e:Exception){if(!mic)stopMicrophoneForegroundService();status=e.message?: "Microphone error"}}}}
       ClassroomControl("Camera","▣̸",!cam,Modifier.weight(1f)){askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}}
       ClassroomControl("Share","▰",sharing,Modifier.weight(1f)){
        if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false}
@@ -505,7 +516,7 @@ class ClassroomActivity:AppCompatActivity(){
      }else{
       ClassroomControl("Chat","▢",false,Modifier.weight(1f)){showChat=true}
       ClassroomControl("Mic","♩̸",!mic,Modifier.weight(1f)){
-       if(!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{media.setMicrophoneEnabled(!mic);mic=!mic}}
+       if(!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{if(!mic){startMicrophoneForegroundService();delay(300);media.setMicrophoneEnabled(true);mic=true;status="Microphone active in the background"}else{media.setMicrophoneEnabled(false);mic=false;stopMicrophoneForegroundService();status="Microphone muted"}}catch(e:Exception){if(!mic)stopMicrophoneForegroundService();status=e.message?: "Microphone error"}}}
       }
       ClassroomControl("Camera","▣̸",true,Modifier.weight(1f)){status="Student cameras are disabled"}
       ClassroomControl("Share","▰",sharing,Modifier.weight(1f)){
