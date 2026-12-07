@@ -764,7 +764,7 @@ function ClassroomRoom({
       );
       showNotice(
         allow
-          ? "Invitation sent. The learner must accept before their microphone is used."
+          ? "Speaking permission granted. The learner can unmute whenever ready."
           : "Speaking permission revoked."
       );
     } catch (error) {
@@ -772,7 +772,35 @@ function ClassroomRoom({
         error instanceof Error ? error.message : "Could not update speaking permission.",
         "error"
       );
+      throw error;
     }
+  };
+
+  const speakableParticipants = participants.filter(
+    (participant) => !participant.isLocal && !isGuestIdentity(participant.identity)
+  );
+  const everyoneCanSpeak =
+    speakableParticipants.length > 0 &&
+    speakableParticipants.every((participant) => Boolean(participant.permissions?.canPublish));
+  const [updatingEveryone, setUpdatingEveryone] = useState(false);
+
+  const toggleEveryoneSpeaking = async () => {
+    if (updatingEveryone || !speakableParticipants.length) return;
+    const allow = !everyoneCanSpeak;
+    setUpdatingEveryone(true);
+    const results = await Promise.allSettled(
+      speakableParticipants.map((participant) => setSpeaking(participant.identity, allow))
+    );
+    const succeeded = results.filter((result) => result.status === "fulfilled").length;
+    const failed = results.length - succeeded;
+    showNotice(
+      failed
+        ? `Updated ${succeeded} participant(s); ${failed} could not be updated.`
+        : allow
+          ? "Everyone can now speak. Learners can unmute when ready."
+          : "Speaking permission has been disabled for everyone."
+    , failed ? "warn" : "info");
+    setUpdatingEveryone(false);
   };
 
   const moderate = async (identity: string, action: string) => {
@@ -1175,6 +1203,23 @@ function ClassroomRoom({
             </button>
           </div>
 
+          {role === "teacher" && activeTab === "people" && (
+            <div className={s.bulkSpeaking}>
+              <button
+                type="button"
+                className={everyoneCanSpeak ? s.bulkSpeakingOff : s.bulkSpeakingOn}
+                onClick={() => void toggleEveryoneSpeaking()}
+                disabled={updatingEveryone || speakableParticipants.length === 0}
+              >
+                {updatingEveryone
+                  ? "Updating speaking access…"
+                  : everyoneCanSpeak
+                    ? "Disallow everyone to speak"
+                    : "Allow everyone to speak"}
+              </button>
+            </div>
+          )}
+
           {notice && (
             <div
               className={`${s.notice} ${
@@ -1286,6 +1331,7 @@ function ClassroomRoom({
                 <div className={s.inputRow}>
                   <textarea
                     className={s.textarea}
+                    rows={1}
                     placeholder={
                       mode === "announcement"
                         ? "Send an announcement to the whole class…"
@@ -1470,7 +1516,7 @@ function ClassroomRoom({
         )}
         <button
           type="button"
-          className={`${s.control} ${micOn ? s.controlActive : ""} ${
+          className={`${s.control} ${micOn ? s.controlOn : s.controlOff} ${
             !canUseMedia ? s.controlDisabled : ""
           }`}
           onClick={() => void toggleMic()}
@@ -1495,7 +1541,7 @@ function ClassroomRoom({
 
         <button
           type="button"
-          className={`${s.control} ${camOn ? s.controlActive : ""} ${
+          className={`${s.control} ${camOn ? s.controlOn : s.controlOff} ${
             !canUseMedia ? s.controlDisabled : ""
           }`}
           onClick={() => void toggleCamera()}
