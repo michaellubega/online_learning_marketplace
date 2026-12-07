@@ -122,6 +122,7 @@ class ClassroomActivity:AppCompatActivity(){
  }
  private fun postJoin():Pair<Int,String>{
   val c=URL("$API/classrooms/lessons/$lessonId/join-token/").openConnection() as HttpURLConnection
+  c.instanceFollowRedirects=false
   c.requestMethod="POST"
   c.connectTimeout=20000
   c.readTimeout=30000
@@ -132,6 +133,10 @@ class ClassroomActivity:AppCompatActivity(){
   try{
    c.outputStream.use{it.write("{}".toByteArray(Charsets.UTF_8))}
    val code=c.responseCode
+   if(code in 300..399){
+    val location=c.getHeaderField("Location").orEmpty()
+    error("Classroom API redirected the request (HTTP $code). Destination: ${location.ifBlank{"not provided"}}. The API address needs correction.")
+   }
    val stream=if(code in 200..299)c.inputStream else c.errorStream
    val body=stream?.bufferedReader()?.use{it.readText()}.orEmpty()
    if(body.isBlank() && code !in 200..299) error("Classroom service returned HTTP $code without an error message.")
