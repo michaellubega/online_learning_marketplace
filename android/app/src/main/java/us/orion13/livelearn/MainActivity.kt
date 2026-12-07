@@ -231,12 +231,25 @@ class MainActivity : AppCompatActivity() {
         val selectedLesson = lessons.toObjectList().firstOrNull { it.optString("id") == id }
         val lessonOwnerId = selectedLesson?.optString("teacher").orEmpty()
         val isLessonOwner = lessonOwnerId.isNotBlank() && lessonOwnerId == account.optString("id")
-        val isPaidLesson = selectedLesson != null && !isLessonOwner &&
-            !selectedLesson.optBoolean("is_free") && !selectedLesson.optBoolean("is_general_meeting")
+        val role = account.optString("role").trim().lowercase()
+        val isAdmin = role == "admin" || account.optBoolean("is_staff")
+        val isOpenLesson = selectedLesson == null ||
+            selectedLesson.optBoolean("is_free") ||
+            selectedLesson.optBoolean("is_general_meeting")
+
+        // Keep lesson navigation simple: eligible users enter the native classroom.
+        // Paid lessons are sent to subscription instructions before opening if access
+        // is not active. The backend remains the final authority for every join.
+        if (selectedLesson != null && !isLessonOwner && !isAdmin &&
+            !isOpenLesson && !hasSubscriptionAccess
+        ) {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://learn.orion13.us/subscription")))
+            return
+        }
+
         startActivity(
             Intent(this, ClassroomActivity::class.java)
                 .putExtra("lesson_id", id)
-                .putExtra("is_paid_lesson", isPaidLesson)
                 .putExtra("access_token", token)
                 .putExtra("refresh_token", refresh)
         )
