@@ -214,8 +214,14 @@ class AdminManagementView(APIView):
                 logger.warning("Account deletion failed for %s: %s", email, exc)
                 user.is_active = False
                 user.save(update_fields=("is_active",))
+                detail = "This account has linked records, so it was deactivated instead of removed."
+                if purge:
+                    detail = (
+                        "Purge could not complete "
+                        f"({type(exc).__name__}); the account was deactivated instead."
+                    )
                 return Response({
-                    "detail": "This account has linked records, so it was deactivated instead of removed.",
+                    "detail": detail,
                     "removed": False,
                     "is_active": False,
                 })
