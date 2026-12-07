@@ -77,6 +77,18 @@ private val ACCENT=Color(0xFF7C3AED)
 private val MUTED=Color(0xFF9AA2B6)
 private val LIME=Color(0xFFC8F169)
 
+@Composable
+private fun NetworkSignalBars(quality:String){
+ val normalized=quality.lowercase()
+ val active=when(normalized){"excellent"->4;"good"->3;"poor"->2;"lost"->0;else->1}
+ val color=when(normalized){"excellent","good"->Color(0xFF4ADE80);"poor"->Color(0xFFFBBF24);"lost"->Color(0xFFEF4444);else->Color(0xFF94A3B8)}
+ Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(2.dp),modifier=Modifier.height(16.dp).padding(vertical=1.dp)){
+  listOf(5,8,11,14).forEachIndexed{index,height->
+   Box(Modifier.width(3.dp).height(height.dp).clip(RoundedCornerShape(topStart=2.dp,topEnd=2.dp)).background(if(index<active)color else Color(0xFF475569)))
+  }
+ }
+}
+
 // Use canonical, non-slash API paths. The hosted proxy answers trailing-slash
 // requests with an HTTP 308 redirect, and HttpURLConnection cannot replay a
 // POST body across that redirect, so every classroom call would fail.
@@ -341,7 +353,7 @@ class ClassroomActivity:AppCompatActivity(){
       Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFEF4444)))
       Text("LIVE",color=Color(0xFFFCA5A5),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
      }
-     Text("NET ${networkQuality.uppercase()}",color=if(networkQuality=="poor"||networkQuality=="lost")Color(0xFFFCA5A5) else MUTED,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.SemiBold)
+     NetworkSignalBars(networkQuality)
      Text("👥 ${people.size}",color=Color(0xFFC7CCDB),style=MaterialTheme.typography.labelSmall)
      if(isTeacher){
       Box(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF29131D)).clickable(enabled=!ending){if(!ending){ending=true;lifecycleScope.launch(Dispatchers.IO){try{endLesson();withContext(Dispatchers.Main){finish()}}catch(e:Exception){withContext(Dispatchers.Main){ending=false;status=e.message?: "Could not end lesson"}}}}}.padding(horizontal=12.dp,vertical=11.dp)){Text(if(ending)"Ending…" else "■ End lesson",color=Color(0xFFF5A1B1),fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.labelLarge)}
@@ -401,7 +413,7 @@ class ClassroomActivity:AppCompatActivity(){
          Text(displayName,color=Color.White,style=MaterialTheme.typography.labelSmall,maxLines=1)
          val quality=person.connectionQuality.name.lowercase()
          val qualityColor=when(quality){"excellent","good"->Color(0xFF86EFAC);"poor","lost"->Color(0xFFFCA5A5);else->Color(0xFFCBD5E1)}
-         Text("NET ${quality.uppercase()}",color=qualityColor,style=MaterialTheme.typography.labelSmall,maxLines=1)
+         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){NetworkSignalBars(quality);Text(quality.replaceFirstChar{it.uppercase()},color=qualityColor,style=MaterialTheme.typography.labelSmall,maxLines=1)}
         }
         if(isTeacher&&handRaised)Text("✋",color=Color(0xFFC8F169),style=MaterialTheme.typography.labelSmall)
        }
@@ -490,7 +502,7 @@ class ClassroomActivity:AppCompatActivity(){
         val qualityColor=when(quality){"excellent","good"->Color(0xFF86EFAC);"poor","lost"->Color(0xFFFCA5A5);else->Color(0xFFCBD5E1)}
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
          Box(Modifier.size(6.dp).clip(CircleShape).background(qualityColor))
-         Text("Network: ${quality.replaceFirstChar{it.uppercase()}}",color=qualityColor,style=MaterialTheme.typography.labelSmall)
+         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){NetworkSignalBars(quality);Text("Network: ${quality.replaceFirstChar{it.uppercase()}}",color=qualityColor,style=MaterialTheme.typography.labelSmall)}
         }
        }
        if(raised)Text("✋ Hand",color=Color(0xFFC8F169),style=MaterialTheme.typography.labelSmall)
