@@ -1259,10 +1259,22 @@ function ClassroomRoom({
                         </div>
                         <div className={s.personRole}>
                           {isTeacher ? "Teacher" : "Student"}
-                          {participant.connectionQuality
-                            ? ` · ${String(participant.connectionQuality)}`
-                            : ""}
                         </div>
+                        <span
+                          className={s.flag}
+                          title={`Network quality: ${String(participant.connectionQuality || "unknown")}`}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 5,
+                            marginTop: 5,
+                            background: participant.connectionQuality === "excellent" || participant.connectionQuality === "good" ? "rgba(34,197,94,.14)" : participant.connectionQuality === "poor" || participant.connectionQuality === "lost" ? "rgba(239,68,68,.14)" : "rgba(148,163,184,.14)",
+                            color: participant.connectionQuality === "excellent" || participant.connectionQuality === "good" ? "#86EFAC" : participant.connectionQuality === "poor" || participant.connectionQuality === "lost" ? "#FCA5A5" : "#CBD5E1",
+                          }}
+                        >
+                          <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 99, background: "currentColor" }} />
+                          Network: {String(participant.connectionQuality || "unknown").replace(/^./, (c) => c.toUpperCase())}
+                        </span>
                       </div>
                       <div className={s.personFlags}>
                         {isTeacher && <span className={`${s.flag} ${s.flagTeacher}`}>Teacher</span>}
