@@ -368,7 +368,7 @@ fun AuthScreen(
                         keyboard = KeyboardType.Email,
                         ime = ImeAction.Next,
                         leading = Icons.Filled.Email,
-                        autofillTypes = listOf(AutofillType.Username, AutofillType.EmailAddress)
+                        autofillTypes = if (signingIn) listOf(AutofillType.Username, AutofillType.EmailAddress) else listOf(AutofillType.NewUsername, AutofillType.EmailAddress)
                     )
 
                     if (!signingIn) {
