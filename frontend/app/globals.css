@@ -522,3 +522,8 @@
     line-height: 1.6;
   }
 }
+
+
+/* Android app download is shown in the web profile on mobile screens only. */
+.profile-app-download{display:none}
+@media(max-width:600px){.profile-app-download{display:flex;align-items:center;gap:14px;margin-top:18px;padding:18px;flex-wrap:wrap}.profile-app-download-icon{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:rgba(200,241,105,.15);color:#C8F169;font-size:25px;font-weight:800;flex:none}.profile-app-download-copy{flex:1;min-width:150px}.profile-app-download-copy strong{display:block;font-size:15px}.profile-app-download-copy p{margin:4px 0 0;color:var(--muted,#89919e);font-size:12px;line-height:1.45}.profile-app-download .button{width:100%;justify-content:center;margin-top:2px}}
