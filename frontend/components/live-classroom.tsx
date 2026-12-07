@@ -78,107 +78,6 @@ function displayName(participant: Participant) {
 }
 
 
-function MicrophoneTest({ onClose }: { onClose: () => void }) {
-  const [running, setRunning] = useState(false);
-  const [level, setLevel] = useState(0);
-  const [error, setError] = useState("");
-  const streamRef = useRef<MediaStream | null>(null);
-  const contextRef = useRef<AudioContext | null>(null);
-  const frameRef = useRef<number | null>(null);
-
-  const stop = useCallback(() => {
-    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
-    frameRef.current = null;
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-    void contextRef.current?.close();
-    contextRef.current = null;
-    setRunning(false);
-    setLevel(0);
-  }, []);
-
-  useEffect(() => () => {
-    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    void contextRef.current?.close();
-  }, []);
-
-  const start = async () => {
-    setError("");
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error("Microphone testing is not supported in this browser. Open LiveLearn in Chrome or another modern browser.");
-      }
-      stop();
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-          channelCount: 1,
-        },
-      });
-      const AudioContextConstructor = window.AudioContext;
-      const context = new AudioContextConstructor();
-      await context.resume();
-      const analyser = context.createAnalyser();
-      analyser.fftSize = 512;
-      context.createMediaStreamSource(stream).connect(analyser);
-      streamRef.current = stream;
-      contextRef.current = context;
-      setRunning(true);
-      const samples = new Uint8Array(analyser.fftSize);
-      const measure = () => {
-        analyser.getByteTimeDomainData(samples);
-        let sum = 0;
-        for (const sample of samples) {
-          const value = (sample - 128) / 128;
-          sum += value * value;
-        }
-        const rms = Math.sqrt(sum / samples.length);
-        setLevel(Math.min(100, Math.round(rms * 250)));
-        frameRef.current = requestAnimationFrame(measure);
-      };
-      measure();
-    } catch (cause) {
-      stop();
-      setError(cause instanceof Error ? cause.message : "Could not access the microphone. Check browser permissions.");
-    }
-  };
-
-  return (
-    <>
-      <div role="dialog" aria-modal="true" aria-label="Microphone test" style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(2,6,23,.78)", display: "grid", placeItems: "center", padding: 18 }}>
-        <div style={{ width: "min(100%, 420px)", borderRadius: 22, padding: 22, background: "#111827", color: "#F8FAFC", border: "1px solid rgba(148,163,184,.22)", boxShadow: "0 24px 80px rgba(0,0,0,.45)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-            <div>
-              <div style={{ fontSize: 18, fontWeight: 750 }}>Test your microphone</div>
-              <div style={{ color: "#AAB4C5", fontSize: 13, marginTop: 5 }}>Speak normally to check that your voice is reaching the device.</div>
-            </div>
-            <button type="button" onClick={() => { stop(); onClose(); }} aria-label="Close" style={{ border: 0, borderRadius: 12, padding: 9, color: "white", background: "#263244", fontSize: 18 }}>×</button>
-          </div>
-          <div style={{ marginTop: 24, height: 12, borderRadius: 99, background: "#263244", overflow: "hidden" }}>
-            <div style={{ width: `${level}%`, height: "100%", borderRadius: 99, background: level > 75 ? "#F59E0B" : "#84CC16", transition: "width 80ms linear" }} />
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, color: "#AAB4C5", fontSize: 12 }}>
-            <span>{running ? (level > 3 ? "Microphone is picking up sound" : "Speak to test your microphone") : "Microphone is not active"}</span>
-            <span>{level}%</span>
-          </div>
-          {error && <div role="alert" style={{ marginTop: 14, color: "#FCA5A5", fontSize: 13 }}>{error}</div>}
-          <div style={{ marginTop: 18, color: "#AAB4C5", fontSize: 13, lineHeight: 1.55 }}>
-            Echo cancellation, background-noise suppression and automatic microphone gain are requested for this test. Use headphones for the clearest classroom audio.
-          </div>
-          <div style={{ display: "flex", gap: 10, marginTop: 22 }}>
-            <button type="button" onClick={() => void (running ? Promise.resolve(stop()) : start())} style={{ flex: 1, border: 0, borderRadius: 13, padding: "12px 14px", color: "#101827", background: "#C8F169", fontWeight: 750 }}>
-              {running ? "Stop test" : "Start test"}
-            </button>
-            <button type="button" onClick={() => { stop(); onClose(); }} style={{ border: "1px solid #475569", borderRadius: 13, padding: "12px 14px", color: "white", background: "transparent" }}>Done</button>
-          </div>
-        </div>
-      </div>
-    </>
-  );
-}
 
 function isGuestIdentity(identity: string) {
   return identity.startsWith("guest-") || identity.startsWith("science-hub-");
@@ -265,7 +164,6 @@ function ClassroomRoom({
   const [noticeTone, setNoticeTone] = useState<"info" | "error" | "warn">("info");
   const [unread, setUnread] = useState(0);
   const [audioBlocked, setAudioBlocked] = useState(false);
-  const [showMicTest, setShowMicTest] = useState(false);
   const [showReactionPicker, setShowReactionPicker] = useState(false);
   const [reactionFeed, setReactionFeed] = useState<{ emoji: string; name: string; id: number }[]>([]);
   const [screenShareMessage, setScreenShareMessage] = useState<{ sender: string; text: string; id: number } | null>(null);
@@ -1518,7 +1416,7 @@ function ClassroomRoom({
         {role === "teacher" && (
           <button
             type="button"
-            className={`${s.control} ${conversationEnabled ? "" : s.controlDanger}`}
+            className={`${s.control} ${conversationEnabled ? s.controlOn : s.controlOff}`}
             onClick={() => void toggleConversations()}
             disabled={updatingConversations}
             title={conversationEnabled ? "Disable student conversations" : "Enable student conversations"}
@@ -1553,9 +1451,6 @@ function ClassroomRoom({
           </span>
         </button>
 
-        <button type="button" className={s.control} onClick={() => setShowMicTest(true)} title="Check microphone input and permission">
-          <span className={s.controlIcon} aria-hidden="true">🎙️</span>
-        </button>
 
         <button
           type="button"
@@ -1622,7 +1517,6 @@ function ClassroomRoom({
         </button>
       </div>
 
-      {showMicTest && <MicrophoneTest onClose={() => setShowMicTest(false)} />}
       <RoomAudioRenderer />
     </div>
   );
