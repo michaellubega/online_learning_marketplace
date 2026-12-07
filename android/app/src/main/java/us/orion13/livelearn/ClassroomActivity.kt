@@ -245,6 +245,8 @@ class ClassroomActivity:AppCompatActivity(){
   var hand by remember{mutableStateOf(false)}
   val raisedHands=remember{mutableStateListOf<String>()}
   var latestReaction by remember{mutableStateOf("")}
+  var reactionEmoji by remember{mutableStateOf("")}
+  var reactionSender by remember{mutableStateOf("")}
   var showReactionPicker by remember{mutableStateOf(false)}
   var showPeople by remember{mutableStateOf(false)}
   var showChat by remember{mutableStateOf(false)}
@@ -324,6 +326,8 @@ class ClassroomActivity:AppCompatActivity(){
      "livelearn-reaction"->{
       val who=packet.optString("name").ifBlank{"A participant"}
       latestReaction="$who reacted ${packet.optString("reaction")}"
+      reactionEmoji=packet.optString("reaction")
+      reactionSender=who
       status=latestReaction
      }
      "livelearn-private-message"->{
@@ -388,6 +392,7 @@ class ClassroomActivity:AppCompatActivity(){
      Text("SCREEN SHARING",Modifier.align(Alignment.TopStart).padding(12.dp).background(CARD,RoundedCornerShape(7.dp)).padding(8.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
      TextButton(onClick={val next=!immersiveScreen;immersiveScreen=next;setImmersiveLandscape(next)},modifier=Modifier.align(Alignment.TopEnd).padding(8.dp).background(CARD,RoundedCornerShape(20.dp))){Text(if(immersiveScreen)"Exit full screen" else "Full screen",color=Color.White)}
     }
+    if(reactionEmoji.isNotBlank()) androidx.compose.animation.AnimatedVisibility(visible=true,modifier=Modifier.align(Alignment.Center),enter=androidx.compose.animation.fadeIn()+androidx.compose.animation.scaleIn(initialScale=.45f),exit=androidx.compose.animation.fadeOut()+androidx.compose.animation.slideOutVertically(targetOffsetY={-it/2})) { Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.background(Color(0xCC070A12),RoundedCornerShape(20.dp)).padding(horizontal=24.dp,vertical=14.dp)){Text(reactionEmoji,fontSize=78.sp);Text(reactionSender,color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)} }
     Text(status,Modifier.align(Alignment.BottomStart).padding(12.dp).background(CARD.copy(alpha=.94f),RoundedCornerShape(8.dp)).padding(horizontal=10.dp,vertical=7.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
    }
 
@@ -528,6 +533,8 @@ class ClassroomActivity:AppCompatActivity(){
           room.localParticipant.publishData(
            JSONObject().put("type","livelearn-reaction").put("reaction",emoji).put("name",room.localParticipant.name).toString().toByteArray()
           )
+          reactionEmoji=emoji
+          reactionSender="You"
           status="Reaction sent"
          }.onFailure{status=it.message?: "Could not send reaction"}
          showReactionPicker=false
