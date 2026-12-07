@@ -529,6 +529,13 @@ function ClassroomRoom({
     }
   }, [role, canPublish, participation]);
 
+  // Speaking-permission notification is informational only and clears after 4 seconds.
+  useEffect(() => {
+    if (!inviteVisible) return;
+    const timeout = window.setTimeout(() => setInviteVisible(false), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [inviteVisible]);
+
   useEffect(() => {
     const handler = (payload: Uint8Array) => {
       try {
@@ -1022,21 +1029,11 @@ function ClassroomRoom({
         <div className={s.stageWrap}>
           <div ref={stageRef} className={s.stage}>
             {role === "student" && canPublish && participation === "viewer" && inviteVisible && (
-              <div className={s.banner}>
+              <div className={s.banner} role="status" aria-live="polite">
                 <div className={s.bannerText}>
-                  <span className={s.bannerTitle}>The teacher invited you to speak</span>
-                  Accept to turn on your microphone. You can keep watching without joining.
+                  <span className={s.bannerTitle}>You can speak now</span>
+                  Your teacher has enabled your microphone. Tap the microphone button when you are ready.
                 </div>
-                <button type="button" className={s.bannerBtn} onClick={() => void acceptInvite()}>
-                  Accept
-                </button>
-                <button
-                  type="button"
-                  className={`${s.bannerBtn} ${s.bannerGhost}`}
-                  onClick={() => setInviteVisible(false)}
-                >
-                  Not now
-                </button>
               </div>
             )}
 
