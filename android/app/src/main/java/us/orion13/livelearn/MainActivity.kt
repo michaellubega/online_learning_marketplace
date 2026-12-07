@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private var lessons by mutableStateOf(JSONArray())
     private var subjects by mutableStateOf(JSONArray())
     private var hasSubscriptionAccess by mutableStateOf(false)
+    private var subscriptionStatusLoaded by mutableStateOf(false)
     private var busy by mutableStateOf(false)
     private var creating by mutableStateOf(false)
     private var notice by mutableStateOf("")
@@ -161,8 +162,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadSubscriptionAccess() {
+        subscriptionStatusLoaded = false
         call("GET", "/payments/subscription/status/", null, true, showError = false) { data ->
             hasSubscriptionAccess = data.optBoolean("has_access")
+            subscriptionStatusLoaded = true
         }
     }
 
@@ -241,7 +244,7 @@ class MainActivity : AppCompatActivity() {
         // Paid lessons are sent to subscription instructions before opening if access
         // is not active. The backend remains the final authority for every join.
         if (selectedLesson != null && !isLessonOwner && !isAdmin &&
-            !isOpenLesson && !hasSubscriptionAccess
+            !isOpenLesson && subscriptionStatusLoaded && !hasSubscriptionAccess
         ) {
             startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://learn.orion13.us/subscription")))
             return
