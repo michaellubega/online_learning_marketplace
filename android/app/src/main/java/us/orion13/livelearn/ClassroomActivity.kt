@@ -524,8 +524,8 @@ class ClassroomActivity:AppCompatActivity(){
         }catch(e:Exception){withContext(Dispatchers.Main){status=e.message?: "Could not update chat"}}
        }
       }
-      ClassroomControl("Mic","♩̸",!mic,Modifier.weight(1f)){askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{if(!mic){startMicrophoneForegroundService();delay(300);media.setMicrophoneEnabled(true);mic=true;status="Microphone active in the background"}else{media.setMicrophoneEnabled(false);mic=false;stopMicrophoneForegroundService();status="Microphone muted"}}catch(e:Exception){if(!mic)stopMicrophoneForegroundService();status=e.message?: "Microphone error"}}}}
-      ClassroomControl("Camera","▣̸",!cam,Modifier.weight(1f)){askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}}
+      ClassroomControl("Mic","♩̸",mic,Modifier.weight(1f)){askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{if(!mic){startMicrophoneForegroundService();delay(300);media.setMicrophoneEnabled(true);mic=true;status="Microphone active in the background"}else{media.setMicrophoneEnabled(false);mic=false;stopMicrophoneForegroundService();status="Microphone muted"}}catch(e:Exception){if(!mic)stopMicrophoneForegroundService();status=e.message?: "Microphone error"}}}}
+      ClassroomControl("Camera","▣̸",cam,Modifier.weight(1f)){askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}}
       ClassroomControl("Share","▰",sharing,Modifier.weight(1f)){
        if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false}
        else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="You are sharing your screen"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
@@ -535,10 +535,10 @@ class ClassroomActivity:AppCompatActivity(){
       ClassroomControl("People","♟",false,Modifier.weight(1f)){showPeople=true}
      }else{
       ClassroomControl("Chat","▢",false,Modifier.weight(1f)){showChat=true}
-      ClassroomControl("Mic","♩̸",!mic,Modifier.weight(1f)){
+      ClassroomControl("Mic","♩̸",mic,Modifier.weight(1f)){
        if(!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{if(!mic){startMicrophoneForegroundService();delay(300);media.setMicrophoneEnabled(true);mic=true;status="Microphone active in the background"}else{media.setMicrophoneEnabled(false);mic=false;stopMicrophoneForegroundService();status="Microphone muted"}}catch(e:Exception){if(!mic)stopMicrophoneForegroundService();status=e.message?: "Microphone error"}}}
       }
-      ClassroomControl("Camera","▣̸",true,Modifier.weight(1f)){status="Student cameras are disabled"}
+      ClassroomControl("Camera","▣̸",false,Modifier.weight(1f)){status="Student cameras are disabled"}
       ClassroomControl("Share","▰",sharing,Modifier.weight(1f)){
        if(!invited)status="Wait for the teacher's invitation before sharing your screen" else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="You are sharing your screen"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
       }
@@ -633,7 +633,7 @@ class ClassroomActivity:AppCompatActivity(){
    )
   }
   if(showChat)Dialog(onDismissRequest={showChat=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
-   Column(Modifier.fillMaxSize().background(Color(0xFF0C101B)).imePadding().padding(horizontal=16.dp,vertical=12.dp)){
+   Column(Modifier.fillMaxSize().imePadding().background(Color(0xFF0C101B)).padding(horizontal=16.dp,vertical=12.dp)){
     Row(Modifier.fillMaxWidth().padding(bottom=12.dp),verticalAlignment=Alignment.CenterVertically){
      Column(Modifier.weight(1f)){Text("Classroom chat",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge);Text(if(chatKind=="announcement")"Announcement to everyone" else "Messages for this lesson",color=MUTED,style=MaterialTheme.typography.bodySmall)}
      IconButton(onClick={showChat=false}){Icon(Icons.Filled.Close,contentDescription="Close chat",tint=Color.White)}
@@ -706,8 +706,8 @@ class ClassroomActivity:AppCompatActivity(){
   val surfaceColor=when {
    label=="Disable chat"&&active->Color(0xFF12633D)
    label=="Disable chat"&&!active->Color(0xFF8F2632)
-   mediaControl&&active->Color(0xFF8F2632)
-   mediaControl&&!active->Color(0xFF12633D)
+   mediaControl&&active->Color(0xFF12633D)
+   mediaControl&&!active->Color(0xFF8F2632)
    active->Color(0xFF38256A)
    else->Color(0xFF182235)
   }
