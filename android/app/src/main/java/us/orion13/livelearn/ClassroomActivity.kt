@@ -262,6 +262,7 @@ class ClassroomActivity:AppCompatActivity(){
   val screen=tracks.firstOrNull{it.source==Track.Source.SCREEN_SHARE}
   var screenShareMessage by remember{mutableStateOf<Pair<String,String>?>(null)}
   var lastSeenMessageId by remember{mutableStateOf<String?>(null)}
+  var hasLoadedMessages by remember{mutableStateOf(false)}
 
   // Classroom chat is stored by the backend, not only broadcast as a LiveKit packet.
   LaunchedEffect(lessonId,screen){
@@ -286,7 +287,7 @@ class ClassroomActivity:AppCompatActivity(){
      if(items.length()>0){
       val newest=items.optJSONObject(items.length()-1)
       val newestId=newest?.optString("id").orEmpty()
-      if(lastSeenMessageId==null){lastSeenMessageId=newestId}
+      if(!hasLoadedMessages){hasLoadedMessages=true;lastSeenMessageId=newestId}
       else if(newestId.isNotBlank()&&newestId!=lastSeenMessageId){
        lastSeenMessageId=newestId
        if(newest?.optBoolean("is_mine")!=true&&screen!=null){
