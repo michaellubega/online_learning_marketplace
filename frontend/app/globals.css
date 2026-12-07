@@ -498,6 +498,7 @@
     white-space: nowrap;
   }
   .site-header .nav-links > .button,
+  .site-header .nav-links > .nav-download { grid-column: 1 / -1; }
   .site-header .nav-links > .button-small {
     border-color: var(--green);
     background: var(--green);
