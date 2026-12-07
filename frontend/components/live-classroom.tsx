@@ -1298,11 +1298,13 @@ function ClassroomRoom({
                 return (
                   <div key={participant.identity} className={s.person}>
                     <div className={s.personTop}>
+                      {subscribedParticipantIds.has(participant.identity) && (
+                        <span className={s.subscriberTick} title="Active subscriber or VIP" aria-label="Subscribed learner">✓</span>
+                      )}
                       <span className={s.personAvatar}>{initials(name)}</span>
                       <div className={s.personInfo}>
                         <div className={s.personName}>
                           {name}
-                          {subscribedParticipantIds.has(participant.identity) && <span title="Active subscriber or VIP" aria-label="Subscribed learner" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 16, height: 16, marginLeft: 6, borderRadius: "50%", background: "#168FE5", color: "#FFFFFF", fontSize: 11, fontWeight: 800, lineHeight: 1 }}>✓</span>}
                           {isSelf ? " (you)" : ""}
                         </div>
                         <div className={s.personRole}>
