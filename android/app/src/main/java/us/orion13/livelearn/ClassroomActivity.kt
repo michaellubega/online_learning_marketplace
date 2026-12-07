@@ -58,6 +58,11 @@ private val ACCENT=Color(0xFF7C3AED)
 private val MUTED=Color(0xFF9AA2B6)
 private val LIME=Color(0xFFC8F169)
 
+// Use canonical, non-slash API paths. The hosted proxy answers trailing-slash
+// requests with an HTTP 308 redirect, and HttpURLConnection cannot replay a
+// POST body across that redirect, so every classroom call would fail.
+private fun apiUrl(path:String):URL=URL(API+"/"+path.trim('/'))
+
 @OptIn(io.livekit.android.annotations.Beta::class)
 class ClassroomActivity:AppCompatActivity(){
  private var lessonId=""
@@ -116,43 +121,50 @@ class ClassroomActivity:AppCompatActivity(){
    if(code==403 && subscriptionDenied){
     error("PAYMENT_REQUIRED: $detail")
    }
-   error(detail.ifBlank{"Join failed ($code)"})
+   if(code==403 && detail.isBlank()) error("You are not allowed to join this lesson. It may be a subscribers-only class, or the teacher has not admitted you yet.")
+   error(detail.ifBlank{"Join failed (HTTP $code). Please try again."})
   }
   return JSONObject(b)
  }
  private fun postJoin():Pair<Int,String>{
-  val c=URL("$API/classrooms/lessons/$lessonId/join-token/").openConnection() as HttpURLConnection
-  c.instanceFollowRedirects=false
-  c.requestMethod="POST"
-  c.connectTimeout=20000
-  c.readTimeout=30000
-  c.setRequestProperty("Accept","application/json")
-  c.setRequestProperty("Authorization","Bearer $access")
-  c.setRequestProperty("Content-Type","application/json")
-  c.doOutput=true
+  var target=apiUrl("classrooms/lessons/$lessonId/join-token")
   try{
-   c.outputStream.use{it.write("{}".toByteArray(Charsets.UTF_8))}
-   val code=c.responseCode
-   if(code in 300..399){
-    val location=c.getHeaderField("Location").orEmpty()
-    error("Classroom API redirected the request (HTTP $code). Destination: ${location.ifBlank{"not provided"}}. The API address needs correction.")
+   // The proxy can still answer with 307/308. Follow those while keeping the
+   // POST method and body, which HttpURLConnection does not do on its own.
+   repeat(4){
+    val c=target.openConnection() as HttpURLConnection
+    c.instanceFollowRedirects=false
+    c.requestMethod="POST"
+    c.connectTimeout=20000
+    c.readTimeout=30000
+    c.setRequestProperty("Accept","application/json")
+    c.setRequestProperty("Authorization","Bearer $access")
+    c.setRequestProperty("Content-Type","application/json")
+    c.doOutput=true
+    c.outputStream.use{it.write("{}".toByteArray(Charsets.UTF_8))}
+    val code=c.responseCode
+    val location=c.getHeaderField("Location")
+    val stream=if(code in 200..299)c.inputStream else c.errorStream
+    val body=stream?.bufferedReader()?.use{it.readText()}.orEmpty()
+    c.disconnect()
+    if(code in 300..399 && !location.isNullOrBlank()){
+     target=URL(target,location)
+     return@repeat
+    }
+    if(body.isBlank() && code !in 200..299) error("Classroom service returned HTTP $code without an error message.")
+    return code to body
    }
-   val stream=if(code in 200..299)c.inputStream else c.errorStream
-   val body=stream?.bufferedReader()?.use{it.readText()}.orEmpty()
-   if(body.isBlank() && code !in 200..299) error("Classroom service returned HTTP $code without an error message.")
-   return code to body
+   throw IllegalStateException("The classroom service kept redirecting. Please try again.")
   }catch(e:java.net.SocketTimeoutException){
    throw IllegalStateException("The classroom service timed out. Check your connection and try again.",e)
   }catch(e:java.net.UnknownHostException){
    throw IllegalStateException("Could not reach the LiveLearn server. Check your internet connection.",e)
   }catch(e:java.io.IOException){
    throw IllegalStateException("Network error while requesting classroom access: ${e.localizedMessage ?: e.javaClass.simpleName}",e)
-  }finally{
-   c.disconnect()
   }
  }
  private fun refreshAccess():Boolean=try{
-  val c=URL("$API/auth/token/refresh/").openConnection() as HttpURLConnection
+  val c=apiUrl("auth/token/refresh").openConnection() as HttpURLConnection
   c.requestMethod="POST";c.connectTimeout=15000;c.readTimeout=20000;c.setRequestProperty("Accept","application/json");c.setRequestProperty("Content-Type","application/json");c.doOutput=true
   c.outputStream.use{it.write(JSONObject().put("refresh",refresh).toString().toByteArray())}
   val code=c.responseCode;val b=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()};c.disconnect()
@@ -194,7 +206,7 @@ class ClassroomActivity:AppCompatActivity(){
    while(showChat){
     try{
      val result=withContext(Dispatchers.IO){
-      val c=URL("$API/classrooms/lessons/$lessonId/messages/").openConnection() as HttpURLConnection
+      val c=apiUrl("classrooms/lessons/$lessonId/messages").openConnection() as HttpURLConnection
       c.requestMethod="GET"
       c.connectTimeout=10000
       c.readTimeout=15000
@@ -362,7 +374,7 @@ class ClassroomActivity:AppCompatActivity(){
        val next=!chatEnabled
        lifecycleScope.launch(Dispatchers.IO){
         try{
-         val c=URL("$API/classrooms/lessons/$lessonId/messages/").openConnection() as HttpURLConnection
+         val c=apiUrl("classrooms/lessons/$lessonId/messages").openConnection() as HttpURLConnection
          c.requestMethod="POST";c.connectTimeout=15000;c.readTimeout=20000
          c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Content-Type","application/json")
          c.doOutput=true;c.outputStream.use{it.write(JSONObject().put("action","set_conversations").put("enabled",next).toString().toByteArray())}
@@ -473,7 +485,7 @@ class ClassroomActivity:AppCompatActivity(){
      if(message.isNotEmpty()){
       lifecycleScope.launch(Dispatchers.IO){
        try{
-        val c=URL("$API/classrooms/lessons/$lessonId/messages/").openConnection() as HttpURLConnection
+        val c=apiUrl("classrooms/lessons/$lessonId/messages").openConnection() as HttpURLConnection
         c.requestMethod="POST"
         c.connectTimeout=15000
         c.readTimeout=20000
@@ -517,7 +529,7 @@ class ClassroomActivity:AppCompatActivity(){
  }
 
  private fun endLesson(){
-  val c=URL("$API/classrooms/lessons/$lessonId/end/").openConnection() as HttpURLConnection
+  val c=apiUrl("classrooms/lessons/$lessonId/end").openConnection() as HttpURLConnection
   c.requestMethod="POST";c.connectTimeout=15000;c.readTimeout=20000
   c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Content-Type","application/json")
   c.doOutput=true;c.outputStream.use{it.write("{}".toByteArray())}
@@ -527,7 +539,7 @@ class ClassroomActivity:AppCompatActivity(){
   if(code !in 200..299)error(runCatching{JSONObject(body).optString("detail")}.getOrNull().orEmpty().ifBlank{"Could not end lesson ($code)"})
  }
  private fun grant(identity:String){
-  val c=URL("$API/classrooms/lessons/$lessonId/participants/speaking-permission/").openConnection() as HttpURLConnection
+  val c=apiUrl("classrooms/lessons/$lessonId/participants/speaking-permission").openConnection() as HttpURLConnection
   c.requestMethod="POST";c.connectTimeout=10000;c.readTimeout=15000;c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Content-Type","application/json");c.doOutput=true
   c.outputStream.use{it.write(JSONObject().put("participant_identity",identity).put("allow",true).toString().toByteArray())}
   val code=c.responseCode;val b=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()};c.disconnect()

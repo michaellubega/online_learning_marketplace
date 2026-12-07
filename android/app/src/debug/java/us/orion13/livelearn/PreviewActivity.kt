@@ -109,6 +109,7 @@ class PreviewActivity : ComponentActivity() {
                     account = account,
                     lessons = lessons,
                     subjects = JSONArray(),
+                    hasSubscriptionAccess = true,
                     saving = false,
                     creating = false,
                     onTab = { tab = it },

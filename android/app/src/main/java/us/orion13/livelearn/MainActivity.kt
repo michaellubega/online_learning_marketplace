@@ -246,7 +246,22 @@ class MainActivity : AppCompatActivity() {
         if (selectedLesson != null && !isLessonOwner && !isAdmin &&
             !isOpenLesson && subscriptionStatusLoaded && !hasSubscriptionAccess
         ) {
-            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://learn.orion13.us/subscription")))
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Subscribers-only lesson")
+                .setMessage(
+                    "This lesson is part of the subscriber library. Ask the teacher to switch it to " +
+                        "free, or view the plans to unlock every paid class."
+                )
+                .setPositiveButton("View plans") { _, _ ->
+                    startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://learn.orion13.us/subscription")
+                        )
+                    )
+                }
+                .setNegativeButton("Close", null)
+                .show()
             return
         }
 
@@ -310,7 +325,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun request(method: String, path: String, body: JSONObject?, auth: Boolean): JSONObject {
-        val originalUrl = URL(API + path)
+        // Canonical, non-slash path: the hosted proxy 308-redirects trailing
+        // slashes, and POST bodies are not reliably replayed across that.
+        val originalUrl = URL(API + "/" + path.trim('/'))
         var currentUrl = originalUrl
         var currentMethod = method
         var currentBody = body
