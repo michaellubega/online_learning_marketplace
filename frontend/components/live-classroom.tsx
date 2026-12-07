@@ -246,6 +246,7 @@ function ClassroomRoom({
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [showMicTest, setShowMicTest] = useState(false);
   const [showReactionPicker, setShowReactionPicker] = useState(false);
+  const [reactionBurst, setReactionBurst] = useState<{ emoji: string; name: string; id: number } | null>(null);
   const [inviteVisible, setInviteVisible] = useState(false);
   const [participation, setParticipation] = useState<"viewer" | "participating">("viewer");
   const [, setPermissionTick] = useState(0);
@@ -483,7 +484,8 @@ function ClassroomRoom({
             showNotice("Your speaking permission was revoked by the teacher.", "warn");
           }
         } else if (signal.type === "livelearn-reaction" && typeof signal.reaction === "string") {
-          showNotice(`${typeof signal.name === "string" && signal.name ? signal.name : "A participant"} reacted ${signal.reaction}`);
+          const name = typeof signal.name === "string" && signal.name ? signal.name : "A participant";
+          setReactionBurst({ emoji: signal.reaction, name, id: Date.now() });
         } else if (signal.type === "media_control") {
           if (signal.action === "mute_audio") {
             void localParticipant?.setMicrophoneEnabled(false).catch(() => undefined);
@@ -654,7 +656,7 @@ function ClassroomRoom({
         }))
       );
       setShowReactionPicker(false);
-      showNotice(`You reacted ${reaction}`);
+      setReactionBurst({ emoji: reaction, name: "You", id: Date.now() });
     } catch {
       showNotice("Could not send your reaction. Please try again.", "error");
     }
@@ -935,6 +937,8 @@ function ClassroomRoom({
               </div>
             )}
 
+            {reactionBurst && <div key={reactionBurst.id} aria-live="polite" style={{ position: "absolute", zIndex: 30, left: "50%", top: "42%", transform: "translate(-50%, -50%)", pointerEvents: "none", textAlign: "center", animation: "livelearn-reaction-float 2.2s ease-out forwards", filter: "drop-shadow(0 5px 14px rgba(0,0,0,.45))" }}><div style={{ fontSize: "clamp(64px, 12vw, 112px)", lineHeight: 1 }}>{reactionBurst.emoji}</div><div style={{ marginTop: 8, color: "white", fontSize: 14, fontWeight: 700, textShadow: "0 2px 5px #000" }}>{reactionBurst.name}</div></div>}
+            <style>{`@keyframes livelearn-reaction-float { 0% { opacity: 0; transform: translate(-50%, 35px) scale(.45); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.12); } 30% { transform: translate(-50%, -8px) scale(1); } 78% { opacity: 1; transform: translate(-50%, -48px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -90px) scale(.82); } }`}</style>
             {stageTrack ? (
               <VideoTrack
                 trackRef={stageTrack}
