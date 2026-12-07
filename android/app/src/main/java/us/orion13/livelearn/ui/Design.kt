@@ -421,7 +421,7 @@ fun AuthField(
 ) {
     val autofill = LocalAutofill.current
     val autofillTree = LocalAutofillTree.current
-    val autofillNode = remember(autofillTypes, value) {
+    val autofillNode = remember(autofillTypes) {
         if (autofillTypes.isEmpty()) null else AutofillNode(autofillTypes = autofillTypes, onFill = onChange)
     }
     if (autofillNode != null) {
