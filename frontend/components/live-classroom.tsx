@@ -1109,7 +1109,8 @@ function ClassroomRoom({
               className={`${s.sideTab} ${activeTab === "chat" ? s.sideTabActive : ""}`}
               onClick={() => setPanel("chat")}
             >
-                </button>
+              Chat
+            </button>
             <button
               type="button"
               className={`${s.sideTab} ${activeTab === "people" ? s.sideTabActive : ""}`}
