@@ -502,7 +502,11 @@ function ClassroomRoom({
           }
         } else if (signal.type === "livelearn-reaction" && typeof signal.reaction === "string") {
           const name = typeof signal.name === "string" && signal.name ? signal.name : "A participant";
-          setReactionFeed((items) => [...items.slice(-5), { emoji: signal.reaction as string, name, id: Date.now() }]);
+          const id = Date.now() + Math.random();
+          setReactionFeed((items) => [...items.slice(-5), { emoji: signal.reaction as string, name, id }]);
+          window.setTimeout(() => {
+            setReactionFeed((items) => items.filter((item) => item.id !== id));
+          }, 4000);
         } else if (signal.type === "media_control") {
           if (signal.action === "mute_audio") {
             void localParticipant?.setMicrophoneEnabled(false).catch(() => undefined);
@@ -673,7 +677,11 @@ function ClassroomRoom({
         }))
       );
       setShowReactionPicker(false);
-      setReactionFeed((items) => [...items.slice(-5), { emoji: reaction, name: "You", id: Date.now() }]);
+      const id = Date.now() + Math.random();
+      setReactionFeed((items) => [...items.slice(-5), { emoji: reaction, name: "You", id }]);
+      window.setTimeout(() => {
+        setReactionFeed((items) => items.filter((item) => item.id !== id));
+      }, 4000);
     } catch {
       showNotice("Could not send your reaction. Please try again.", "error");
     }
