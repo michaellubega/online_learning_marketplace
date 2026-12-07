@@ -71,6 +71,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.autofill.AutofillNode
+import androidx.compose.ui.autofill.AutofillType
+import androidx.compose.ui.platform.LocalAutofill
+import androidx.compose.ui.platform.LocalAutofillTree
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -408,8 +416,20 @@ fun AuthField(
     leading: ImageVector? = null,
     secret: Boolean = false,
     onDone: (() -> Unit)? = null,
-    trailing: @Composable (() -> Unit)? = null
+    trailing: @Composable (() -> Unit)? = null,
+    autofillTypes: List<AutofillType> = emptyList()
 ) {
+    val autofill = LocalAutofill.current
+    val autofillTree = LocalAutofillTree.current
+    val autofillNode = remember(autofillTypes, value) {
+        if (autofillTypes.isEmpty()) null else AutofillNode(autofillTypes = autofillTypes, onFill = onChange)
+    }
+    if (autofillNode != null) {
+        DisposableEffect(autofillNode) {
+            autofillTree.children[autofillNode.id] = autofillNode
+            onDispose { autofillTree.children.remove(autofillNode.id) }
+        }
+    }
     Column(Modifier.fillMaxWidth()) {
         Text(
             text = label,
@@ -433,14 +453,21 @@ fun AuthField(
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(
+                if (autofillNode == null) Modifier else Modifier
+                    .onFocusChanged { focus ->
+                        if (focus.isFocused) autofill?.requestAutofillForNode(autofillNode)
+                        else autofill?.cancelAutofillForNode(autofillNode)
+                    }
+                    .onGloballyPositioned { autofillNode.boundingBox = it.boundsInWindow() }
+            ),
             placeholder = { Text(hint, color = MutedSoft, fontSize = 14.sp) },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
             leadingIcon = leadingIcon,
             trailingIcon = trailing,
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ime),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ime, autoCorrect = !secret && keyboard != KeyboardType.Email),
             keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
             textStyle = TextStyle(
                 fontSize = 15.sp,
