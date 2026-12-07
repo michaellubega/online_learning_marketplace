@@ -94,6 +94,7 @@ export default function ClassroomPage() {
       title={details.lesson.title}
       subject={details.lesson.subject_name || "General meeting"}
       lessonId={params.lessonId}
+      isFree={Boolean(details.lesson.is_free)}
       role={details.role}
       teacherIdentity={details.teacher_identity || details.lesson.teacher}
       onLeave={() => router.push(postAuthDestination())}
