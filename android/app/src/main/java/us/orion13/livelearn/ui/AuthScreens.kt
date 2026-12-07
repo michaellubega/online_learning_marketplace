@@ -288,7 +288,8 @@ fun AuthScreen(
                 BrandLockup(
                     markSize = 40.dp,
                     titleColor = Color.White,
-                    subtitleColor = Lime
+                    subtitleColor = Lime,
+                    showTagline = false
                 )
                 Spacer(Modifier.height(24.dp))
                 Text(
