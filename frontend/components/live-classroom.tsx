@@ -148,10 +148,6 @@ function MicrophoneTest({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <button type="button" className={s.control} onClick={onClose} title="Close microphone test">
-        <span className={s.controlIcon} aria-hidden="true">🎙️</span>
-        Audio test
-      </button>
       <div role="dialog" aria-modal="true" aria-label="Microphone test" style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(2,6,23,.78)", display: "grid", placeItems: "center", padding: 18 }}>
         <div style={{ width: "min(100%, 420px)", borderRadius: 22, padding: 22, background: "#111827", color: "#F8FAFC", border: "1px solid rgba(148,163,184,.22)", boxShadow: "0 24px 80px rgba(0,0,0,.45)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
@@ -849,6 +845,7 @@ function ClassroomRoom({
         ? "Connecting"
         : "Disconnected";
   const connTone = isConnected ? "" : isReconnecting ? s.warn : s.bad;
+  const localAudioQuality = String(localParticipant?.connectionQuality ?? "").toLowerCase();
 
   const activeTab: "chat" | "people" = panel === "people" ? "people" : "chat";
   const stageName = stageTrack ? displayName(stageTrack.participant) : "";
@@ -886,6 +883,7 @@ function ClassroomRoom({
         <span className={s.connPill}>
           <span className={`${s.connDot} ${connTone}`} /> {connLabel}
         </span>
+        {localAudioQuality && <span className={s.connPill} title="LiveKit connection quality">Network: {localAudioQuality}</span>}
         <>{role === "teacher" && (
           <button type="button" className={s.leaveTop} onClick={() => void handleEndLesson()} disabled={endingLesson}>
             {endingLesson ? "Ending…" : "■ End lesson"}
