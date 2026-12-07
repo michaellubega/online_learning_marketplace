@@ -528,3 +528,48 @@
 /* Android app download is shown in the web profile on mobile screens only. */
 .profile-app-download{display:none}
 @media(max-width:600px){.profile-app-download{display:flex;align-items:center;gap:14px;margin-top:18px;padding:18px;flex-wrap:wrap}.profile-app-download-icon{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:rgba(200,241,105,.15);color:#C8F169;font-size:25px;font-weight:800;flex:none}.profile-app-download-copy{flex:1;min-width:150px}.profile-app-download-copy strong{display:block;font-size:15px}.profile-app-download-copy p{margin:4px 0 0;color:var(--muted,#89919e);font-size:12px;line-height:1.45}.profile-app-download .button{width:100%;justify-content:center;margin-top:2px}}
+
+
+/* LiveLearn refresh — align the web experience with the native app */
+:root{--ink:#15251e;--muted:#66766d;--green:#176b52;--green-dark:#0d4937;--lime:#c8f169;--paper:#f4f7f2;--line:#e1e9e1;--white:#fff}
+body{background:linear-gradient(180deg,#f7faf6 0%,#f2f6f1 100%);color:var(--ink)}
+.site-header{height:74px;background:rgba(255,255,255,.94);border-bottom-color:#e4ece4;box-shadow:0 4px 24px rgba(18,55,37,.035)}
+.nav-wrap{width:min(1240px,calc(100% - 56px))}
+.brand{gap:11px}.brand-mark{width:36px;height:36px;border-radius:12px;background:linear-gradient(145deg,#176b52,#0d4937);box-shadow:0 5px 14px rgba(23,107,82,.2)}
+.nav-links{gap:25px;font-size:13px;color:#52675b}
+.nav-links a:not(.button):hover,.footer-links a:hover{color:#176b52}
+.button{min-height:48px;border-radius:12px;background:linear-gradient(135deg,#176b52,#0d4937);border-color:#176b52;box-shadow:0 7px 18px rgba(23,107,82,.12);transition:transform .18s,box-shadow .18s,filter .18s}
+.button:hover{background:linear-gradient(135deg,#0f5a43,#0a3f30);box-shadow:0 10px 24px rgba(23,107,82,.18)}
+.button-outline{background:#fff;color:#176b52;border-color:#cddbd0;box-shadow:none}
+.button-outline:hover{background:#f0f7f0;color:#0d4937}
+.hero-section{background:radial-gradient(ellipse at 82% 18%,rgba(200,241,105,.18),transparent 36%),linear-gradient(135deg,#eef5ec 0%,#e8f1e7 56%,#f4f7f2 100%)}
+.hero-inner{width:min(1240px,calc(100% - 56px));min-height:620px;gap:55px;padding:76px 0 82px}
+.hero-copy h1{font-size:clamp(48px,6.2vw,76px);letter-spacing:-4px;line-height:1.02}
+.hero-description{color:#607268;max-width:530px;font-size:16px;line-height:1.8}
+.eyebrow,.page-kicker{color:#176b52}
+.hero-art{height:450px}
+.art-window{border:1px solid rgba(255,255,255,.8);border-radius:24px;box-shadow:0 32px 90px rgba(20,65,43,.16)}
+.art-top{height:48px}.art-content{padding:32px}
+.float-card{border:1px solid #edf2eb;border-radius:14px;box-shadow:0 16px 42px rgba(27,65,46,.13)}
+.trust-strip{width:min(1240px,calc(100% - 56px));min-height:112px}
+.section-block{width:min(1240px,calc(100% - 56px));padding:92px 0 100px}
+.section-heading h2,.cta-section h2{letter-spacing:-2.2px}
+.benefit-grid{gap:18px}.benefit-card{border-radius:17px;border-color:#e5ece4;box-shadow:0 8px 26px rgba(24,62,40,.035);transition:transform .2s,box-shadow .2s}
+.benefit-card:hover,.subject-card:hover{transform:translateY(-3px);box-shadow:0 14px 32px rgba(24,62,40,.08)}
+.subject-card,.panel,.form-card{border-radius:16px;border-color:#e4ece4;box-shadow:0 8px 26px rgba(24,62,40,.035)}
+.category-chip,.subject-filter{border-radius:30px}
+.cta-section{background:linear-gradient(125deg,#0d4937,#176b52);border-radius:24px;margin:20px auto;max-width:1240px;padding:65px 58px}
+.site-footer{background:#fff;border-top-color:#e4ece4}
+.footer-inner{width:min(1240px,calc(100% - 56px))}
+.page-shell{width:min(1160px,calc(100% - 56px));padding:60px 0 90px}
+.auth-shell{width:min(1040px,calc(100% - 48px));margin:52px auto 76px;min-height:600px;border:1px solid #e3ebe2;border-radius:24px;box-shadow:0 22px 70px rgba(20,65,43,.09)}
+.auth-card{padding:56px 58px}
+.auth-card h1{font-size:38px;letter-spacing:-1.8px}
+.auth-form{gap:19px}
+.auth-form input{min-height:50px;border-radius:11px;background:#fbfdfb;border-color:#dfe8df;padding:14px 15px;font-size:14px}
+.auth-form input:focus{box-shadow:0 0 0 4px rgba(23,107,82,.09)}
+.auth-aside{background:radial-gradient(circle at 85% 20%,rgba(200,241,105,.22),transparent 30%),linear-gradient(150deg,#eaf3e7,#e1eddf);padding:54px}
+.aside-symbol{color:#176b52}
+.school-level-panel,.science-callout{border-radius:17px}
+@media(max-width:850px){.hero-inner{width:calc(100% - 40px);padding:60px 0}.section-block,.trust-strip,.footer-inner{width:calc(100% - 40px)}.cta-section{margin:18px 20px;padding:48px 32px}.auth-card{padding:42px 34px}}
+@media(max-width:600px){.site-header{height:66px}.nav-wrap{width:calc(100% - 28px)}.brand-mark{width:30px;height:30px}.hero-inner,.section-block,.trust-strip,.footer-inner,.page-shell{width:calc(100% - 32px)}.hero-inner{padding:45px 0}.hero-copy h1{font-size:44px;letter-spacing:-2.6px}.hero-art{height:310px}.section-block{padding:64px 0}.cta-section{margin:10px 12px;padding:40px 22px;border-radius:19px}.auth-shell{width:calc(100% - 22px);margin:18px auto 38px;border-radius:19px}.auth-card{padding:31px 22px}.auth-card h1{font-size:30px}.auth-aside{display:none}}
