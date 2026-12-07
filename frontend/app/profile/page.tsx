@@ -6,6 +6,8 @@ import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
 import { apiRequest, clearTokens, getAccessToken } from "@/lib/api";
 
+type SubscriptionAccess = { has_access: boolean; is_vip: boolean; subscription: { starts_on: string; ends_on: string; status: string } | null };
+
 type User = {
   email: string;
   phone_number: string;
@@ -21,6 +23,7 @@ export default function ProfilePage() {
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("Loading your profile…");
   const [saving, setSaving] = useState(false);
+  const [subscription, setSubscription] = useState<SubscriptionAccess | null>(null);
 
   useEffect(() => {
     if (!getAccessToken()) {
@@ -33,6 +36,9 @@ export default function ProfilePage() {
       setLastName(data.last_name || "");
       setPhone(data.phone_number || "");
       setMessage("");
+      apiRequest<SubscriptionAccess>("/payments/subscription/status/", {}, true)
+        .then(setSubscription)
+        .catch(() => setSubscription({ has_access: false, is_vip: false, subscription: null }));
     }).catch((error) => {
       clearTokens();
       setMessage(error.message || "Unable to load your profile. Please sign in again.");
@@ -80,6 +86,12 @@ export default function ProfilePage() {
         <div className="profile-summary-divider" />
         <div className="profile-summary-detail"><span>Account</span><strong>Active</strong></div>
         <div className="profile-summary-detail"><span>Role</span><strong>{user.role}</strong></div>
+        {user.role === "student" && <>
+          <div className="profile-summary-divider" />
+          <div className="profile-summary-detail"><span>Subscription</span><strong style={{ color: subscription?.has_access ? "#16A6E8" : "#D97706" }}>{subscription ? (subscription.has_access ? (subscription.is_vip ? "VIP access" : "Subscribed") : "Not subscribed") : "Checking…"}</strong></div>
+          {subscription?.subscription && <small>Valid {subscription.subscription.starts_on} – {subscription.subscription.ends_on}</small>}
+          {!subscription?.has_access && subscription && <Link className="button" href="/subscription" style={{ marginTop: 12 }}>View subscription options</Link>}
+        </>}
         <small>Your email and account role are managed securely and cannot be changed here.</small>
       </aside>
 
