@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import SubjectListView, LessonListCreateView, LessonJoinTokenView, PublicLessonListView, PublicLessonJoinView, PublicLessonHostView, PublicWaitingRoomRequestView, PublicWaitingRoomStatusView, PublicWaitingRoomQueueView, PublicWaitingRoomDecisionView, TeacherWaitingRoomQueueView, TeacherWaitingRoomDecisionView, TeacherMoveParticipantToWaitingRoomView, TeacherSpeakingPermissionView, TeacherScreenShareTokenView, LessonMessagesView, LessonHandRaiseView, TeacherParticipantModerationView, LessonLeaveView, TeacherEndLessonView
+from .views import SubjectListView, LessonListCreateView, LessonJoinTokenView, PublicLessonListView, PublicLessonJoinView, PublicLessonHostView, PublicWaitingRoomRequestView, PublicWaitingRoomStatusView, PublicWaitingRoomQueueView, PublicWaitingRoomDecisionView, TeacherWaitingRoomQueueView, TeacherWaitingRoomDecisionView, TeacherMoveParticipantToWaitingRoomView, TeacherSpeakingPermissionView, TeacherScreenShareTokenView, LessonMessagesView, LessonHandRaiseView, TeacherParticipantModerationView, LessonParticipantSubscriptionStatusView, LessonLeaveView, TeacherEndLessonView
 urlpatterns = [
     path("subjects/", SubjectListView.as_view(), name="subject-list"),
     path("lessons/", LessonListCreateView.as_view(), name="lesson-list-create"),
@@ -16,6 +16,7 @@ urlpatterns = [
     path("lessons/<uuid:lesson_id>/participants/waiting-room/", TeacherMoveParticipantToWaitingRoomView.as_view(), name="teacher-move-participant-to-waiting-room"),
     path("lessons/<uuid:lesson_id>/participants/speaking-permission/", TeacherSpeakingPermissionView.as_view(), name="teacher-speaking-permission"),
     path("lessons/<uuid:lesson_id>/participants/moderate/", TeacherParticipantModerationView.as_view(), name="teacher-participant-moderate"),
+    path("lessons/<uuid:lesson_id>/participant-subscriptions/", LessonParticipantSubscriptionStatusView.as_view(), name="lesson-participant-subscriptions"),
     path("lessons/<uuid:lesson_id>/screen-share-token/", TeacherScreenShareTokenView.as_view(), name="teacher-screen-share-token"),
     path("lessons/<uuid:lesson_id>/messages/", LessonMessagesView.as_view(), name="lesson-messages"),
     path("lessons/<uuid:lesson_id>/hand-raise/", LessonHandRaiseView.as_view(), name="lesson-hand-raise"),
