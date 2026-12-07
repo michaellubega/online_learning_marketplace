@@ -245,8 +245,7 @@ class ClassroomActivity:AppCompatActivity(){
   var hand by remember{mutableStateOf(false)}
   val raisedHands=remember{mutableStateListOf<String>()}
   var latestReaction by remember{mutableStateOf("")}
-  var reactionEmoji by remember{mutableStateOf("")}
-  var reactionSender by remember{mutableStateOf("")}
+  val reactionFeed = remember { mutableStateListOf<Pair<String, String>>() }
   var showReactionPicker by remember{mutableStateOf(false)}
   var showPeople by remember{mutableStateOf(false)}
   var showChat by remember{mutableStateOf(false)}
@@ -342,8 +341,8 @@ class ClassroomActivity:AppCompatActivity(){
      "livelearn-reaction"->{
       val who=packet.optString("name").ifBlank{"A participant"}
       latestReaction="$who reacted ${packet.optString("reaction")}"
-      reactionEmoji=packet.optString("reaction")
-      reactionSender=who
+      if (reactionFeed.size >= 6) reactionFeed.removeAt(0)
+      reactionFeed.add(who to packet.optString("reaction"))
       status=latestReaction
      }
      "livelearn-private-message"->{
@@ -414,7 +413,7 @@ class ClassroomActivity:AppCompatActivity(){
      Text("SCREEN SHARING",Modifier.align(Alignment.TopStart).padding(12.dp).background(CARD,RoundedCornerShape(7.dp)).padding(8.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
      TextButton(onClick={val next=!immersiveScreen;immersiveScreen=next;setImmersiveLandscape(next)},modifier=Modifier.align(Alignment.TopEnd).padding(8.dp).background(CARD,RoundedCornerShape(20.dp))){Text(if(immersiveScreen)"Exit full screen" else "Full screen",color=Color.White)}
     }
-    if(reactionEmoji.isNotBlank()) androidx.compose.animation.AnimatedVisibility(visible=true,modifier=Modifier.align(Alignment.Center),enter=androidx.compose.animation.fadeIn()+androidx.compose.animation.scaleIn(initialScale=.45f),exit=androidx.compose.animation.fadeOut()+androidx.compose.animation.slideOutVertically(targetOffsetY={-it/2})) { Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.background(Color(0xCC070A12),RoundedCornerShape(20.dp)).padding(horizontal=24.dp,vertical=14.dp)){Text(reactionEmoji,fontSize=78.sp);Text(reactionSender,color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)} }
+    if(reactionFeed.isNotEmpty()) Column(Modifier.align(Alignment.BottomStart).padding(start=12.dp,bottom=52.dp).widthIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){ reactionFeed.forEachIndexed{index,item-> Row(Modifier.fillMaxWidth().background(Color(0xDD070A12),RoundedCornerShape(24.dp)).padding(horizontal=11.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){Text(item.second,fontSize=25.sp);Text(item.first,color=Color.White,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.labelMedium,maxLines=1)} } }
     Text(status,Modifier.align(Alignment.BottomStart).padding(12.dp).background(CARD.copy(alpha=.94f),RoundedCornerShape(8.dp)).padding(horizontal=10.dp,vertical=7.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
    }
 
@@ -555,8 +554,8 @@ class ClassroomActivity:AppCompatActivity(){
           room.localParticipant.publishData(
            JSONObject().put("type","livelearn-reaction").put("reaction",emoji).put("name",room.localParticipant.name).toString().toByteArray()
           )
-          reactionEmoji=emoji
-          reactionSender="You"
+          if (reactionFeed.size >= 6) reactionFeed.removeAt(0)
+          reactionFeed.add("You" to emoji)
           status="Reaction sent"
          }.onFailure{status=it.message?: "Could not send reaction"}
          showReactionPicker=false
