@@ -244,6 +244,11 @@ class ClassroomActivity:AppCompatActivity(){
  @Composable private fun RoomUI(room:Room){
   val tracks by rememberTracks(listOf(Track.Source.CAMERA,Track.Source.SCREEN_SHARE))
   val people by rememberParticipants()
+  var subscribedIdentities by remember{mutableStateOf<Set<String>>(emptySet())}
+  LaunchedEffect(people.map{it.identity?.value.orEmpty()}) {
+   val identities=people.mapNotNull{it.identity?.value?.takeIf{value->value.isNotBlank()&&value.matches(Regex("[0-9a-fA-F-]{36}"))}}
+   subscribedIdentities=withContext(Dispatchers.IO){fetchSubscribedIdentities(identities)}
+  }
   // Keep the mic unpublished on join. When a user is allowed to speak, RoomOptions above
   // applies LiveKit voice processing: echo cancellation, noise suppression, AGC and high-pass filtering.
   val media=rememberLocalMedia()
@@ -466,7 +471,10 @@ class ClassroomActivity:AppCompatActivity(){
        }
        Row(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
         Column(Modifier.weight(1f)){
-         Text(displayName,color=Color.White,style=MaterialTheme.typography.labelSmall,maxLines=1)
+         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+          Text(displayName,color=Color.White,style=MaterialTheme.typography.labelSmall,maxLines=1)
+          if(subscribedIdentities.contains(identity))Text("✓",Modifier.size(15.dp).clip(CircleShape).background(Color(0xFF168FE5)),color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelSmall,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+         }
          val quality=person.connectionQuality.name.lowercase()
          val qualityColor=when(quality){"excellent","good"->Color(0xFF86EFAC);"poor","lost"->Color(0xFFFCA5A5);else->Color(0xFFCBD5E1)}
          Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){NetworkSignalBars(quality);Text(quality.replaceFirstChar{it.uppercase()},color=qualityColor,style=MaterialTheme.typography.labelSmall,maxLines=1)}
@@ -563,7 +571,10 @@ class ClassroomActivity:AppCompatActivity(){
       Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF151C2B)).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
        Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF38206E)),contentAlignment=Alignment.Center){Text(name.take(1).uppercase(),color=Color.White,fontWeight=FontWeight.Bold)}
        Column(Modifier.weight(1f)){
-        Text(name,color=Color.White,fontWeight=FontWeight.SemiBold)
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+         Text(name,color=Color.White,fontWeight=FontWeight.SemiBold)
+         if(subscribedIdentities.contains(identity))Text("✓",Modifier.size(17.dp).clip(CircleShape).background(Color(0xFF168FE5)),color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelSmall,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+        }
         Text(if(identity==room.localParticipant.identity?.value)"You" else "Participant",color=MUTED,style=MaterialTheme.typography.labelSmall)
         val quality=person.connectionQuality.name.lowercase()
         val qualityColor=when(quality){"excellent","good"->Color(0xFF86EFAC);"poor","lost"->Color(0xFFFCA5A5);else->Color(0xFFCBD5E1)}
@@ -694,6 +705,16 @@ class ClassroomActivity:AppCompatActivity(){
   val body=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()}
   c.disconnect()
   if(code !in 200..299)error(runCatching{JSONObject(body).optString("detail")}.getOrNull().orEmpty().ifBlank{"Could not end lesson ($code)"})
+ }
+ private fun fetchSubscribedIdentities(identities:List<String>):Set<String>{
+  if(identities.isEmpty())return emptySet()
+  val query=identities.distinct().joinToString("&"){"identity=$it"}
+  val c=apiUrl("classrooms/lessons/$lessonId/participant-subscriptions?$query").openConnection() as HttpURLConnection
+  c.requestMethod="GET";c.connectTimeout=10000;c.readTimeout=15000;c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Accept","application/json")
+  val code=c.responseCode;val body=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()};c.disconnect()
+  if(code !in 200..299)return emptySet()
+  val values=JSONObject(body).optJSONArray("subscribed_users")?:return emptySet()
+  return buildSet{for(i in 0 until values.length())add(values.optString(i))}
  }
  private fun grant(identity:String,allow:Boolean=true){
   val c=apiUrl("classrooms/lessons/$lessonId/participants/speaking-permission").openConnection() as HttpURLConnection
