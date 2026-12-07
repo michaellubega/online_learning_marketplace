@@ -767,12 +767,13 @@ function ClassroomRoom({
           ? "Speaking permission granted. The learner can unmute whenever ready."
           : "Speaking permission revoked."
       );
+      return true;
     } catch (error) {
       showNotice(
         error instanceof Error ? error.message : "Could not update speaking permission.",
         "error"
       );
-      throw error;
+      return false;
     }
   };
 
@@ -788,10 +789,10 @@ function ClassroomRoom({
     if (updatingEveryone || !speakableParticipants.length) return;
     const allow = !everyoneCanSpeak;
     setUpdatingEveryone(true);
-    const results = await Promise.allSettled(
+    const results = await Promise.all(
       speakableParticipants.map((participant) => setSpeaking(participant.identity, allow))
     );
-    const succeeded = results.filter((result) => result.status === "fulfilled").length;
+    const succeeded = results.filter(Boolean).length;
     const failed = results.length - succeeded;
     showNotice(
       failed
