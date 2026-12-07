@@ -254,6 +254,7 @@ function ClassroomRoom({
 
   const chatListRef = useRef<HTMLDivElement | null>(null);
   const lastMessageIdRef = useRef<string | null>(null);
+  const hasObservedMessageFeedRef = useRef(false);
   const panelRef = useRef<Panel>(null);
   const leavingRef = useRef(false);
   const hasMessagesRef = useRef(false);
@@ -388,11 +389,14 @@ function ClassroomRoom({
   }, [panel]);
 
   useEffect(() => {
+    if (!hasObservedMessageFeedRef.current) {
+      hasObservedMessageFeedRef.current = true;
+      if (messages.length) lastMessageIdRef.current = messages[messages.length - 1].id;
+      return;
+    }
     if (!messages.length) return;
     const newest = messages[messages.length - 1];
-    if (lastMessageIdRef.current === null) {
-      lastMessageIdRef.current = newest.id;
-    } else if (newest.id !== lastMessageIdRef.current) {
+    if (newest.id !== lastMessageIdRef.current) {
       lastMessageIdRef.current = newest.id;
       if (!newest.is_mine) {
         if (panelRef.current !== "chat") setUnread((value) => value + 1);
