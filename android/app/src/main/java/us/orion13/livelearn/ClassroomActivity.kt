@@ -245,7 +245,16 @@ class ClassroomActivity:AppCompatActivity(){
   var hand by remember{mutableStateOf(false)}
   val raisedHands=remember{mutableStateListOf<String>()}
   var latestReaction by remember{mutableStateOf("")}
-  val reactionFeed = remember { mutableStateListOf<Pair<String, String>>() }
+  val reactionFeed = remember { mutableStateListOf<Triple<String, String, Long>>() }
+  fun addReaction(name: String, emoji: String) {
+   val reactionId = System.nanoTime()
+   if (reactionFeed.size >= 6) reactionFeed.removeAt(0)
+   reactionFeed.add(Triple(name, emoji, reactionId))
+   lifecycleScope.launch {
+    delay(4000)
+    reactionFeed.removeAll { it.third == reactionId }
+   }
+  }
   var showReactionPicker by remember{mutableStateOf(false)}
   var showPeople by remember{mutableStateOf(false)}
   var showChat by remember{mutableStateOf(false)}
@@ -341,8 +350,7 @@ class ClassroomActivity:AppCompatActivity(){
      "livelearn-reaction"->{
       val who=packet.optString("name").ifBlank{"A participant"}
       latestReaction="$who reacted ${packet.optString("reaction")}"
-      if (reactionFeed.size >= 6) reactionFeed.removeAt(0)
-      reactionFeed.add(who to packet.optString("reaction"))
+      addReaction(who, packet.optString("reaction"))
       status=latestReaction
      }
      "livelearn-private-message"->{
@@ -554,8 +562,7 @@ class ClassroomActivity:AppCompatActivity(){
           room.localParticipant.publishData(
            JSONObject().put("type","livelearn-reaction").put("reaction",emoji).put("name",room.localParticipant.name).toString().toByteArray()
           )
-          if (reactionFeed.size >= 6) reactionFeed.removeAt(0)
-          reactionFeed.add("You" to emoji)
+          addReaction("You", emoji)
           status="Reaction sent"
          }.onFailure{status=it.message?: "Could not send reaction"}
          showReactionPicker=false
