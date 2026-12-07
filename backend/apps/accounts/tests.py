@@ -73,3 +73,20 @@ class AdminTeacherManagementTests(APITestCase):
         }, format="json")
         self.assertEqual(response.status_code, 400)
 
+    def test_admin_can_delete_student_account(self):
+        response = self.client.post("/api/v1/auth/admin/manage/", {
+            "action": "delete_account",
+            "user_id": str(self.student.id),
+        }, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["removed"])
+        self.assertFalse(User.objects.filter(pk=self.student.pk).exists())
+
+    def test_admin_cannot_delete_own_account(self):
+        response = self.client.post("/api/v1/auth/admin/manage/", {
+            "action": "delete_account",
+            "user_id": str(self.admin.id),
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(User.objects.filter(pk=self.admin.pk).exists())
+

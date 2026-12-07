@@ -21,7 +21,11 @@ import us.orion13.livelearn.ui.AuthMode
 import us.orion13.livelearn.ui.AuthScreen
 import us.orion13.livelearn.ui.BootScreen
 import us.orion13.livelearn.ui.LiveLearnTheme
+import us.orion13.livelearn.ui.PlansScreen
 import us.orion13.livelearn.ui.WelcomeScreen
+import us.orion13.livelearn.ui.hasEnded
+import us.orion13.livelearn.ui.isJoinable
+import us.orion13.livelearn.ui.prettyWhen
 import us.orion13.livelearn.ui.toObjectList
 import java.net.HttpURLConnection
 import java.net.URL
@@ -30,7 +34,7 @@ import java.time.Instant
 internal const val API = "https://learn.orion13.us/api/backend"
 private const val PREFS = "livelearn_session"
 
-private enum class Screen { Boot, Welcome, Login, Register, App }
+private enum class Screen { Boot, Welcome, Login, Register, App, Plans }
 
 class MainActivity : AppCompatActivity() {
     private var token = ""
@@ -42,6 +46,9 @@ class MainActivity : AppCompatActivity() {
     private var subjects by mutableStateOf(JSONArray())
     private var hasSubscriptionAccess by mutableStateOf(false)
     private var subscriptionStatusLoaded by mutableStateOf(false)
+    private var subscriptionPlans by mutableStateOf(JSONArray())
+    private var subscriptionInfo by mutableStateOf(JSONObject())
+    private var openPlansOnLaunch = false
     private var busy by mutableStateOf(false)
     private var creating by mutableStateOf(false)
     private var notice by mutableStateOf("")
@@ -53,6 +60,9 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         token = prefs.getString("access", "") ?: ""
         refresh = prefs.getString("refresh", "") ?: ""
+        // The classroom's "View plans" action reopens the app directly on the
+        // subscription screen instead of sending learners to a browser.
+        openPlansOnLaunch = intent?.getBooleanExtra("open_plans", false) == true
         setContent { LiveLearnTheme { Root() } }
         if (token.isBlank()) screen = Screen.Welcome else loadAccount()
     }
@@ -62,6 +72,23 @@ class MainActivity : AppCompatActivity() {
         if (screen == Screen.App) {
             refreshLessons()
             loadSubscriptionAccess()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (!intent.getBooleanExtra("open_plans", false)) return
+        // The subscribed classroom screen sends learners back here instead of
+        // opening an external browser.
+        if (token.isBlank()) {
+            openPlansOnLaunch = true
+            screen = Screen.Welcome
+        } else if (account.optString("id").isNotBlank()) {
+            screen = Screen.Plans
+        } else {
+            openPlansOnLaunch = true
+            loadAccount()
         }
     }
 
@@ -97,8 +124,17 @@ class MainActivity : AppCompatActivity() {
                 onCreateLesson = { subjectId, general, duration, isFree ->
                     createLesson(subjectId, general, duration, isFree)
                 },
+                onPlans = { open(Screen.Plans) },
                 onMessage = { toast(it) },
                 onAdmin = { toast("Administrator tools are being prepared for the native app.") }
+            )
+            Screen.Plans -> PlansScreen(
+                plans = subscriptionPlans,
+                status = subscriptionInfo,
+                hasAccess = hasSubscriptionAccess,
+                onBack = { open(Screen.App) },
+                onRefresh = { loadSubscriptionAccess() },
+                onMessage = { toast(it) }
             )
         }
     }
@@ -152,19 +188,27 @@ class MainActivity : AppCompatActivity() {
             call("GET", "/classrooms/lessons/", null, true, showError = false, onError = {
                 lessons = JSONArray()
                 tab = "Home"
-                screen = Screen.App
+                screen = landingScreen()
             }) { list ->
                 lessons = list.optJSONArray("results") ?: list.optJSONArray("lessons") ?: JSONArray()
                 tab = "Home"
-                screen = Screen.App
+                screen = landingScreen()
             }
         }
+    }
+
+    private fun landingScreen(): Screen {
+        val next = if (openPlansOnLaunch) Screen.Plans else Screen.App
+        openPlansOnLaunch = false
+        return next
     }
 
     private fun loadSubscriptionAccess() {
         subscriptionStatusLoaded = false
         call("GET", "/payments/subscription/status/", null, true, showError = false) { data ->
             hasSubscriptionAccess = data.optBoolean("has_access")
+            subscriptionInfo = data
+            subscriptionPlans = data.optJSONArray("plans") ?: JSONArray()
             subscriptionStatusLoaded = true
         }
     }
@@ -240,6 +284,25 @@ class MainActivity : AppCompatActivity() {
             selectedLesson.optBoolean("is_free") ||
             selectedLesson.optBoolean("is_general_meeting")
 
+        if (selectedLesson != null && !isAdmin) {
+            val now = System.currentTimeMillis()
+            if (selectedLesson.hasEnded(now)) {
+                toast("This lesson has ended. It is no longer available to join.")
+                return
+            }
+            // Teachers can open their own room at any time before it ends. Every
+            // learner is bound by the backend's 15-minute join window, except
+            // general meetings which are open until they close.
+            if (!isLessonOwner && !selectedLesson.isJoinable(now)) {
+                val whenLabel = prettyWhen(selectedLesson.optString("starts_at"))
+                toast(
+                    "This classroom opens 15 minutes before the lesson starts" +
+                        if (whenLabel.isNotBlank()) " ($whenLabel)." else "."
+                )
+                return
+            }
+        }
+
         // Keep lesson navigation simple: eligible users enter the native classroom.
         // Paid lessons are sent to subscription instructions before opening if access
         // is not active. The backend remains the final authority for every join.
@@ -252,14 +315,7 @@ class MainActivity : AppCompatActivity() {
                     "This lesson is part of the subscriber library. Ask the teacher to switch it to " +
                         "free, or view the plans to unlock every paid class."
                 )
-                .setPositiveButton("View plans") { _, _ ->
-                    startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            android.net.Uri.parse("https://learn.orion13.us/subscription")
-                        )
-                    )
-                }
+                .setPositiveButton("View plans") { _, _ -> open(Screen.Plans) }
                 .setNegativeButton("Close", null)
                 .show()
             return

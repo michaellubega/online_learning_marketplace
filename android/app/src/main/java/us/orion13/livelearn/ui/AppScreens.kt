@@ -90,6 +90,7 @@ fun AppScreen(
     onOpenLesson: (String) -> Unit,
     onSaveProfile: (String, String, String) -> Unit,
     onCreateLesson: (String?, Boolean, Int, Boolean) -> Unit,
+    onPlans: () -> Unit,
     onMessage: (String) -> Unit,
     onAdmin: () -> Unit
 ) {
@@ -182,7 +183,9 @@ fun AppScreen(
                     else -> ProfileScreen(
                         account = account,
                         saving = saving,
+                        hasSubscriptionAccess = hasSubscriptionAccess,
                         onSave = onSaveProfile,
+                        onPlans = onPlans,
                         onSignOut = onSignOut
                     )
                 }
@@ -1021,7 +1024,9 @@ private fun LiveEmptyState(onTimetable: () -> Unit) {
 private fun ProfileScreen(
     account: JSONObject,
     saving: Boolean,
+    hasSubscriptionAccess: Boolean,
     onSave: (String, String, String) -> Unit,
+    onPlans: () -> Unit,
     onSignOut: () -> Unit
 ) {
     val initialFirst = account.optString("first_name")
@@ -1104,6 +1109,7 @@ private fun ProfileScreen(
             }
         }
         item { AccountDetailsCard(account) }
+        item { ProfileSubscriptionCard(hasSubscriptionAccess, onPlans) }
         item {
             val shape = RoundedCornerShape(20.dp)
             Row(
@@ -1209,6 +1215,47 @@ private fun ProfileScreen(
                     )
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun ProfileSubscriptionCard(
+    hasSubscriptionAccess: Boolean,
+    onPlans: () -> Unit
+) {
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(SurfaceWhite)
+            .border(1.dp, Line, shape)
+            .padding(18.dp)
+    ) {
+        Eyebrow("SUBSCRIPTION")
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = if (hasSubscriptionAccess) "Your access is active" else "Unlock every paid lesson",
+            color = Ink,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+        Spacer(Modifier.height(5.dp))
+        Text(
+            text = if (hasSubscriptionAccess) {
+                "You can join every subscribers-only class while your plan is active."
+            } else {
+                "Free lessons and general meetings are always open. A plan adds every paid class."
+            },
+            color = Muted,
+            fontSize = 12.sp,
+            lineHeight = 18.sp
+        )
+        Spacer(Modifier.height(14.dp))
+        SecondaryButton(
+            text = if (hasSubscriptionAccess) "View plans" else "See subscription plans",
+            onClick = onPlans
         )
     }
 }

@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import BasePermission, IsAuthenticated
@@ -175,6 +176,39 @@ class AdminManagementView(APIView):
             user.is_active = bool(request.data.get("is_active"))
             user.save(update_fields=("is_active",))
             return Response({"detail": "Teacher account status updated.", "is_active": user.is_active})
+
+        if action == "delete_account":
+            if user.pk == request.user.pk:
+                return Response({"detail": "You cannot delete the account you are signed in with."}, status=400)
+            if user.email.strip().lower() == ADMIN_EMAIL:
+                return Response({"detail": "The primary platform administrator cannot be removed."}, status=400)
+            if user.role not in (User.Role.STUDENT, User.Role.LECTURER):
+                return Response({"detail": "Only learner and teacher accounts can be removed."}, status=400)
+            # Lessons use PROTECT, so a teacher who owns lessons cannot be hard
+            # deleted. Deactivate instead of leaving the account usable.
+            if user.role == User.Role.LECTURER and LiveLesson.objects.filter(teacher=user).exists():
+                user.is_active = False
+                user.save(update_fields=("is_active",))
+                return Response({
+                    "detail": "This teacher owns lessons, so the account was deactivated instead of removed.",
+                    "removed": False,
+                    "is_active": False,
+                })
+            email = user.email
+            try:
+                with transaction.atomic():
+                    user.delete()
+            except ProtectedError:
+                # Payments and other financial records use PROTECT for audit
+                # purposes. Keep those records but close the account.
+                user.is_active = False
+                user.save(update_fields=("is_active",))
+                return Response({
+                    "detail": "This account has payment history, so it was deactivated instead of removed.",
+                    "removed": False,
+                    "is_active": False,
+                })
+            return Response({"detail": "Account removed.", "removed": True, "email": email})
 
         if action == "promote_student_to_teacher":
             if user.role != User.Role.STUDENT:

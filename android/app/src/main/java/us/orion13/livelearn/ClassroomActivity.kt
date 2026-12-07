@@ -120,10 +120,30 @@ class ClassroomActivity:AppCompatActivity(){
    val reason=e.message.orEmpty()
    if(reason.startsWith("PAYMENT_REQUIRED:")){
     setContent{MaterialTheme(colorScheme=darkColorScheme(primary=ACCENT,background=BG,surface=CARD,onSurface=Color.White)){SubscriptionRequiredPrompt(onViewPlans={
-     startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://learn.orion13.us/subscription")))
+     startActivity(
+      Intent(this@ClassroomActivity,MainActivity::class.java)
+       .putExtra("open_plans",true)
+       .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+     )
+     finish()
     },onBack={finish()})}}
    }else{
-    setContent{MaterialTheme(colorScheme=darkColorScheme()){Column(Modifier.fillMaxSize().background(BG).padding(24.dp),verticalArrangement=Arrangement.Center){Text("Unable to join classroom",color=Color.White);Text(reason.ifBlank{"Connection failed"},color=MUTED);Button(onClick={finish()}){Text("Go back")}}}}
+    val detail=reason.removePrefix("PAYMENT_REQUIRED:").trim()
+    val heading=when{
+     detail.contains("ended",true)->"This lesson has ended"
+     detail.contains("join window",true)->"The classroom is not open yet"
+     detail.contains("waiting room",true)->"Waiting for the teacher"
+     detail.contains("subscription",true)||detail.contains("VIP",true)->"Subscription required"
+     else->"Unable to join classroom"
+    }
+    val body=when{
+     detail.contains("join window",true)->"This classroom opens 15 minutes before the lesson starts. Check the start time on the lesson card, then try again."
+     detail.contains("waiting room",true)->"$detail\n\nKeep this screen open and ask the teacher to admit you."
+     detail.contains("ended",true)->"The classroom link is no longer available. Check the Live tab for your next class."
+     detail.isBlank()->"Connection failed. Check your internet connection and try again."
+     else->detail
+    }
+    setContent{MaterialTheme(colorScheme=darkColorScheme()){Column(Modifier.fillMaxSize().background(BG).padding(24.dp),verticalArrangement=Arrangement.Center){Text(heading,color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge);Spacer(Modifier.height(10.dp));Text(body,color=MUTED);Spacer(Modifier.height(20.dp));Button(onClick={finish()}){Text("Go back")}}}}
    }
   }}
  }
@@ -134,7 +154,6 @@ class ClassroomActivity:AppCompatActivity(){
   if(code !in 200..299){
    val detail=runCatching{JSONObject(b).optString("detail")}.getOrNull().orEmpty()
    val subscriptionDenied = detail.contains("active subscription",true) || detail.contains("VIP entitlement",true) || detail.contains("subscription required",true) || detail.contains("paid lesson",true)
-   val nonAccessDenial = detail.contains("ended",true) || detail.contains("join window",true) || detail.contains("waiting room",true)
    if(code==403 && subscriptionDenied){
     error("PAYMENT_REQUIRED: $detail")
    }

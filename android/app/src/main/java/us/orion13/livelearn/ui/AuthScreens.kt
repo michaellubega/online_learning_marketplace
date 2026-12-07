@@ -34,17 +34,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,14 +109,6 @@ fun BootScreen() {
                 fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.5).sp
-            )
-            Spacer(Modifier.height(7.dp))
-            Text(
-                text = "LEARN  ·  CONNECT  ·  GROW",
-                color = Lime,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.2.sp
             )
             Spacer(Modifier.height(34.dp))
             CircularProgressIndicator(
@@ -234,6 +228,7 @@ fun AuthScreen(
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
+    var secureMode by rememberSaveable { mutableStateOf(true) }
     var localError by remember { mutableStateOf("") }
     val signingIn = mode == AuthMode.SignIn
 
@@ -289,23 +284,7 @@ fun AuthScreen(
                     .statusBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 6.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircleIconButton(
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White,
-                        background = Color.White.copy(alpha = 0.10f),
-                        onClick = onBack
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Back",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 BrandLockup(
                     markSize = 40.dp,
                     titleColor = Color.White,
@@ -476,21 +455,62 @@ fun AuthScreen(
                     }
                 }
 
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = if (signingIn) {
-                        "Secure sign-in. Your credentials are never stored on this device."
-                    } else {
-                        "By continuing you agree to LiveLearn's learning terms and privacy policy."
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp),
-                    color = MutedSoft,
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
-                    textAlign = TextAlign.Center
-                )
+                Spacer(Modifier.height(10.dp))
+                if (signingIn) {
+                    val switchShape = RoundedCornerShape(16.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(switchShape)
+                            .background(SurfaceWhite)
+                            .border(1.dp, Line, switchShape)
+                            .clickable(role = Role.Switch) { secureMode = !secureMode }
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = null,
+                            tint = if (secureMode) Emerald else Muted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = "Use end-to-end encryption",
+                                color = Ink,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (secureMode) "On" else "Off",
+                                color = Muted,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Switch(
+                            checked = secureMode,
+                            onCheckedChange = { secureMode = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = Emerald,
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = Color(0xFFB9C9BF)
+                            )
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "By continuing you agree to LiveLearn's learning terms and privacy policy.",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp),
+                        color = MutedSoft,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
                 Spacer(Modifier.height(28.dp))
             }
         }

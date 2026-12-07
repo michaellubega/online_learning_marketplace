@@ -117,6 +117,7 @@ class PreviewActivity : ComponentActivity() {
                     onOpenLesson = {},
                     onSaveProfile = { _, _, _ -> },
                     onCreateLesson = { _, _, _, _ -> },
+                    onPlans = {},
                     onMessage = {},
                     onAdmin = {}
                 )

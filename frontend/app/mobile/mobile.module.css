@@ -1,6 +1,8 @@
 /* LiveLearn mobile web — mirrors the native Android experience. */
 
-.shell {
+.shell,
+.welcome,
+.loading {
   --forest-deep: #06251b;
   --forest: #0b3d2e;
   --emerald: #176b52;
@@ -19,6 +21,9 @@
   --error-ink: #9b382a;
   --success-bg: #edf8ed;
   --success-ink: #28633b;
+}
+
+.shell {
   min-height: 100dvh;
   background: var(--paper);
   color: var(--ink);
@@ -29,7 +34,13 @@
 
 .shell *,
 .shell *::before,
-.shell *::after {
+.shell *::after,
+.welcome *,
+.welcome *::before,
+.welcome *::after,
+.loading *,
+.loading *::before,
+.loading *::after {
   box-sizing: border-box;
 }
 
@@ -93,9 +104,13 @@
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: linear-gradient(180deg, #06251b 0%, #0b3d2e 58%, #0e4a37 100%);
   color: #fff;
+  font-family: "DM Sans", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   padding-top: calc(22px + env(safe-area-inset-top));
 }
 
@@ -183,6 +198,7 @@
   z-index: 1;
   display: grid;
   gap: 9px;
+  flex: none;
   padding: 20px 24px calc(20px + env(safe-area-inset-bottom));
   border-radius: 30px 30px 0 0;
   background: var(--paper);
