@@ -259,10 +259,13 @@ class ClassroomActivity:AppCompatActivity(){
   val chatMessages=remember{mutableStateListOf<String>()}
   var status by remember{mutableStateOf("Connected")}
   var networkQuality by remember{mutableStateOf(room.localParticipant.connectionQuality.name.lowercase())}
+  val screen=tracks.firstOrNull{it.source==Track.Source.SCREEN_SHARE}
+  var screenShareMessage by remember{mutableStateOf<Pair<String,String>?>(null)}
+  var lastSeenMessageId by remember{mutableStateOf<String?>(null)}
 
   // Classroom chat is stored by the backend, not only broadcast as a LiveKit packet.
-  LaunchedEffect(showChat, lessonId){
-   while(showChat){
+  LaunchedEffect(lessonId){
+   while(true){
     try{
      val result=withContext(Dispatchers.IO){
       val c=apiUrl("classrooms/lessons/$lessonId/messages").openConnection() as HttpURLConnection
@@ -280,6 +283,17 @@ class ClassroomActivity:AppCompatActivity(){
       }finally{c.disconnect()}
      }
      val items=result.optJSONArray("messages")?:org.json.JSONArray()
+     if(items.length()>0){
+      val newest=items.optJSONObject(items.length()-1)
+      val newestId=newest?.optString("id").orEmpty()
+      if(lastSeenMessageId==null){lastSeenMessageId=newestId}
+      else if(newestId.isNotBlank()&&newestId!=lastSeenMessageId){
+       lastSeenMessageId=newestId
+       if(newest?.optBoolean("is_mine")!=true&&screen!=null){
+        screenShareMessage=(newest?.optString("sender_name").orEmpty().ifBlank{"A participant"}) to newest?.optString("text").orEmpty()
+       }
+      }
+     }
      chatMessages.clear()
      for(index in 0 until items.length()){
       val item=items.optJSONObject(index)?:continue
@@ -294,6 +308,7 @@ class ClassroomActivity:AppCompatActivity(){
     delay(3000)
    }
   }
+  LaunchedEffect(screenShareMessage){if(screenShareMessage!=null){delay(6000);screenShareMessage=null}}
   var ending by remember{mutableStateOf(false)}
   val isTeacher=role=="teacher"
 
@@ -340,7 +355,6 @@ class ClassroomActivity:AppCompatActivity(){
   }
   LaunchedEffect(isTeacher){if(!isTeacher)runCatching{media.setCameraEnabled(false)}}
 
-  val screen=tracks.firstOrNull{it.source==Track.Source.SCREEN_SHARE}
   val self=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity==room.localParticipant.identity}
   val teacherVideo=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity!=room.localParticipant.identity}
   val mainTrack=screen?:if(isTeacher)self?:teacherVideo else teacherVideo?:self
@@ -386,6 +400,13 @@ class ClassroomActivity:AppCompatActivity(){
      Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).size(112.dp,142.dp).clip(RoundedCornerShape(14.dp)).background(CARD)){
       VideoTrackView(trackReference=self,modifier=Modifier.fillMaxSize(),room=room)
       Text("You",Modifier.align(Alignment.BottomStart).padding(7.dp).background(Color(0xCC080A12),RoundedCornerShape(6.dp)).padding(horizontal=7.dp,vertical=4.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
+     }
+    }
+    if(screenShareMessage!=null){
+     Column(Modifier.align(Alignment.TopCenter).padding(top=54.dp,horizontal=12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xF20F172A)).padding(horizontal=15.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+      Text("NEW CLASS MESSAGE",color=LIME,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.labelSmall)
+      Text(screenShareMessage!!.first,color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium,maxLines=1)
+      Text(screenShareMessage!!.second,color=Color.White,style=MaterialTheme.typography.bodyMedium,maxLines=3)
      }
     }
     if(screen!=null){
