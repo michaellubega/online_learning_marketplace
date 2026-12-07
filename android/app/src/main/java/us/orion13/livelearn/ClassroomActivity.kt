@@ -267,7 +267,10 @@ class ClassroomActivity:AppCompatActivity(){
   val chatMessages=remember{mutableStateListOf<String>()}
   var status by remember{mutableStateOf("Connected")}
   var networkQuality by remember{mutableStateOf(room.localParticipant.connectionQuality.name.lowercase())}
-  val screen=tracks.firstOrNull{it.source==Track.Source.SCREEN_SHARE}
+  // Do not render this device's own screen-capture track. Showing it inside the
+  // classroom that is being captured creates an infinite video feedback loop.
+  // Other participants still receive and render the teacher's remote screen track.
+  val screen=tracks.firstOrNull{it.source==Track.Source.SCREEN_SHARE&&it.participant.identity!=room.localParticipant.identity}
   var screenShareMessage by remember{mutableStateOf<Pair<String,String>?>(null)}
   var lastSeenMessageId by remember{mutableStateOf<String?>(null)}
   var hasLoadedMessages by remember{mutableStateOf(false)}
@@ -327,13 +330,18 @@ class ClassroomActivity:AppCompatActivity(){
     if(e is RoomEvent.DataReceived)runCatching{
     val packet=JSONObject(e.data.toString(Charsets.UTF_8))
     when(packet.optString("type")){
-     "sciencehub-speaking-permission"->if(packet.optString("identity")==room.localParticipant.identity?.value){
-      invited=packet.optBoolean("allow");speakingAllowed=invited
-      status=if(invited)"Teacher invited you to participate" else "Speaking turn ended"
-      if(!invited){
-       runCatching{media.setMicrophoneEnabled(false)}
-       runCatching{media.setScreenShareEnabled(false)}
-       mic=false;sharing=false
+     "speaking_permission","sciencehub-speaking-permission"->{
+      // The server sends a targeted speaking_permission packet. The identity
+      // check is only needed for older classroom clients' broadcast packet.
+      val targeted=packet.optString("type")=="speaking_permission"
+      if(targeted||packet.optString("identity")==room.localParticipant.identity?.value){
+       invited=packet.optBoolean("allow");speakingAllowed=invited
+       status=if(invited)"Teacher invited you to participate" else "Speaking turn ended"
+       if(!invited){
+        runCatching{media.setMicrophoneEnabled(false)}
+        runCatching{media.setScreenShareEnabled(false)}
+        mic=false;sharing=false
+       }
       }
      }
      "livelearn-hand-raise"->if(isTeacher&&packet.optBoolean("raised")){
@@ -417,9 +425,11 @@ class ClassroomActivity:AppCompatActivity(){
       Text(screenShareMessage!!.second,color=Color.White,style=MaterialTheme.typography.bodyMedium,maxLines=3)
      }
     }
-    if(screen!=null){
+    if(screen!=null||sharing){
      Text("SCREEN SHARING",Modifier.align(Alignment.TopStart).padding(12.dp).background(CARD,RoundedCornerShape(7.dp)).padding(8.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
-     TextButton(onClick={val next=!immersiveScreen;immersiveScreen=next;setImmersiveLandscape(next)},modifier=Modifier.align(Alignment.TopEnd).padding(8.dp).background(CARD,RoundedCornerShape(20.dp))){Text(if(immersiveScreen)"Exit full screen" else "Full screen",color=Color.White)}
+     // Only viewers can expand the incoming screen track. The host must not
+     // display their own captured screen back inside the captured screen.
+     if(screen!=null)TextButton(onClick={val next=!immersiveScreen;immersiveScreen=next;setImmersiveLandscape(next)},modifier=Modifier.align(Alignment.TopEnd).padding(8.dp).background(CARD,RoundedCornerShape(20.dp))){Text(if(immersiveScreen)"Exit full screen" else "Full screen",color=Color.White)}
     }
     if(reactionFeed.isNotEmpty()) Column(Modifier.align(Alignment.BottomStart).padding(start=12.dp,bottom=52.dp).widthIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){ reactionFeed.forEachIndexed{index,item-> Row(Modifier.fillMaxWidth().background(Color(0xDD070A12),RoundedCornerShape(24.dp)).padding(horizontal=11.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){Text(item.second,fontSize=25.sp);Text(item.first,color=Color.White,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.labelMedium,maxLines=1)} } }
     Text(status,Modifier.align(Alignment.BottomStart).padding(12.dp).background(CARD.copy(alpha=.94f),RoundedCornerShape(8.dp)).padding(horizontal=10.dp,vertical=7.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
@@ -541,7 +551,7 @@ class ClassroomActivity:AppCompatActivity(){
        }
        if(raised)Text("✋ Hand",color=Color(0xFFC8F169),style=MaterialTheme.typography.labelSmall)
        if(isTeacher&&identity.isNotBlank()&&identity!=room.localParticipant.identity?.value){
-        TextButton(onClick={lifecycleScope.launch(Dispatchers.IO){try{grant(identity);withContext(Dispatchers.Main){room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",identity).put("allow",true).toString().toByteArray());status="Invitation sent"}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?: "Could not invite participant"}}}}){Text("Invite",color=Color(0xFFC8F169))}
+        TextButton(onClick={lifecycleScope.launch(Dispatchers.IO){try{grant(identity);withContext(Dispatchers.Main){status="Invitation sent"}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?: "Could not invite participant"}}}}){Text("Invite",color=Color(0xFFC8F169))}
        }
       }
      }
