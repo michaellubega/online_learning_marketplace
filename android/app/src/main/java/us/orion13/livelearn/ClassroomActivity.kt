@@ -60,7 +60,6 @@ private val LIME=Color(0xFFC8F169)
 @OptIn(io.livekit.android.annotations.Beta::class)
 class ClassroomActivity:AppCompatActivity(){
  private var lessonId=""
- private var isPaidLesson=false
  private var access=""
  private var refresh=""
  private var server=""
@@ -84,7 +83,7 @@ class ClassroomActivity:AppCompatActivity(){
  }
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
-  lessonId=intent.getStringExtra("lesson_id").orEmpty();isPaidLesson=intent.getBooleanExtra("is_paid_lesson",false);access=intent.getStringExtra("access_token").orEmpty();refresh=intent.getStringExtra("refresh_token").orEmpty()
+  lessonId=intent.getStringExtra("lesson_id").orEmpty();access=intent.getStringExtra("access_token").orEmpty();refresh=intent.getStringExtra("refresh_token").orEmpty()
   window.statusBarColor=android.graphics.Color.rgb(8,18,14);window.navigationBarColor=android.graphics.Color.rgb(8,18,14)
   androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).let{it.isAppearanceLightStatusBars=false;it.isAppearanceLightNavigationBars=false}
   window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -113,7 +112,7 @@ class ClassroomActivity:AppCompatActivity(){
    val detail=runCatching{JSONObject(b).optString("detail")}.getOrNull().orEmpty()
    val subscriptionDenied = detail.contains("active subscription",true) || detail.contains("VIP entitlement",true) || detail.contains("subscription required",true) || detail.contains("paid lesson",true)
    val nonAccessDenial = detail.contains("ended",true) || detail.contains("join window",true) || detail.contains("waiting room",true)
-   if(code==403 && (subscriptionDenied || (isPaidLesson && !nonAccessDenial))){
+   if(code==403 && subscriptionDenied){
     error("PAYMENT_REQUIRED: $detail")
    }
    error(detail.ifBlank{"Join failed ($code)"})
