@@ -245,6 +245,7 @@ function ClassroomRoom({
   const [unread, setUnread] = useState(0);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [showMicTest, setShowMicTest] = useState(false);
+  const [showReactionPicker, setShowReactionPicker] = useState(false);
   const [inviteVisible, setInviteVisible] = useState(false);
   const [participation, setParticipation] = useState<"viewer" | "participating">("viewer");
   const [, setPermissionTick] = useState(0);
@@ -465,7 +466,7 @@ function ClassroomRoom({
     const handler = (payload: Uint8Array) => {
       try {
         const text = new TextDecoder().decode(payload);
-        const signal = JSON.parse(text) as { type?: string; action?: string; allow?: boolean; enabled?: boolean };
+        const signal = JSON.parse(text) as { type?: string; action?: string; allow?: boolean; enabled?: boolean; reaction?: string; name?: string };
         if (signal.type === "classroom_message") {
           void loadMessages();
         } else if (signal.type === "classroom_conversations" && typeof signal.enabled === "boolean") {
@@ -481,6 +482,8 @@ function ClassroomRoom({
           } else {
             showNotice("Your speaking permission was revoked by the teacher.", "warn");
           }
+        } else if (signal.type === "livelearn-reaction" && typeof signal.reaction === "string") {
+          showNotice(`${typeof signal.name === "string" && signal.name ? signal.name : "A participant"} reacted ${signal.reaction}`);
         } else if (signal.type === "media_control") {
           if (signal.action === "mute_audio") {
             void localParticipant?.setMicrophoneEnabled(false).catch(() => undefined);
@@ -638,6 +641,22 @@ function ClassroomRoom({
       showNotice(error instanceof Error ? error.message : "Could not update classroom conversations.", "error");
     } finally {
       setUpdatingConversations(false);
+    }
+  };
+
+  const sendReaction = async (reaction: string) => {
+    try {
+      await localParticipant.publishData(
+        new TextEncoder().encode(JSON.stringify({
+          type: "livelearn-reaction",
+          reaction,
+          name: localParticipant.name || localParticipant.identity,
+        }))
+      );
+      setShowReactionPicker(false);
+      showNotice(`You reacted ${reaction}`);
+    } catch {
+      showNotice("Could not send your reaction. Please try again.", "error");
     }
   };
 
@@ -1351,6 +1370,23 @@ function ClassroomRoom({
       </div>
 
       <div className={s.controls}>
+        <button
+          type="button"
+          className={`${s.control} ${showReactionPicker ? s.controlActive : ""}`}
+          onClick={() => setShowReactionPicker((visible) => !visible)}
+          aria-expanded={showReactionPicker}
+          title="Send a classroom reaction"
+        >
+          <span className={s.controlIcon} aria-hidden="true">☺</span>
+          React
+        </button>
+        {showReactionPicker && (
+          <div role="group" aria-label="Choose a reaction" style={{ display: "flex", alignItems: "center", gap: 6, padding: 8, borderRadius: 14, background: "#172033", border: "1px solid rgba(148,163,184,.25)" }}>
+            {["👍", "👏", "❤️", "🎉"].map((emoji) => (
+              <button key={emoji} type="button" onClick={() => void sendReaction(emoji)} aria-label={`Send ${emoji} reaction`} style={{ border: 0, borderRadius: 10, padding: "8px 10px", background: "#263244", color: "white", fontSize: 22, cursor: "pointer" }}>{emoji}</button>
+            ))}
+          </div>
+        )}
         {role === "teacher" && (
           <button
             type="button"
