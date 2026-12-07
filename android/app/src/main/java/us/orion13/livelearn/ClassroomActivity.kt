@@ -693,12 +693,12 @@ class ClassroomActivity:AppCompatActivity(){
   c.disconnect()
   if(code !in 200..299)error(runCatching{JSONObject(body).optString("detail")}.getOrNull().orEmpty().ifBlank{"Could not end lesson ($code)"})
  }
- private fun grant(identity:String){
+ private fun grant(identity:String,allow:Boolean=true){
   val c=apiUrl("classrooms/lessons/$lessonId/participants/speaking-permission").openConnection() as HttpURLConnection
   c.requestMethod="POST";c.connectTimeout=10000;c.readTimeout=15000;c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Content-Type","application/json");c.doOutput=true
-  c.outputStream.use{it.write(JSONObject().put("participant_identity",identity).put("allow",true).toString().toByteArray())}
+  c.outputStream.use{it.write(JSONObject().put("participant_identity",identity).put("allow",allow).toString().toByteArray())}
   val code=c.responseCode;val b=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()};c.disconnect()
-  if(code !in 200..299)error(JSONObject(b).optString("detail").ifBlank{"Could not invite participant"})
+  if(code !in 200..299)error(JSONObject(b).optString("detail").ifBlank{if(allow)"Could not invite participant" else "Could not revoke speaking permission"})
  }
 }
 
