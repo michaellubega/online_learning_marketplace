@@ -193,6 +193,26 @@ function formatTime(value: string) {
 export default function LiveClassroom(props: LiveClassroomProps) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const syncVisibleViewport = () => {
+      const height = viewport?.height ?? window.innerHeight;
+      const offsetTop = viewport?.offsetTop ?? 0;
+      document.documentElement.style.setProperty("--ll-visual-height", `${height}px`);
+      document.documentElement.style.setProperty("--ll-visual-offset-top", `${offsetTop}px`);
+    };
+    syncVisibleViewport();
+    viewport?.addEventListener("resize", syncVisibleViewport);
+    viewport?.addEventListener("scroll", syncVisibleViewport);
+    window.addEventListener("resize", syncVisibleViewport);
+    return () => {
+      viewport?.removeEventListener("resize", syncVisibleViewport);
+      viewport?.removeEventListener("scroll", syncVisibleViewport);
+      window.removeEventListener("resize", syncVisibleViewport);
+      document.documentElement.style.removeProperty("--ll-visual-height");
+      document.documentElement.style.removeProperty("--ll-visual-offset-top");
+    };
+  }, []);
   if (!mounted) return <div className={s.loading}>Preparing your classroom…</div>;
   return (
     <LiveKitRoom
@@ -1594,7 +1614,12 @@ function ClassroomRoom({
           title="Chat"
           aria-label="Chat"
         >
-          <span className={s.controlIcon}>💬</span>
+          <span className={s.controlIcon} aria-hidden="true">
+            <svg className={s.mediaIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-9.5A7.5 7.5 0 0 1 10.5 4h2A7.5 7.5 0 0 1 20 11.5Z" />
+              <path d="M8 11h8M8 14.5h5" />
+            </svg>
+          </span>
           Chat
           {unread > 0 && <span className={s.badgeDot}>{unread > 9 ? "9+" : unread}</span>}
         </button>
