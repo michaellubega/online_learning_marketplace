@@ -264,7 +264,7 @@ class ClassroomActivity:AppCompatActivity(){
   var lastSeenMessageId by remember{mutableStateOf<String?>(null)}
 
   // Classroom chat is stored by the backend, not only broadcast as a LiveKit packet.
-  LaunchedEffect(lessonId){
+  LaunchedEffect(lessonId,screen){
    while(true){
     try{
      val result=withContext(Dispatchers.IO){
