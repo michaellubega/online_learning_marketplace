@@ -419,7 +419,7 @@ class ClassroomActivity:AppCompatActivity(){
      }
     }
     if(screenShareMessage!=null){
-     Column(Modifier.align(Alignment.TopCenter).padding(top=54.dp,horizontal=12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xF20F172A)).padding(horizontal=15.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+     Column(Modifier.align(Alignment.TopCenter).padding(top=54.dp,start=12.dp,end=12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xF20F172A)).padding(horizontal=15.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
       Text("NEW CLASS MESSAGE",color=LIME,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.labelSmall)
       Text(screenShareMessage!!.first,color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium,maxLines=1)
       Text(screenShareMessage!!.second,color=Color.White,style=MaterialTheme.typography.bodyMedium,maxLines=3)
