@@ -247,7 +247,10 @@ class ClassroomActivity:AppCompatActivity(){
   var subscribedIdentities by remember{mutableStateOf<Set<String>>(emptySet())}
   LaunchedEffect(people.map{it.identity?.value.orEmpty()}) {
    val identities=people.mapNotNull{it.identity?.value?.takeIf{value->value.isNotBlank()&&value.matches(Regex("[0-9a-fA-F-]{36}"))}}
-   subscribedIdentities=withContext(Dispatchers.IO){fetchSubscribedIdentities(identities)}
+   while(true){
+    subscribedIdentities=withContext(Dispatchers.IO){fetchSubscribedIdentities(identities)}
+    delay(30000)
+   }
   }
   // Keep the mic unpublished on join. When a user is allowed to speak, RoomOptions above
   // applies LiveKit voice processing: echo cancellation, noise suppression, AGC and high-pass filtering.
