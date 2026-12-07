@@ -529,32 +529,6 @@ class ClassroomActivity:AppCompatActivity(){
     confirmButton={TextButton(onClick={showReactionPicker=false}){Text("Close")}}
    )
   }
-  if(latestReaction=="Choose a reaction"){
-   AlertDialog(
-    onDismissRequest={latestReaction=""},
-    title={Text("Send a reaction")},
-    text={
-     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-      listOf("👏","👍","❤️","😂","🎉").forEach{emoji->
-       TextButton(onClick={
-        lifecycleScope.launch{
-         runCatching{
-          room.localParticipant.publishData(
-           JSONObject().put("type","livelearn-reaction").put("reaction",emoji).put("name",room.localParticipant.name).toString().toByteArray()
-          )
-          status="Reaction sent"
-         }
-         latestReaction=""
-        }
-       }){
-        Text(emoji,style=MaterialTheme.typography.headlineMedium)
-       }
-      }
-     }
-    },
-    confirmButton={TextButton(onClick={latestReaction=""}){Text("Close")}}
-   )
-  }
   if(showChat)Dialog(onDismissRequest={showChat=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
    Column(Modifier.fillMaxSize().background(Color(0xFF0C101B)).imePadding().padding(horizontal=16.dp,vertical=12.dp)){
     Row(Modifier.fillMaxWidth().padding(bottom=12.dp),verticalAlignment=Alignment.CenterVertically){
