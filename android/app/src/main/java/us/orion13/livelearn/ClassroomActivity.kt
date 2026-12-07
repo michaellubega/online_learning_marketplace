@@ -58,7 +58,9 @@ import io.livekit.android.compose.state.rememberParticipants
 import io.livekit.android.compose.state.rememberTracks
 import io.livekit.android.compose.ui.VideoTrackView
 import io.livekit.android.events.RoomEvent
+import io.livekit.android.RoomOptions
 import io.livekit.android.room.Room
+import io.livekit.android.room.track.LocalAudioTrackOptions
 import io.livekit.android.room.track.Track
 import io.livekit.android.room.track.screencapture.ScreenCaptureParams
 import kotlinx.coroutines.Dispatchers
@@ -115,7 +117,7 @@ class ClassroomActivity:AppCompatActivity(){
    server=d.optString("server_url");token=d.optString("token");role=d.optString("role","student")
    title=d.optJSONObject("lesson")?.optString("title").orEmpty().ifBlank{"Live classroom"}
    check(server.isNotBlank()&&token.isNotBlank()){"Missing video credentials"}
-   setContent{MaterialTheme(colorScheme=darkColorScheme(primary=ACCENT,background=BG,surface=CARD,onSurface=Color.White)){RoomScope(url=server.trim(),token=token.trim(),audio=false,video=false,connect=true,onConnected={Toast.makeText(this@ClassroomActivity,"Connected to live classroom",Toast.LENGTH_SHORT).show()},onError={_,error->runOnUiThread{Toast.makeText(this@ClassroomActivity,"LiveKit connection failed: ${error?.message ?: "Check your internet connection"}",Toast.LENGTH_LONG).show()}}){room->RoomUI(room)}}}
+   setContent{MaterialTheme(colorScheme=darkColorScheme(primary=ACCENT,background=BG,surface=CARD,onSurface=Color.White)){RoomScope(url=server.trim(),token=token.trim(),audio=false,video=false,connect=true,roomOptions=RoomOptions(adaptiveStream=true,dynacast=true,audioTrackCaptureDefaults=LocalAudioTrackOptions(noiseSuppression=true,echoCancellation=true,autoGainControl=true,highPassFilter=true,typingNoiseDetection=true)),onConnected={Toast.makeText(this@ClassroomActivity,"Connected to live classroom",Toast.LENGTH_SHORT).show()},onError={_,error->runOnUiThread{Toast.makeText(this@ClassroomActivity,"LiveKit connection failed: ${error?.message ?: "Check your internet connection"}",Toast.LENGTH_LONG).show()}}){room->RoomUI(room)}}}
   }catch(e:Exception){
    val reason=e.message.orEmpty()
    if(reason.startsWith("PAYMENT_REQUIRED:")){
@@ -220,6 +222,8 @@ class ClassroomActivity:AppCompatActivity(){
  @Composable private fun RoomUI(room:Room){
   val tracks by rememberTracks(listOf(Track.Source.CAMERA,Track.Source.SCREEN_SHARE))
   val people by rememberParticipants()
+  // Keep the mic unpublished on join. When a user is allowed to speak, RoomOptions above
+  // applies LiveKit voice processing: echo cancellation, noise suppression, AGC and high-pass filtering.
   val media=rememberLocalMedia()
   var mic by remember{mutableStateOf(false)}
   var cam by remember{mutableStateOf(false)}
