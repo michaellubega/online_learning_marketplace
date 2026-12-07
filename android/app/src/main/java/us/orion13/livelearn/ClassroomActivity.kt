@@ -254,6 +254,7 @@ class ClassroomActivity:AppCompatActivity(){
   var speakingAllowed by remember{mutableStateOf(false)}
   var hand by remember{mutableStateOf(false)}
   val raisedHands=remember{mutableStateListOf<String>()}
+  val speakingParticipants=remember{mutableStateListOf<String>()}
   var latestReaction by remember{mutableStateOf("")}
   val reactionFeed = remember { mutableStateListOf<Triple<String, String, Long>>() }
   fun addReaction(name: String, emoji: String) {
@@ -346,7 +347,7 @@ class ClassroomActivity:AppCompatActivity(){
       val targeted=packet.optString("type")=="speaking_permission"
       if(targeted||packet.optString("identity")==room.localParticipant.identity?.value){
        invited=packet.optBoolean("allow");speakingAllowed=invited
-       status=if(invited)"Teacher invited you to participate" else "Speaking turn ended"
+       status=if(invited)"You can speak now. Unmute your microphone when ready." else "The teacher has disabled your speaking permission."
        if(!invited){
         runCatching{media.setMicrophoneEnabled(false)}
         stopMicrophoneForegroundService()
@@ -479,9 +480,9 @@ class ClassroomActivity:AppCompatActivity(){
      }
     }
 
-    if(!isTeacher&&invited)Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp).background(Color(0xFF14382B),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
-     Text("Teacher invited you to participate",Modifier.weight(1f),color=Color.White)
-     Button(onClick={askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{startMicrophoneForegroundService();delay(300);media.setMicrophoneEnabled(true);mic=true;status="You are invited to participate. Your microphone will stay connected while you use other apps."}catch(e:Exception){stopMicrophoneForegroundService();status=e.message?: "Microphone error"}}}}){Text("Accept")}
+    if(!isTeacher&&invited)Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp).background(Color(0xFF14382B),RoundedCornerShape(10.dp)).padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     Icon(Icons.Filled.Mic,contentDescription=null,tint=Color(0xFFC8F169),modifier=Modifier.size(18.dp))
+     Text("You can speak now. Tap the microphone to unmute when you're ready.",Modifier.weight(1f),color=Color.White,style=MaterialTheme.typography.bodySmall)
     }
 
     Row(
@@ -543,6 +544,15 @@ class ClassroomActivity:AppCompatActivity(){
      Button(onClick={showPeople=true},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=ACCENT)){Text("People")}
      OutlinedButton(onClick={showPeople=false;showChat=true},modifier=Modifier.weight(1f)){Text("Chat",color=Color.White)}
     }
+    if(isTeacher)Button(onClick={lifecycleScope.launch {
+     var granted=0
+     var failed=0
+     people.filter{it.identity?.value.orEmpty().isNotBlank()&&it.identity!=room.localParticipant.identity}.forEach{person->
+      val identity=person.identity?.value.orEmpty()
+      try{withContext(Dispatchers.IO){grant(identity,true)};if(!speakingParticipants.contains(identity))speakingParticipants.add(identity);granted++}catch(e:Exception){failed++}
+     }
+     status=if(failed==0)"Speaking enabled for $granted participant(s)" else "Allowed $granted participant(s); $failed failed"
+    }},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=ACCENT),enabled=people.any{it.identity?.value.orEmpty().isNotBlank()&&it.identity!=room.localParticipant.identity}){Text("Allow everyone to speak")}
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
      people.forEach{person->
       val identity=person.identity?.value.orEmpty()
@@ -562,7 +572,8 @@ class ClassroomActivity:AppCompatActivity(){
        }
        if(raised)Text("✋ Hand",color=Color(0xFFC8F169),style=MaterialTheme.typography.labelSmall)
        if(isTeacher&&identity.isNotBlank()&&identity!=room.localParticipant.identity?.value){
-        TextButton(onClick={lifecycleScope.launch(Dispatchers.IO){try{grant(identity);withContext(Dispatchers.Main){status="Invitation sent"}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?: "Could not invite participant"}}}}){Text("Invite",color=Color(0xFFC8F169))}
+        val canSpeak=speakingParticipants.contains(identity)
+        TextButton(onClick={lifecycleScope.launch(Dispatchers.IO){try{grant(identity,!canSpeak);withContext(Dispatchers.Main){if(canSpeak){speakingParticipants.remove(identity);status="Speaking permission revoked for $name"}else{if(!speakingParticipants.contains(identity))speakingParticipants.add(identity);status="$name can now speak"}}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?:if(canSpeak)"Could not revoke speaking permission" else "Could not invite participant"}}}}){Text(if(canSpeak)"Revoke" else "Invite",color=if(canSpeak)Color(0xFFFCA5A5) else Color(0xFFC8F169))}
        }
       }
      }
@@ -663,12 +674,12 @@ class ClassroomActivity:AppCompatActivity(){
    "Share"->Icons.Filled.ScreenShare
    "Hands"->Icons.Filled.FrontHand
    "People"->Icons.Filled.People
-   "Chat"->Icons.Filled.Chat
+   "Chat","Disable chat"->Icons.Filled.Chat
+   "React"->Icons.Filled.Add
    else->Icons.Filled.Add
   }
-  Column(modifier.height(66.dp).clip(RoundedCornerShape(14.dp)).background(if(active)Color(0xFF211B35) else Color(0xFF111521)).clickable(onClick=click).padding(horizontal=2.dp,vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-   Icon(vector,contentDescription=label,tint=if(active)Color(0xFFD8C5FF) else Color(0xFFE5E7EF),modifier=Modifier.size(22.dp))
-   Text(label,color=Color(0xFFD0D3DE),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Medium,maxLines=2,lineHeight=12.sp)
+  Column(modifier.height(58.dp).clip(RoundedCornerShape(14.dp)).background(if(active)Color(0xFF211B35) else Color(0xFF111521)).clickable(onClick=click).padding(horizontal=2.dp,vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+   Icon(vector,contentDescription=label,tint=if(active)Color(0xFFD8C5FF) else Color(0xFFE5E7EF),modifier=Modifier.size(24.dp))
   }
  }
 
