@@ -218,7 +218,7 @@ class AdminManagementView(APIView):
                 if purge:
                     detail = (
                         "Purge could not complete "
-                        f"({type(exc).__name__}); the account was deactivated instead."
+                        f"({type(exc).__name__}: {str(exc)[:300]}); the account was deactivated instead."
                     )
                 return Response({
                     "detail": detail,
