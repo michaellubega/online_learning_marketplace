@@ -45,6 +45,7 @@ import io.livekit.android.room.Room
 import io.livekit.android.room.track.Track
 import io.livekit.android.room.track.screencapture.ScreenCaptureParams
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.livekit.android.events.collect
@@ -121,9 +122,29 @@ class ClassroomActivity:AppCompatActivity(){
  }
  private fun postJoin():Pair<Int,String>{
   val c=URL("$API/classrooms/lessons/$lessonId/join-token/").openConnection() as HttpURLConnection
-  c.requestMethod="POST";c.connectTimeout=15000;c.readTimeout=20000;c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Content-Type","application/json");c.doOutput=true;c.outputStream.use{it.write("{}".toByteArray())}
-  val code=c.responseCode;val b=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()};c.disconnect()
-  return code to b
+  c.requestMethod="POST"
+  c.connectTimeout=20000
+  c.readTimeout=30000
+  c.setRequestProperty("Accept","application/json")
+  c.setRequestProperty("Authorization","Bearer $access")
+  c.setRequestProperty("Content-Type","application/json")
+  c.doOutput=true
+  try{
+   c.outputStream.use{it.write("{}".toByteArray(Charsets.UTF_8))}
+   val code=c.responseCode
+   val stream=if(code in 200..299)c.inputStream else c.errorStream
+   val body=stream?.bufferedReader()?.use{it.readText()}.orEmpty()
+   if(body.isBlank() && code !in 200..299) error("Classroom service returned HTTP $code without an error message.")
+   return code to body
+  }catch(e:java.net.SocketTimeoutException){
+   throw IllegalStateException("The classroom service timed out. Check your connection and try again.",e)
+  }catch(e:java.net.UnknownHostException){
+   throw IllegalStateException("Could not reach the LiveLearn server. Check your internet connection.",e)
+  }catch(e:java.io.IOException){
+   throw IllegalStateException("Network error while requesting classroom access: ${e.localizedMessage ?: e.javaClass.simpleName}",e)
+  }finally{
+   c.disconnect()
+  }
  }
  private fun refreshAccess():Boolean=try{
   val c=URL("$API/auth/token/refresh/").openConnection() as HttpURLConnection
@@ -162,6 +183,41 @@ class ClassroomActivity:AppCompatActivity(){
   var draft by remember{mutableStateOf("")}
   val chatMessages=remember{mutableStateListOf<String>()}
   var status by remember{mutableStateOf("Connected")}
+
+  // Classroom chat is stored by the backend, not only broadcast as a LiveKit packet.
+  LaunchedEffect(showChat, lessonId){
+   while(showChat){
+    try{
+     val result=withContext(Dispatchers.IO){
+      val c=URL("$API/classrooms/lessons/$lessonId/messages/").openConnection() as HttpURLConnection
+      c.requestMethod="GET"
+      c.connectTimeout=10000
+      c.readTimeout=15000
+      c.setRequestProperty("Accept","application/json")
+      c.setRequestProperty("Authorization","Bearer $access")
+      try{
+       val code=c.responseCode
+       val stream=if(code in 200..299)c.inputStream else c.errorStream
+       val body=stream?.bufferedReader()?.use{it.readText()}.orEmpty()
+       if(code !in 200..299) error(runCatching{JSONObject(body).optString("detail")}.getOrNull().orEmpty().ifBlank{"Could not load classroom messages ($code)"})
+       JSONObject(body)
+      }finally{c.disconnect()}
+     }
+     val items=result.optJSONArray("messages")?:org.json.JSONArray()
+     chatMessages.clear()
+     for(index in 0 until items.length()){
+      val item=items.optJSONObject(index)?:continue
+      val sender=if(item.optBoolean("is_mine"))"You" else item.optString("sender_name","Participant")
+      val text=item.optString("text")
+      if(text.isNotBlank())chatMessages.add("$sender: $text")
+     }
+     chatEnabled=result.optBoolean("conversation_enabled",true)
+    }catch(e:Exception){
+     status=e.localizedMessage?: "Could not refresh classroom messages"
+    }
+    delay(3000)
+   }
+  }
   var ending by remember{mutableStateOf(false)}
   val isTeacher=role=="teacher"
 
@@ -410,10 +466,34 @@ class ClassroomActivity:AppCompatActivity(){
     Button(onClick={
      val message=draft.trim()
      if(message.isNotEmpty()){
-      chatMessages.add("You: $message")
-      lifecycleScope.launch{runCatching{room.localParticipant.publishData(JSONObject().put("type","livelearn-private-message").put("text",message).put("name",room.localParticipant.name).toString().toByteArray())}.onFailure{status="Message could not be sent"}}
+      lifecycleScope.launch(Dispatchers.IO){
+       try{
+        val c=URL("$API/classrooms/lessons/$lessonId/messages/").openConnection() as HttpURLConnection
+        c.requestMethod="POST"
+        c.connectTimeout=15000
+        c.readTimeout=20000
+        c.setRequestProperty("Accept","application/json")
+        c.setRequestProperty("Authorization","Bearer $access")
+        c.setRequestProperty("Content-Type","application/json")
+        c.doOutput=true
+        try{
+         c.outputStream.use{it.write(JSONObject().put("text",message).put("kind","public").toString().toByteArray(Charsets.UTF_8))}
+         val code=c.responseCode
+         val stream=if(code in 200..299)c.inputStream else c.errorStream
+         val body=stream?.bufferedReader()?.use{it.readText()}.orEmpty()
+         if(code !in 200..299)error(runCatching{JSONObject(body).optString("detail")}.getOrNull().orEmpty().ifBlank{"Message could not be sent ($code)"})
+         val sent=JSONObject(body)
+         withContext(Dispatchers.Main){
+          chatMessages.add("You: ${sent.optString("text",message)}")
+          draft=""
+          status="Message sent"
+         }
+        }finally{c.disconnect()}
+       }catch(e:Exception){
+        withContext(Dispatchers.Main){status=e.localizedMessage?: "Message could not be sent"}
+       }
+      }
      }
-     draft=""
     },modifier=Modifier.fillMaxWidth().padding(top=8.dp),enabled=draft.isNotBlank(),colors=ButtonDefaults.buttonColors(containerColor=ACCENT)){Text("Send message")}
    }
   }
