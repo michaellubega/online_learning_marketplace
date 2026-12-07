@@ -1049,3 +1049,12 @@
   .chatList { flex: 1 1 0; }
   .composer { position: relative; z-index: 2; background: #0b0e18; }
 }
+
+@media (max-width: 980px) {
+  .side {
+    top: var(--ll-visual-offset-top, 0px);
+    bottom: auto;
+    height: var(--ll-visual-height, 100dvh);
+    max-height: var(--ll-visual-height, 100dvh);
+  }
+}
