@@ -90,3 +90,30 @@ class AdminTeacherManagementTests(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertTrue(User.objects.filter(pk=self.admin.pk).exists())
 
+    def test_admin_can_purge_student_with_payment_history(self):
+        from apps.payments.models import Payment
+        Payment.objects.create(
+            user=self.student,
+            phone_number="+256700000102",
+            amount=50000,
+            plan_months=1,
+        )
+        response = self.client.post("/api/v1/auth/admin/manage/", {
+            "action": "delete_account",
+            "user_id": str(self.student.id),
+        }, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.data["removed"])
+        self.student.refresh_from_db()
+        self.assertFalse(self.student.is_active)
+
+        response = self.client.post("/api/v1/auth/admin/manage/", {
+            "action": "delete_account",
+            "user_id": str(self.student.id),
+            "purge": True,
+        }, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["removed"])
+        self.assertFalse(User.objects.filter(pk=self.student.pk).exists())
+        self.assertFalse(Payment.objects.filter(user_id=self.student.pk).exists())
+

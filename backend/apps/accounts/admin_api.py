@@ -197,8 +197,14 @@ class AdminManagementView(APIView):
                     "is_active": False,
                 })
             email = user.email
+            # Test accounts can be fully purged, including any payment rows that
+            # otherwise protect the user row from deletion for audit purposes.
+            purge = bool(request.data.get("purge"))
             try:
                 with transaction.atomic():
+                    if purge:
+                        StudentSubscription.objects.filter(user=user).delete()
+                        Payment.objects.filter(user=user).delete()
                     user.delete()
             except Exception as exc:
                 # Payment history and other financial records use PROTECT for
