@@ -243,6 +243,7 @@ class ClassroomActivity:AppCompatActivity(){
   val keyboard=LocalSoftwareKeyboardController.current
   val chatMessages=remember{mutableStateListOf<String>()}
   var status by remember{mutableStateOf("Connected")}
+  var networkQuality by remember{mutableStateOf(room.localParticipant.connectionQuality.name.lowercase())}
 
   // Classroom chat is stored by the backend, not only broadcast as a LiveKit packet.
   LaunchedEffect(showChat, lessonId){
@@ -282,7 +283,9 @@ class ClassroomActivity:AppCompatActivity(){
   val isTeacher=role=="teacher"
 
   LaunchedEffect(room){
-   room.events.collect{e->if(e is RoomEvent.DataReceived)runCatching{
+   room.events.collect{e->
+    if(e is RoomEvent.ConnectionQualityChanged && e.participant==room.localParticipant){networkQuality=e.quality.name.lowercase()}
+    if(e is RoomEvent.DataReceived)runCatching{
     val packet=JSONObject(e.data.toString(Charsets.UTF_8))
     when(packet.optString("type")){
      "sciencehub-speaking-permission"->if(packet.optString("identity")==room.localParticipant.identity?.value){
@@ -337,6 +340,7 @@ class ClassroomActivity:AppCompatActivity(){
       Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFEF4444)))
       Text("LIVE",color=Color(0xFFFCA5A5),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
      }
+     Text("NET ${networkQuality.uppercase()}",color=if(networkQuality=="poor"||networkQuality=="lost")Color(0xFFFCA5A5) else MUTED,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.SemiBold)
      Text("👥 ${people.size}",color=Color(0xFFC7CCDB),style=MaterialTheme.typography.labelSmall)
      if(isTeacher){
       Box(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF29131D)).clickable(enabled=!ending){if(!ending){ending=true;lifecycleScope.launch(Dispatchers.IO){try{endLesson();withContext(Dispatchers.Main){finish()}}catch(e:Exception){withContext(Dispatchers.Main){ending=false;status=e.message?: "Could not end lesson"}}}}}.padding(horizontal=12.dp,vertical=11.dp)){Text(if(ending)"Ending…" else "■ End lesson",color=Color(0xFFF5A1B1),fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.labelLarge)}
