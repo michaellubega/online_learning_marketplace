@@ -22,6 +22,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FrontHand
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.ScreenShare
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -198,6 +213,9 @@ class ClassroomActivity:AppCompatActivity(){
   var chatEnabled by remember{mutableStateOf(true)}
   var immersiveScreen by remember{mutableStateOf(false)}
   var draft by remember{mutableStateOf("")}
+  var chatKind by remember{mutableStateOf("public")}
+  var showChatActions by remember{mutableStateOf(false)}
+  val keyboard=LocalSoftwareKeyboardController.current
   val chatMessages=remember{mutableStateListOf<String>()}
   var status by remember{mutableStateOf("Connected")}
 
@@ -466,64 +484,75 @@ class ClassroomActivity:AppCompatActivity(){
    )
   }
   if(showChat)Dialog(onDismissRequest={showChat=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
-   Column(Modifier.fillMaxSize().background(Color(0xFF0C101B)).padding(16.dp)){
-    Row(Modifier.fillMaxWidth().padding(bottom=14.dp),verticalAlignment=Alignment.CenterVertically){
-     Column(Modifier.weight(1f)){Text("Classroom chat",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge);Text("Messages for this lesson",color=MUTED,style=MaterialTheme.typography.bodySmall)}
-     TextButton(onClick={showChat=false}){Text("✕",color=Color.White)}
+   Column(Modifier.fillMaxSize().background(Color(0xFF0C101B)).imePadding().padding(horizontal=16.dp,vertical=12.dp)){
+    Row(Modifier.fillMaxWidth().padding(bottom=12.dp),verticalAlignment=Alignment.CenterVertically){
+     Column(Modifier.weight(1f)){Text("Classroom chat",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge);Text(if(chatKind=="announcement")"Announcement to everyone" else "Messages for this lesson",color=MUTED,style=MaterialTheme.typography.bodySmall)}
+     IconButton(onClick={showChat=false}){Icon(Icons.Filled.Close,contentDescription="Close chat",tint=Color.White)}
     }
-    Row(Modifier.fillMaxWidth().padding(bottom=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-     OutlinedButton(onClick={showChat=false;showPeople=true},modifier=Modifier.weight(1f)){Text("People",color=Color.White)}
-     Button(onClick={showChat=true},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=ACCENT)){Text("Chat")}
+    Row(Modifier.fillMaxWidth().padding(bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     OutlinedButton(onClick={showChat=false;showPeople=true},modifier=Modifier.weight(1f)){Icon(Icons.Filled.People,contentDescription=null,modifier=Modifier.size(17.dp));Spacer(Modifier.width(6.dp));Text("People",color=Color.White)}
+     Button(onClick={showChat=true},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=ACCENT)){Icon(Icons.Filled.Chat,contentDescription=null,modifier=Modifier.size(17.dp));Spacer(Modifier.width(6.dp));Text("Chat")}
     }
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-     if(chatMessages.isEmpty())Text("No messages yet. Ask a question or send a message to the teacher.",color=MUTED)
-     chatMessages.takeLast(50).forEach{message->Text(message,Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF151C2B)).padding(12.dp),color=Color.White)}
-    }
-    OutlinedTextField(value=draft,onValueChange={draft=it},modifier=Modifier.fillMaxWidth(),label={Text("Message")},maxLines=3)
-    Button(onClick={
-     val message=draft.trim()
-     if(message.isNotEmpty()){
-      lifecycleScope.launch(Dispatchers.IO){
-       try{
-        val c=apiUrl("classrooms/lessons/$lessonId/messages").openConnection() as HttpURLConnection
-        c.requestMethod="POST"
-        c.connectTimeout=15000
-        c.readTimeout=20000
-        c.setRequestProperty("Accept","application/json")
-        c.setRequestProperty("Authorization","Bearer $access")
-        c.setRequestProperty("Content-Type","application/json")
-        c.doOutput=true
-        try{
-         c.outputStream.use{it.write(JSONObject().put("text",message).put("kind","public").toString().toByteArray(Charsets.UTF_8))}
-         val code=c.responseCode
-         val stream=if(code in 200..299)c.inputStream else c.errorStream
-         val body=stream?.bufferedReader()?.use{it.readText()}.orEmpty()
-         if(code !in 200..299)error(runCatching{JSONObject(body).optString("detail")}.getOrNull().orEmpty().ifBlank{"Message could not be sent ($code)"})
-         val sent=JSONObject(body)
-         withContext(Dispatchers.Main){
-          chatMessages.add("You: ${sent.optString("text",message)}")
-          draft=""
-          status="Message sent"
-         }
-        }finally{c.disconnect()}
-       }catch(e:Exception){
-        withContext(Dispatchers.Main){status=e.localizedMessage?: "Message could not be sent"}
-       }
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+     if(chatMessages.isEmpty())Column(Modifier.fillMaxWidth().padding(top=32.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){
+      Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF211B35)),contentAlignment=Alignment.Center){Icon(Icons.Filled.Chat,contentDescription=null,tint=Color(0xFFD8C5FF),modifier=Modifier.size(25.dp))}
+      Text("Start the conversation",color=Color.White,fontWeight=FontWeight.SemiBold)
+      Text("Ask a question or send a message to the class.",color=MUTED,style=MaterialTheme.typography.bodySmall)
+     }
+     chatMessages.takeLast(80).forEach{message->
+      val mine=message.startsWith("You:")
+      Row(Modifier.fillMaxWidth(),horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start){
+       Text(message,Modifier.widthIn(max=320.dp).clip(RoundedCornerShape(topStart=16.dp,topEnd=16.dp,bottomStart=if(mine)16.dp else 5.dp,bottomEnd=if(mine)5.dp else 16.dp)).background(if(mine)Color(0xFF38206E) else Color(0xFF171D2B)).padding(horizontal=14.dp,vertical=11.dp),color=Color.White,style=MaterialTheme.typography.bodyMedium)
       }
      }
-    },modifier=Modifier.fillMaxWidth().padding(top=8.dp),enabled=draft.isNotBlank(),colors=ButtonDefaults.buttonColors(containerColor=ACCENT)){Text("Send message")}
+    }
+    if(chatKind=="announcement")Text("Announcement · visible to everyone",Modifier.padding(start=8.dp,bottom=6.dp),color=Color(0xFFC8F169),style=MaterialTheme.typography.labelSmall)
+    Surface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(27.dp),color=Color(0xFF171D2B),tonalElevation=2.dp){
+     Row(Modifier.padding(start=7.dp,end=8.dp,top=7.dp,bottom=7.dp),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+      Box{
+       IconButton(onClick={showChatActions=true},modifier=Modifier.size(40.dp).background(Color(0xFF252C3C),CircleShape)){Icon(Icons.Filled.Add,contentDescription="Chat options",tint=Color(0xFFE5E7EF))}
+       DropdownMenu(expanded=showChatActions,onDismissRequest={showChatActions=false}){
+        DropdownMenuItem(text={Text("Message everyone")},onClick={chatKind="public";showChatActions=false})
+        if(isTeacher)DropdownMenuItem(text={Text("Send announcement")},onClick={chatKind="announcement";showChatActions=false})
+       }
+      }
+      BasicTextField(value=draft,onValueChange={draft=it},modifier=Modifier.weight(1f).heightIn(min=42.dp,max=128.dp).padding(vertical=10.dp),enabled=chatEnabled||isTeacher,textStyle=MaterialTheme.typography.bodyLarge.copy(color=Color.White),cursorBrush=androidx.compose.ui.graphics.SolidColor(Color(0xFFC8F169)),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={if(draft.isNotBlank())keyboard?.hide()}),decorationBox={inner->Box{if(draft.isBlank())Text(if(chatKind=="announcement")"Write an announcement…" else "Message the class…",color=Color(0xFF8992A5),style=MaterialTheme.typography.bodyLarge);inner()}})
+      IconButton(onClick={
+       val message=draft.trim()
+       if(message.isNotEmpty())lifecycleScope.launch(Dispatchers.IO){
+        try{
+         val c=apiUrl("classrooms/lessons/$lessonId/messages").openConnection() as HttpURLConnection
+         c.requestMethod="POST";c.connectTimeout=15000;c.readTimeout=20000
+         c.setRequestProperty("Accept","application/json");c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Content-Type","application/json");c.doOutput=true
+         try{
+          c.outputStream.use{it.write(JSONObject().put("text",message).put("kind",chatKind).toString().toByteArray(Charsets.UTF_8))}
+          val code=c.responseCode
+          val body=(if(code in 200..299)c.inputStream else c.errorStream)?.bufferedReader()?.use{it.readText()}.orEmpty()
+          if(code !in 200..299)error(runCatching{JSONObject(body).optString("detail")}.getOrNull().orEmpty().ifBlank{"Message could not be sent ($code)"})
+          withContext(Dispatchers.Main){draft="";chatKind="public";keyboard?.hide();status="Message sent"}
+         }finally{c.disconnect()}
+        }catch(e:Exception){withContext(Dispatchers.Main){status=e.localizedMessage?: "Message could not be sent"}}
+       }
+      },enabled=draft.isNotBlank()&&(chatEnabled||isTeacher),modifier=Modifier.size(42.dp).background(if(draft.isNotBlank())ACCENT else Color(0xFF303849),CircleShape)){
+       Icon(Icons.Filled.Send,contentDescription="Send message",tint=Color.White,modifier=Modifier.size(19.dp))
+      }
+     }
+    }
+    if(!chatEnabled&&!isTeacher)Text("The teacher has temporarily disabled classroom conversations.",Modifier.padding(top=7.dp,start=8.dp),color=Color(0xFFFCA5A5),style=MaterialTheme.typography.labelSmall)
    }
   }
-  }
  @Composable private fun ClassroomControl(label:String,icon:String,active:Boolean,modifier:Modifier=Modifier,click:()->Unit){
-  Column(
-   modifier.height(62.dp).clip(RoundedCornerShape(14.dp))
-    .background(if(active)Color(0xFF211B35) else Color(0xFF111521))
-    .clickable(onClick=click).padding(horizontal=2.dp,vertical=5.dp),
-   horizontalAlignment=Alignment.CenterHorizontally,
-   verticalArrangement = Arrangement.Center
-  ){
-   Text(icon,color=if(active)Color(0xFFD8C5FF) else Color(0xFFE5E7EF),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,maxLines=1)
+  val vector=when(label){
+   "Mic"->Icons.Filled.Mic
+   "Camera"->Icons.Filled.Videocam
+   "Share"->Icons.Filled.ScreenShare
+   "Hands"->Icons.Filled.FrontHand
+   "People"->Icons.Filled.People
+   "Chat"->Icons.Filled.Chat
+   else->Icons.Filled.Add
+  }
+  Column(modifier.height(66.dp).clip(RoundedCornerShape(14.dp)).background(if(active)Color(0xFF211B35) else Color(0xFF111521)).clickable(onClick=click).padding(horizontal=2.dp,vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+   Icon(vector,contentDescription=label,tint=if(active)Color(0xFFD8C5FF) else Color(0xFFE5E7EF),modifier=Modifier.size(22.dp))
    Text(label,color=Color(0xFFD0D3DE),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Medium,maxLines=2,lineHeight=12.sp)
   }
  }
