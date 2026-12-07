@@ -544,15 +544,17 @@ class ClassroomActivity:AppCompatActivity(){
      Button(onClick={showPeople=true},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=ACCENT)){Text("People")}
      OutlinedButton(onClick={showPeople=false;showChat=true},modifier=Modifier.weight(1f)){Text("Chat",color=Color.White)}
     }
+    val speakableIdentities=people.mapNotNull{it.identity?.value?.takeIf{identity->identity.isNotBlank()&&identity!=room.localParticipant.identity?.value}}
+    val everyoneCanSpeak=speakableIdentities.isNotEmpty()&&speakableIdentities.all{speakingParticipants.contains(it)}
     if(isTeacher)Button(onClick={lifecycleScope.launch {
-     var granted=0
+     val allowAll=!everyoneCanSpeak
+     var succeeded=0
      var failed=0
-     people.filter{it.identity?.value.orEmpty().isNotBlank()&&it.identity!=room.localParticipant.identity}.forEach{person->
-      val identity=person.identity?.value.orEmpty()
-      try{withContext(Dispatchers.IO){grant(identity,true)};if(!speakingParticipants.contains(identity))speakingParticipants.add(identity);granted++}catch(e:Exception){failed++}
+     speakableIdentities.forEach{identity->
+      try{withContext(Dispatchers.IO){grant(identity,allowAll)};if(allowAll){if(!speakingParticipants.contains(identity))speakingParticipants.add(identity)}else{speakingParticipants.remove(identity)};succeeded++}catch(e:Exception){failed++}
      }
-     status=if(failed==0)"Speaking enabled for $granted participant(s)" else "Allowed $granted participant(s); $failed failed"
-    }},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=ACCENT),enabled=people.any{it.identity?.value.orEmpty().isNotBlank()&&it.identity!=room.localParticipant.identity}){Text("Allow everyone to speak")}
+     status=if(failed==0){if(allowAll)"Speaking enabled for $succeeded participant(s)" else "Speaking disabled for $succeeded participant(s)"}else{"Updated $succeeded participant(s); $failed failed"}
+    }},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=if(everyoneCanSpeak)Color(0xFF9B3434) else ACCENT),enabled=speakableIdentities.isNotEmpty()){Text(if(everyoneCanSpeak)"Disallow everyone to speak" else "Allow everyone to speak")}
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
      people.forEach{person->
       val identity=person.identity?.value.orEmpty()
