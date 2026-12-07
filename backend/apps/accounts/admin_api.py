@@ -1,8 +1,9 @@
+import logging
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import BasePermission, IsAuthenticated
@@ -27,6 +28,7 @@ from apps.lecturers.models import LecturerProfile
 User = get_user_model()
 ADMIN_EMAIL = "michaeldieve@gmail.com"
 PLAN_AMOUNTS = {1: 50000, 2: 100000}
+logger = logging.getLogger(__name__)
 
 
 class IsScienceHubAdmin(BasePermission):
@@ -198,13 +200,16 @@ class AdminManagementView(APIView):
             try:
                 with transaction.atomic():
                     user.delete()
-            except ProtectedError:
-                # Payments and other financial records use PROTECT for audit
-                # purposes. Keep those records but close the account.
+            except Exception as exc:
+                # Payment history and other financial records use PROTECT for
+                # audit purposes. Keep those records but close the account.
+                # Catch broadly so an unexpected protected relation still
+                # results in a closed account instead of a server error.
+                logger.warning("Account deletion failed for %s: %s", email, exc)
                 user.is_active = False
                 user.save(update_fields=("is_active",))
                 return Response({
-                    "detail": "This account has payment history, so it was deactivated instead of removed.",
+                    "detail": "This account has linked records, so it was deactivated instead of removed.",
                     "removed": False,
                     "is_active": False,
                 })
