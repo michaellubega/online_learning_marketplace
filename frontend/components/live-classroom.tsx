@@ -1291,8 +1291,14 @@ function ClassroomRoom({
                             color: participant.connectionQuality === "excellent" || participant.connectionQuality === "good" ? "#86EFAC" : participant.connectionQuality === "poor" || participant.connectionQuality === "lost" ? "#FCA5A5" : "#CBD5E1",
                           }}
                         >
-                          <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 99, background: "currentColor" }} />
-                          Network: {String(participant.connectionQuality || "unknown").replace(/^./, (c) => c.toUpperCase())}
+                          <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "flex-end", gap: 2, height: 14 }}>
+                            {[5, 8, 11, 14].map((height, index) => {
+                              const quality = String(participant.connectionQuality || "unknown").toLowerCase();
+                              const active = quality === "excellent" ? 4 : quality === "good" ? 3 : quality === "poor" ? 2 : quality === "lost" ? 0 : 1;
+                              return <span key={height} style={{ width: 3, height, borderRadius: "2px 2px 0 0", background: index < active ? "currentColor" : "rgba(148,163,184,.35)" }} />;
+                            })}
+                          </span>
+                          {String(participant.connectionQuality || "unknown").replace(/^./, (c) => c.toUpperCase())}
                         </span>
                       </div>
                       <div className={s.personFlags}>
