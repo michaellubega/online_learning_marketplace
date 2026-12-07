@@ -69,5 +69,10 @@ export default function ProfilePage() {
       <button className="button" type="submit" disabled={saving}>{saving ? "Saving…" : "Save changes"}</button>
       <Link href="/dashboard">Back to dashboard</Link>
     </form>}
+    {user && <section className="profile-app-download panel" aria-label="LiveLearn Android app">
+      <div className="profile-app-download-icon" aria-hidden="true">↧</div>
+      <div className="profile-app-download-copy"><strong>Take LiveLearn with you</strong><p>Get the Android app for a smoother mobile classroom experience.</p></div>
+      <a className="button" href="https://github.com/michaellubega/online_learning_marketplace/releases/latest/download/app-release.apk">Download app <span aria-hidden="true">↓</span></a>
+    </section>}
   </main><SiteFooter /></>;
 }
