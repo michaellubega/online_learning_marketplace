@@ -27,7 +27,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 
-internal const val API = "https://learn.orion13.us/api/backend"
+internal const val API = "https://learning-marketplace-api-v2.onrender.com/api/v1"
 private const val PREFS = "livelearn_session"
 
 private enum class Screen { Boot, Welcome, Login, Register, App }
