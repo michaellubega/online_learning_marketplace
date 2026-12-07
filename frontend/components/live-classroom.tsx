@@ -233,6 +233,7 @@ function ClassroomRoom({
   const [conversationEnabled, setConversationEnabled] = useState(true);
   const [updatingConversations, setUpdatingConversations] = useState(false);
   const [hands, setHands] = useState<HandRaise[]>([]);
+  const [subscribedParticipantIds, setSubscribedParticipantIds] = useState<Set<string>>(new Set());
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<ComposerMode>("public");
   const [recipientId, setRecipientId] = useState("");
@@ -258,6 +259,34 @@ function ClassroomRoom({
   const panelRef = useRef<Panel>(null);
   const leavingRef = useRef(false);
   const hasMessagesRef = useRef(false);
+
+  useEffect(() => {
+    if (!participants.length) {
+      setSubscribedParticipantIds(new Set());
+      return;
+    }
+    let active = true;
+    const refreshSubscriptions = async () => {
+      const ids = participants.map((participant) => participant.identity).filter((identity) => /^[0-9a-f-]{36}$/i.test(identity));
+      if (!ids.length) {
+        if (active) setSubscribedParticipantIds(new Set());
+        return;
+      }
+      const query = ids.map((identity) => `identity=${encodeURIComponent(identity)}`).join("&");
+      try {
+        const result = await apiRequest<{ subscribed_users: string[] }>(`/classrooms/lessons/${lessonId}/participant-subscriptions/?${query}`, {}, true);
+        if (active) setSubscribedParticipantIds(new Set(result.subscribed_users));
+      } catch {
+        // Keep the last verified badge state if a refresh briefly fails.
+      }
+    };
+    void refreshSubscriptions();
+    const timer = window.setInterval(() => void refreshSubscriptions(), 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [lessonId, participants]);
 
   const teacherParticipant = useMemo(
     () => participants.find((participant) => participant.identity === teacherIdentity),
@@ -1302,6 +1331,7 @@ function ClassroomRoom({
                       <div className={s.personInfo}>
                         <div className={s.personName}>
                           {name}
+                          {subscribedParticipantIds.has(participant.identity) && <span title="Active subscriber or VIP" aria-label="Subscribed learner" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 16, height: 16, marginLeft: 6, borderRadius: "50%", background: "#168FE5", color: "#FFFFFF", fontSize: 11, fontWeight: 800, lineHeight: 1 }}>✓</span>}
                           {isSelf ? " (you)" : ""}
                         </div>
                         <div className={s.personRole}>
