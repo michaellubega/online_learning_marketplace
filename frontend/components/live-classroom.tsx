@@ -39,6 +39,7 @@ export type LiveClassroomProps = {
   role: ClassroomRole;
   teacherIdentity: string;
   guest?: boolean;
+  isFree?: boolean;
   onLeave: () => void;
 };
 
@@ -136,6 +137,7 @@ function ClassroomRoom({
   title,
   subject,
   guest = false,
+  isFree = true,
   onLeave,
 }: LiveClassroomProps) {
   const room = useRoomContext() as Room;
@@ -153,6 +155,7 @@ function ClassroomRoom({
   const [updatingConversations, setUpdatingConversations] = useState(false);
   const [hands, setHands] = useState<HandRaise[]>([]);
   const [subscribedParticipantIds, setSubscribedParticipantIds] = useState<Set<string>>(new Set());
+  const [hasSubscriptionAccess, setHasSubscriptionAccess] = useState<boolean | null>(null);
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<ComposerMode>("public");
   const [recipientId, setRecipientId] = useState("");
@@ -205,6 +208,22 @@ function ClassroomRoom({
       window.clearInterval(timer);
     };
   }, [lessonId, participants]);
+
+  useEffect(() => {
+    if (role !== "student" || isFree) {
+      setHasSubscriptionAccess(true);
+      return;
+    }
+    let active = true;
+    apiRequest<{ has_access: boolean; is_vip: boolean }>("/payments/subscription/status/", {}, true)
+      .then((status) => {
+        if (active) setHasSubscriptionAccess(Boolean(status.has_access || status.is_vip));
+      })
+      .catch(() => {
+        if (active) setHasSubscriptionAccess(false);
+      });
+    return () => { active = false; };
+  }, [role, isFree]);
 
   const teacherParticipant = useMemo(
     () => participants.find((participant) => participant.identity === teacherIdentity),
@@ -945,6 +964,17 @@ function ClassroomRoom({
 
             {screenShareMessage && <div key={screenShareMessage.id} role="status" aria-live="polite" style={{ position: "absolute", zIndex: 40, top: 16, left: "50%", transform: "translateX(-50%)", width: "min(92%, 520px)", padding: "12px 16px", borderRadius: 14, background: "rgba(15,23,42,.94)", border: "1px solid rgba(200,241,105,.65)", color: "white", boxShadow: "0 12px 32px rgba(0,0,0,.35)", pointerEvents: "none", animation: "livelearn-message-pop .22s ease-out" }}><div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 800, color: "#C8F169", letterSpacing: ".04em" }}> <span aria-hidden="true">💬</span> NEW CLASS MESSAGE</div><div style={{ marginTop: 4, fontWeight: 700 }}>{screenShareMessage.sender}</div><div style={{ marginTop: 2, fontSize: 14, lineHeight: 1.4, overflowWrap: "anywhere" }}>{screenShareMessage.text}</div></div>}\n            {reactionFeed.length > 0 && <div aria-live="polite" aria-label="Class reactions" style={{ position: "absolute", zIndex: 30, left: 16, bottom: 18, display: "grid", gap: 7, maxWidth: "min(80%, 300px)", pointerEvents: "none" }}>{reactionFeed.map((reaction) => <div key={reaction.id} style={{ display: "flex", alignItems: "center", gap: 9, padding: "8px 12px", borderRadius: 999, background: "rgba(7,10,18,.84)", border: "1px solid rgba(200,241,105,.35)", color: "white", boxShadow: "0 5px 18px rgba(0,0,0,.28)" }}><span style={{ fontSize: 25, lineHeight: 1 }}>{reaction.emoji}</span><span style={{ fontSize: 12, fontWeight: 700 }}>{reaction.name}</span></div>)}</div>}
             <style>{`@keyframes livelearn-message-pop { from { opacity: 0; transform: translate(-50%, -10px) scale(.97); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }`}</style>
+            {role === "student" && !isFree && hasSubscriptionAccess === false && (
+              <div className={s.subscribeOverlay} role="status">
+                <div className={s.subscribeCard}>
+                  <span className={s.subscribeLock} aria-hidden="true">🔒</span>
+                  <strong>Subscribe to join</strong>
+                  <span>This is a subscriber-only lesson. Activate your subscription or VIP access to watch.</span>
+                  <a href="/subscription" className={s.subscribeButton}>View subscription plans</a>
+                </div>
+              </div>
+            )}
+
             {stageTrack ? (
               <VideoTrack
                 trackRef={stageTrack}
