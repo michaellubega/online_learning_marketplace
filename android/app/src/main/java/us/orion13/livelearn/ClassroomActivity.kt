@@ -233,6 +233,7 @@ class ClassroomActivity:AppCompatActivity(){
   var hand by remember{mutableStateOf(false)}
   val raisedHands=remember{mutableStateListOf<String>()}
   var latestReaction by remember{mutableStateOf("")}
+  var showReactionPicker by remember{mutableStateOf(false)}
   var showPeople by remember{mutableStateOf(false)}
   var showChat by remember{mutableStateOf(false)}
   var chatEnabled by remember{mutableStateOf(true)}
@@ -442,6 +443,7 @@ class ClassroomActivity:AppCompatActivity(){
        if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false}
        else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="You are sharing your screen"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
       }
+      ClassroomControl("React","☺",showReactionPicker,Modifier.weight(1f)){showReactionPicker=!showReactionPicker}
       ClassroomControl("Hands","✋",false,Modifier.weight(1f)){showPeople=true;status="View participants to manage raised hands"}
       ClassroomControl("People","♟",false,Modifier.weight(1f)){showPeople=true}
      }else{
@@ -453,6 +455,7 @@ class ClassroomActivity:AppCompatActivity(){
       ClassroomControl("Share","▰",sharing,Modifier.weight(1f)){
        if(!invited)status="Wait for the teacher's invitation before sharing your screen" else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="You are sharing your screen"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
       }
+      ClassroomControl("React","☺",showReactionPicker,Modifier.weight(1f)){showReactionPicker=!showReactionPicker}
       ClassroomControl(if(hand)"Hands" else "Hands","✋",hand,Modifier.weight(1f)){
        hand=!hand
        lifecycleScope.launch{runCatching{room.localParticipant.publishData(JSONObject().put("type","livelearn-hand-raise").put("identity",room.localParticipant.identity?.value).put("name",room.localParticipant.name).put("raised",hand).toString().toByteArray());status=if(hand)"Hand raised" else "Hand lowered"}.onFailure{status="Could not raise hand"}}
@@ -499,6 +502,32 @@ class ClassroomActivity:AppCompatActivity(){
      if(people.isEmpty())Text("Participants will appear here.",color=MUTED)
     }
    }
+  }
+  if(showReactionPicker){
+   AlertDialog(
+    onDismissRequest={showReactionPicker=false},
+    title={Text("Send a reaction")},
+    text={
+     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+      listOf("👍","👏","❤️","🎉").forEach{emoji->
+       TextButton(onClick={
+        lifecycleScope.launch{
+         runCatching{
+          room.localParticipant.publishData(
+           JSONObject().put("type","livelearn-reaction").put("reaction",emoji).put("name",room.localParticipant.name).toString().toByteArray()
+          )
+          status="Reaction sent"
+         }.onFailure{status=it.message?: "Could not send reaction"}
+         showReactionPicker=false
+        }
+       }){
+        Text(emoji,style=MaterialTheme.typography.headlineMedium)
+       }
+      }
+     }
+    },
+    confirmButton={TextButton(onClick={showReactionPicker=false}){Text("Close")}}
+   )
   }
   if(latestReaction=="Choose a reaction"){
    AlertDialog(
