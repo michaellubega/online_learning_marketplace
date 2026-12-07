@@ -162,30 +162,32 @@ class LessonJoinTokenView(APIView):
         if not lesson:
             return Response({"detail": "Lesson not found or unavailable."}, status=status.HTTP_404_NOT_FOUND)
         user = request.user
-        is_teacher = user.pk == lesson.teacher_id and _is_teacher_role(user)
+        # The lesson's teacher foreign key is the authoritative ownership check.
+        # Do not require a particular account role: an owner may have been
+        # promoted to admin or had their role label changed after creating it.
+        is_teacher = user.pk == lesson.teacher_id
+        is_admin = bool(user.is_staff or str(getattr(user, "role", "")).strip().lower() == "admin")
+        is_host = is_teacher or is_admin
         moderation_entry = WaitingRoomEntry.objects.filter(lesson=lesson, participant_identity=str(user.pk)).first()
-        # A host must never be blocked by a learner moderation/waiting-room record.
-        if not (is_teacher or user.is_staff) and moderation_entry and moderation_entry.status != WaitingRoomEntry.Status.ADMITTED:
+        # Hosts/admins must never be blocked by a learner moderation record.
+        if not is_host and moderation_entry and moderation_entry.status != WaitingRoomEntry.Status.ADMITTED:
             raise PermissionDenied("You are in the waiting room. The teacher must admit you before you can rejoin.")
-        # Students and approved teachers may join lessons as learners.
-        # The lesson owner enters as host; other teachers need the same access
-        # as learners (free lesson, active subscription, or VIP entitlement).
-        eligible_learner_role = str(getattr(user, "role", "")).strip().lower() in {"student", "lecturer", "teacher", "admin"}
+        # Other teachers still follow the same entitlement rules as learners.
+        eligible_learner_role = str(getattr(user, "role", "")).strip().lower() in {"student", "lecturer", "teacher"}
         has_lesson_access = lesson.is_general_meeting or lesson.is_free or user_has_subscription_access(user)
         is_eligible_learner = eligible_learner_role and has_lesson_access
-        if not (is_teacher or is_eligible_learner or user.is_staff):
+        if not (is_host or is_eligible_learner):
             raise PermissionDenied("You must be this lesson's teacher or have an active subscription/VIP entitlement to join.")
         now = timezone.now()
         if now >= lesson.ends_at:
             _complete_expired_lessons()
             raise PermissionDenied("This lesson has ended. Its classroom link is no longer available.")
-        # Teachers and staff must be able to open their own classroom early
-        # for setup. The 15-minute join window applies only to learners.
-        if not (is_teacher or user.is_staff) and not lesson.is_general_meeting and now < lesson.starts_at - timedelta(minutes=15):
+        # Only learners are subject to the 15-minute joining window.
+        if not is_host and not lesson.is_general_meeting and now < lesson.starts_at - timedelta(minutes=15):
             raise PermissionDenied("This classroom is not within its scheduled join window.")
         try:
             meeting = create_or_get_meeting(lesson)
-            connection = issue_livekit_token(user, meeting, is_teacher=is_teacher or user.is_staff)
+            connection = issue_livekit_token(user, meeting, is_teacher=is_host)
         except Exception:
             return Response({"detail": "The video room could not be prepared.", "code": "VIDEO_PROVIDER_ERROR"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         attendance, created = LessonAttendance.objects.get_or_create(lesson=lesson, user=user)
@@ -193,7 +195,7 @@ class LessonJoinTokenView(APIView):
             attendance.last_seen_at = now
             attendance.join_count += 1
             attendance.save(update_fields=("last_seen_at", "join_count"))
-        return Response({"lesson": LiveLessonSerializer(lesson).data, "role": "teacher" if is_teacher or user.is_staff else "student", "teacher_identity": str(lesson.teacher_id or ""), "can_publish": bool(is_teacher or user.is_staff), **connection})
+        return Response({"lesson": LiveLessonSerializer(lesson).data, "role": "teacher" if is_host else "student", "teacher_identity": str(lesson.teacher_id or ""), "can_publish": bool(is_host), **connection})
 
 class TeacherScreenShareTokenView(APIView):
     """Issue a short-lived, screen-only LiveKit identity for the lesson teacher."""
