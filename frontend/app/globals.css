@@ -445,3 +445,80 @@
   .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
   .hero-actions > .button { flex: 1 1 145px; }
 }
+
+
+/* Mobile auth navigation: keep both entry actions visible without horizontal clipping. */
+@media (max-width: 600px) {
+  .site-header {
+    height: auto !important;
+    min-height: 0;
+  }
+  .site-header .nav-wrap {
+    width: calc(100% - 28px);
+    min-height: 0;
+    height: auto;
+    padding: 10px 0 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px 12px;
+  }
+  .site-header .brand {
+    flex: 0 0 auto;
+    min-height: 40px;
+  }
+  .site-header .nav-links {
+    flex: 1 0 100%;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0;
+    overflow: visible;
+  }
+  .site-header .nav-links > a,
+  .site-header .nav-links > button {
+    display: inline-flex !important;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--green);
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .site-header .nav-links > .button,
+  .site-header .nav-links > .button-small {
+    border-color: var(--green);
+    background: var(--green);
+    color: #fff;
+  }
+  .auth-shell {
+    margin-top: 18px;
+    margin-bottom: 32px;
+  }
+  .auth-card {
+    min-width: 0;
+  }
+  .auth-form .button-wide {
+    display: flex !important;
+    width: 100%;
+    min-height: 50px;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+  .auth-switch {
+    padding: 8px 4px;
+    line-height: 1.6;
+  }
+}
