@@ -3,6 +3,7 @@ import logging
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
@@ -200,13 +201,32 @@ class AdminManagementView(APIView):
             # Test accounts can be fully purged, including any payment rows that
             # otherwise protect the user row from deletion for audit purposes.
             purge = bool(request.data.get("purge"))
-            try:
+
+            def purge_account():
                 with transaction.atomic():
                     if purge:
                         StudentSubscription.objects.filter(user=user).delete()
                         Payment.objects.filter(user=user).delete()
                     user.delete()
+
+            try:
+                purge_account()
             except Exception as exc:
+                # Databases created from the legacy initial migration may be
+                # missing the newer classroom tables. Create them once and retry
+                # so account cleanup does not fail on a schema gap.
+                if purge:
+                    try:
+                        call_command("ensure_classroom_message_table", verbosity=0)
+                        purge_account()
+                    except Exception as retry_exc:
+                        exc = retry_exc
+                    else:
+                        return Response({
+                            "detail": "Account and linked test records removed.",
+                            "removed": True,
+                            "email": email,
+                        })
                 # Payment history and other financial records use PROTECT for
                 # audit purposes. Keep those records but close the account.
                 # Catch broadly so an unexpected protected relation still
