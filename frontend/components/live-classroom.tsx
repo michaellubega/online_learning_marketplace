@@ -1128,8 +1128,7 @@ function ClassroomRoom({
               className={`${s.sideTab} ${activeTab === "chat" ? s.sideTabActive : ""}`}
               onClick={() => setPanel("chat")}
             >
-              Chat
-            </button>
+                </button>
             <button
               type="button"
               className={`${s.sideTab} ${activeTab === "people" ? s.sideTabActive : ""}`}
@@ -1450,12 +1449,10 @@ function ClassroomRoom({
               {micOn ? <><rect x="9" y="2.5" width="6" height="12" rx="3" /><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7" /></> : <><path d="m3 3 18 18M9 9v3a3 3 0 0 0 5.1 2.1M15 9V5.5a3 3 0 0 0-5.7-1.3M5 11.5a7 7 0 0 0 11.7 5.2M19 11.5a7 7 0 0 1-.6 2.8M12 18.5V22M8.5 22h7" /></>}
             </svg>
           </span>
-          {micOn ? "Mute" : "Mic"}
         </button>
 
         <button type="button" className={s.control} onClick={() => setShowMicTest(true)} title="Check microphone input and permission">
           <span className={s.controlIcon} aria-hidden="true">🎙️</span>
-          Audio test
         </button>
 
         <button
@@ -1471,7 +1468,6 @@ function ClassroomRoom({
               {camOn ? <><rect x="3" y="6" width="13" height="12" rx="2.5" /><path d="m16 10 5-3v10l-5-3z" /></> : <><path d="m3 3 18 18M10.5 6H14a2 2 0 0 1 2 2v.5l5-3v13l-5-3V16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 1-1.7" /></>}
             </svg>
           </span>
-          {camOn ? "Stop video" : "Camera"}
         </button>
 
         <button
@@ -1483,7 +1479,6 @@ function ClassroomRoom({
           title={screenShareSupported ? "Share your screen" : "Screen sharing is not supported in this browser"}
         >
           <span className={s.controlIcon}>🖥️</span>
-          {screenOn ? "Stop share" : "Share"}
         </button>
 
         {role === "student" && !guest && (
@@ -1494,20 +1489,6 @@ function ClassroomRoom({
             title={handRaised ? "Lower your hand" : "Raise your hand"}
           >
             <span className={s.controlIcon}>✋</span>
-            {handRaised ? "Hand raised" : "Raise hand"}
-          </button>
-        )}
-
-        {role === "teacher" && (
-          <button
-            type="button"
-            className={`${s.control} ${hands.length ? s.controlActive : ""}`}
-            onClick={() => setPanel("people")}
-            title="View raised hands"
-          >
-            <span className={s.controlIcon}>✋</span>
-            Hands
-            {hands.length > 0 && <span className={s.badgeDot}>{hands.length}</span>}
           </button>
         )}
 
@@ -1515,15 +1496,18 @@ function ClassroomRoom({
           type="button"
           className={`${s.control} ${activeTab === "people" && panel ? s.controlActive : ""}`}
           onClick={() => setPanel(activeTab === "people" && panel ? null : "people")}
+          title="People"
+          aria-label="People"
         >
           <span className={s.controlIcon}>👥</span>
-          People
         </button>
 
         <button
           type="button"
           className={`${s.control} ${activeTab === "chat" && panel ? s.controlActive : ""}`}
           onClick={() => setPanel(activeTab === "chat" && panel ? null : "chat")}
+          title="Chat"
+          aria-label="Chat"
         >
           <span className={s.controlIcon}>💬</span>
           Chat
