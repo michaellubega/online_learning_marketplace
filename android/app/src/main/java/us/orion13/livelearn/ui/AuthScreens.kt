@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.autofill.AutofillType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -366,7 +367,8 @@ fun AuthScreen(
                         hint = "name@example.com",
                         keyboard = KeyboardType.Email,
                         ime = ImeAction.Next,
-                        leading = Icons.Filled.Email
+                        leading = Icons.Filled.Email,
+                        autofillTypes = listOf(AutofillType.Username, AutofillType.EmailAddress)
                     )
 
                     if (!signingIn) {
@@ -392,6 +394,7 @@ fun AuthScreen(
                         ime = if (signingIn) ImeAction.Done else ImeAction.Next,
                         leading = Icons.Filled.Lock,
                         secret = !showPassword,
+                        autofillTypes = listOf(if (signingIn) AutofillType.Password else AutofillType.NewPassword),
                         onDone = if (signingIn) ::submit else null,
                         trailing = {
                             Text(
