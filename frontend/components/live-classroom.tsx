@@ -423,6 +423,10 @@ function ClassroomRoom({
 
   useEffect(() => {
     if (role === "student" && canPublish && participation === "viewer") {
+      // Permission from the teacher is the participation grant. Do not require
+      // a second in-app acceptance step; leave the microphone muted until the
+      // learner explicitly presses the microphone control.
+      setParticipation("participating");
       setInviteVisible(true);
     }
   }, [role, canPublish, participation]);
@@ -449,9 +453,13 @@ function ClassroomRoom({
         } else if (signal.type === "speaking_permission") {
           setPermissionTick((value) => value + 1);
           if (signal.allow) {
+            // Keep media muted, but unlock the student's mic control immediately.
+            setParticipation("participating");
             setInviteVisible(true);
-            showNotice("The teacher invited you to participate.");
+            showNotice("The teacher invited you to participate. Turn on your microphone when ready.");
           } else {
+            setParticipation("viewer");
+            setInviteVisible(false);
             showNotice("Your speaking permission was revoked by the teacher.", "warn");
           }
         } else if (signal.type === "livelearn-reaction" && typeof signal.reaction === "string") {
