@@ -396,7 +396,12 @@ class ClassroomActivity:AppCompatActivity(){
         if(isTeacher&&handRaised)Text("✋",Modifier.align(Alignment.TopStart).padding(5.dp).background(Color(0xFF7138D5),CircleShape).padding(horizontal=7.dp,vertical=4.dp),color=Color.White,style=MaterialTheme.typography.titleMedium)
        }
        Row(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        Text(displayName,Modifier.weight(1f),color=Color.White,style=MaterialTheme.typography.labelSmall,maxLines=1)
+        Column(Modifier.weight(1f)){
+         Text(displayName,color=Color.White,style=MaterialTheme.typography.labelSmall,maxLines=1)
+         val quality=person.connectionQuality.name.lowercase()
+         val qualityColor=when(quality){"excellent","good"->Color(0xFF86EFAC);"poor","lost"->Color(0xFFFCA5A5);else->Color(0xFFCBD5E1)}
+         Text("NET ${quality.uppercase()}",color=qualityColor,style=MaterialTheme.typography.labelSmall,maxLines=1)
+        }
         if(isTeacher&&handRaised)Text("✋",color=Color(0xFFC8F169),style=MaterialTheme.typography.labelSmall)
        }
       }
@@ -475,7 +480,16 @@ class ClassroomActivity:AppCompatActivity(){
       val raised=raisedHands.contains(identity)||raisedHands.contains(name)
       Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF151C2B)).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
        Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF38206E)),contentAlignment=Alignment.Center){Text(name.take(1).uppercase(),color=Color.White,fontWeight=FontWeight.Bold)}
-       Column(Modifier.weight(1f)){Text(name,color=Color.White,fontWeight=FontWeight.SemiBold);Text(if(identity==room.localParticipant.identity?.value)"You" else "Participant",color=MUTED,style=MaterialTheme.typography.labelSmall)}
+       Column(Modifier.weight(1f)){
+        Text(name,color=Color.White,fontWeight=FontWeight.SemiBold)
+        Text(if(identity==room.localParticipant.identity?.value)"You" else "Participant",color=MUTED,style=MaterialTheme.typography.labelSmall)
+        val quality=person.connectionQuality.name.lowercase()
+        val qualityColor=when(quality){"excellent","good"->Color(0xFF86EFAC);"poor","lost"->Color(0xFFFCA5A5);else->Color(0xFFCBD5E1)}
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+         Box(Modifier.size(6.dp).clip(CircleShape).background(qualityColor))
+         Text("Network: ${quality.replaceFirstChar{it.uppercase()}}",color=qualityColor,style=MaterialTheme.typography.labelSmall)
+        }
+       }
        if(raised)Text("✋ Hand",color=Color(0xFFC8F169),style=MaterialTheme.typography.labelSmall)
        if(isTeacher&&identity.isNotBlank()&&identity!=room.localParticipant.identity?.value){
         TextButton(onClick={lifecycleScope.launch(Dispatchers.IO){try{grant(identity);withContext(Dispatchers.Main){room.localParticipant.publishData(JSONObject().put("type","sciencehub-speaking-permission").put("identity",identity).put("allow",true).toString().toByteArray());status="Invitation sent"}}catch(e:Exception){withContext(Dispatchers.Main){status=e.message?: "Could not invite participant"}}}}){Text("Invite",color=Color(0xFFC8F169))}
