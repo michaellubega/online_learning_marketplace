@@ -28,10 +28,12 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FrontHand
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.ScreenShare
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -541,10 +543,11 @@ class ClassroomActivity:AppCompatActivity(){
     if(!chatEnabled&&!isTeacher)Text("The teacher has temporarily disabled classroom conversations.",Modifier.padding(top=7.dp,start=8.dp),color=Color(0xFFFCA5A5),style=MaterialTheme.typography.labelSmall)
    }
   }
+  }
  @Composable private fun ClassroomControl(label:String,icon:String,active:Boolean,modifier:Modifier=Modifier,click:()->Unit){
   val vector=when(label){
-   "Mic"->Icons.Filled.Mic
-   "Camera"->Icons.Filled.Videocam
+   "Mic"->if(active)Icons.Filled.Mic else Icons.Filled.MicOff
+   "Camera"->if(active)Icons.Filled.Videocam else Icons.Filled.VideocamOff
    "Share"->Icons.Filled.ScreenShare
    "Hands"->Icons.Filled.FrontHand
    "People"->Icons.Filled.People
