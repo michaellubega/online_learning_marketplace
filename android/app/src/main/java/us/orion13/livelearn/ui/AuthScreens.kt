@@ -342,7 +342,7 @@ fun AuthScreen(
                         text = if (signingIn) {
                             "Use the email and password tied to your LiveLearn account."
                         } else {
-                            "Your account is created as a student. Teacher access is approved separately."
+                            "Create your LiveLearn account and start learning."
                         },
                         color = Muted,
                         fontSize = 12.sp,
