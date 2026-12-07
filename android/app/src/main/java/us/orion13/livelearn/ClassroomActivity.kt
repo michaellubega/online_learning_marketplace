@@ -25,6 +25,7 @@ import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FrontHand
 import androidx.compose.material.icons.filled.Mic
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -690,12 +692,20 @@ class ClassroomActivity:AppCompatActivity(){
    "Share"->Icons.Filled.ScreenShare
    "Hands"->Icons.Filled.FrontHand
    "People"->Icons.Filled.People
-   "Chat","Disable chat"->Icons.Filled.Chat
+   "Chat","Disable chat"->Icons.Filled.Forum
    "React"->Icons.Filled.Add
    else->Icons.Filled.Add
   }
-  Column(modifier.height(58.dp).clip(RoundedCornerShape(14.dp)).background(if(active)Color(0xFF211B35) else Color(0xFF111521)).clickable(onClick=click).padding(horizontal=2.dp,vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-   Icon(vector,contentDescription=label,tint=if(active)Color(0xFFD8C5FF) else Color(0xFFE5E7EF),modifier=Modifier.size(24.dp))
+  val mediaControl=label=="Mic"||label=="Camera"
+  val surfaceColor=when {
+   mediaControl&&active->Color(0xFF8F2632)
+   mediaControl&&!active->Color(0xFF12633D)
+   active->Color(0xFF38256A)
+   else->Color(0xFF182235)
+  }
+  val iconColor=if(mediaControl)Color.White else if(active)Color(0xFFE9DDFF) else Color(0xFFE5E7EF)
+  Column(modifier.height(58.dp).shadow(7.dp,RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(surfaceColor).clickable(onClick=click).padding(horizontal=2.dp,vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+   Icon(vector,contentDescription=label,tint=iconColor,modifier=Modifier.size(24.dp))
   }
  }
 
