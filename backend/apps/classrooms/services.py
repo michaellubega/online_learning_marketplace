@@ -231,3 +231,119 @@ def send_livekit_data(meeting, payload, destination_identities=None):
         finally:
             await client.aclose()
     return asyncio.run(_send())
+
+
+def _r2_client():
+    import boto3
+    account = os.getenv("CLOUDFLARE_R2_ACCOUNT_ID", "")
+    access_key = os.getenv("CLOUDFLARE_R2_ACCESS_KEY_ID", "")
+    secret_key = os.getenv("CLOUDFLARE_R2_SECRET_ACCESS_KEY", "")
+    bucket = os.getenv("CLOUDFLARE_R2_BUCKET", "livelearn")
+    endpoint = os.getenv("CLOUDFLARE_R2_ENDPOINT") or (f"https://{account}.r2.cloudflarestorage.com" if account else "")
+    if not all((account, access_key, secret_key, bucket, endpoint)):
+        raise RuntimeError("Cloudflare R2 is not configured.")
+    client = boto3.client("s3", endpoint_url=endpoint, region_name="auto",
+        aws_access_key_id=access_key, aws_secret_access_key=secret_key)
+    return client, bucket
+
+
+def start_livekit_recording(lesson, meeting):
+    from django.utils import timezone
+    from .models import LessonRecording
+    existing = LessonRecording.objects.filter(lesson=lesson, status__in=(
+        LessonRecording.Status.STARTING, LessonRecording.Status.RECORDING,
+        LessonRecording.Status.PROCESSING)).first()
+    if existing:
+        return existing
+    _, bucket = _r2_client()
+    object_key = f"recordings/{lesson.id}/{lesson.id}.mp4"
+    recording = LessonRecording.objects.create(lesson=lesson, object_key=object_key)
+    endpoint = os.getenv("CLOUDFLARE_R2_ENDPOINT") or f"https://{os.getenv('CLOUDFLARE_R2_ACCOUNT_ID')}.r2.cloudflarestorage.com"
+
+    async def _start():
+        server_url, api_key, api_secret = _livekit_credentials()
+        server_api_url = server_url.rstrip("/").replace("wss://", "https://", 1).replace("ws://", "http://", 1)
+        client = api.LiveKitAPI(server_api_url, api_key, api_secret)
+        try:
+            output = api.EncodedFileOutput(
+                file_type=api.EncodedFileType.MP4,
+                filepath=object_key,
+                s3=api.S3Upload(
+                    access_key=os.getenv("CLOUDFLARE_R2_ACCESS_KEY_ID"),
+                    secret=os.getenv("CLOUDFLARE_R2_SECRET_ACCESS_KEY"),
+                    bucket=bucket, region="auto", endpoint=endpoint, force_path_style=True))
+            request = api.RoomCompositeEgressRequest(
+                room_name=meeting.room_name, layout="speaker", file_outputs=[output])
+            return await client.egress.start_room_composite_egress(request)
+        finally:
+            await client.aclose()
+
+    try:
+        info = asyncio.run(_start())
+        recording.egress_id = getattr(info, "egress_id", "") or ""
+        recording.status = LessonRecording.Status.RECORDING
+        recording.save(update_fields=("egress_id", "status"))
+    except Exception as exc:
+        recording.status = LessonRecording.Status.FAILED
+        recording.error_message = str(exc)[:500]
+        recording.completed_at = timezone.now()
+        recording.save(update_fields=("status", "error_message", "completed_at"))
+        raise
+    return recording
+
+
+def stop_livekit_recording(lesson):
+    from django.utils import timezone
+    from .models import LessonRecording
+    recording = LessonRecording.objects.filter(
+        lesson=lesson, status__in=(LessonRecording.Status.STARTING, LessonRecording.Status.RECORDING)
+    ).order_by("-created_at").first()
+    if not recording or not recording.egress_id:
+        return recording
+
+    async def _stop():
+        server_url, api_key, api_secret = _livekit_credentials()
+        server_api_url = server_url.rstrip("/").replace("wss://", "https://", 1).replace("ws://", "http://", 1)
+        client = api.LiveKitAPI(server_api_url, api_key, api_secret)
+        try:
+            return await client.egress.stop_egress(api.StopEgressRequest(egress_id=recording.egress_id))
+        finally:
+            await client.aclose()
+
+    info = asyncio.run(_stop())
+    recording.status = LessonRecording.Status.PROCESSING
+    recording.completed_at = timezone.now()
+    recording.duration_seconds = int(getattr(info, "duration", 0) or 0)
+    recording.save(update_fields=("status", "completed_at", "duration_seconds"))
+    return recording
+
+
+def get_recording_download_url(recording, download=False):
+    from .models import LessonRecording
+    if not recording.object_key or not recording.is_enabled:
+        return None
+    try:
+        client, bucket = _r2_client()
+        meta = client.head_object(Bucket=bucket, Key=recording.object_key)
+        recording.file_size_bytes = int(meta.get("ContentLength", 0) or 0)
+        if recording.status == LessonRecording.Status.PROCESSING:
+            recording.status = LessonRecording.Status.READY
+        recording.save(update_fields=("file_size_bytes", "status"))
+        params = {"Bucket": bucket, "Key": recording.object_key}
+        if download:
+            safe_name = "".join(ch for ch in (recording.lesson.topic or recording.lesson.title) if ch.isalnum() or ch in " -_").strip() or "LiveLearn-recording"
+            params["ResponseContentDisposition"] = f'attachment; filename="{safe_name}.mp4"'
+        else:
+            params["ResponseContentDisposition"] = "inline"
+            params["ResponseContentType"] = "video/mp4"
+        ttl = int(os.getenv("R2_PRESIGNED_URL_TTL", "900"))
+        return client.generate_presigned_url("get_object", Params=params, ExpiresIn=max(60, min(ttl, 3600)))
+    except Exception:
+        return None
+
+
+def delete_recording_object(object_key):
+    if not object_key:
+        return
+    client, bucket = _r2_client()
+    client.delete_object(Bucket=bucket, Key=object_key)
