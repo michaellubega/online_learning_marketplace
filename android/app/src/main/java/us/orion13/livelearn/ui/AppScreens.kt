@@ -89,7 +89,7 @@ fun AppScreen(
     onSignOut: () -> Unit,
     onOpenLesson: (String) -> Unit,
     onSaveProfile: (String, String, String) -> Unit,
-    onCreateLesson: (String?, Boolean, Int, Boolean) -> Unit,
+    onCreateLesson: (String?, Boolean, Int, Boolean, String, String) -> Unit,
     onPlans: () -> Unit,
     onMessage: (String) -> Unit,
     onAdmin: () -> Unit
@@ -110,9 +110,9 @@ fun AppScreen(
             subjects = subjects,
             creating = creating,
             onBack = { showCreate = false },
-            onStart = { subjectId, general, duration, isFree ->
+            onStart = { subjectId, general, duration, isFree, topic, subtopic ->
                 showCreate = false
-                onCreateLesson(subjectId, general, duration, isFree)
+                onCreateLesson(subjectId, general, duration, isFree, topic, subtopic)
             }
         )
         return
