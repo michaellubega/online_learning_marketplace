@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -9,7 +11,7 @@ val releaseStorePassword = System.getenv("LIVELEARN_KEYSTORE_PASSWORD")
 val releaseKeyAlias = System.getenv("LIVELEARN_KEY_ALIAS")
 val releaseKeyPassword = System.getenv("LIVELEARN_KEY_PASSWORD")
 
-val liveLearnVersion = java.util.Properties().apply {
+val liveLearnVersion = Properties().apply {
     rootProject.file("version.properties").inputStream().use { load(it) }
 }
 
