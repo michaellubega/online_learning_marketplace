@@ -313,8 +313,15 @@ def stop_livekit_recording(lesson):
     info = asyncio.run(_stop())
     recording.status = LessonRecording.Status.PROCESSING
     recording.completed_at = timezone.now()
-    recording.duration_seconds = int(getattr(info, "duration", 0) or 0)
-    recording.save(update_fields=("status", "completed_at", "duration_seconds"))
+    file_results = list(getattr(info, "file_results", []) or [])
+    file_duration_ns = int(getattr(file_results[0], "duration", 0) or 0) if file_results else 0
+    started_at = int(getattr(info, "started_at", 0) or 0)
+    ended_at = int(getattr(info, "ended_at", 0) or 0)
+    duration_ns = file_duration_ns or max(0, ended_at - started_at)
+    recording.duration_seconds = int(duration_ns / 1_000_000_000)
+    if file_results:
+        recording.file_size_bytes = int(getattr(file_results[0], "size", 0) or 0)
+    recording.save(update_fields=("status", "completed_at", "duration_seconds", "file_size_bytes"))
     return recording
 
 
