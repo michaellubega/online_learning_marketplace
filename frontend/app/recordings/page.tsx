@@ -53,6 +53,12 @@ export default function RecordingsPage() {
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  useEffect(() => {
+    if (!items.some(item => item.status === "processing" || item.status === "starting" || item.status === "recording")) return;
+    const timer = window.setInterval(() => load().catch(() => undefined), 10000);
+    return () => window.clearInterval(timer);
+  }, [items, load]);
+
   async function manage(id: string, action: "disable" | "enable" | "delete") {
     if (action === "delete" && !window.confirm("Permanently delete this recording and its MP4 file? This cannot be undone.")) return;
     setBusy(id);
