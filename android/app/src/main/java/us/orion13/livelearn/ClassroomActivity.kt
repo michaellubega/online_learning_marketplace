@@ -141,6 +141,19 @@ class ClassroomActivity:AppCompatActivity(){
   window.statusBarColor=android.graphics.Color.rgb(8,18,14);window.navigationBarColor=android.graphics.Color.rgb(8,18,14)
   androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).let{it.isAppearanceLightStatusBars=false;it.isAppearanceLightNavigationBars=false}
   window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+  setContent {
+   MaterialTheme(colorScheme=darkColorScheme(primary=ACCENT,background=BG,surface=CARD,onSurface=Color.White)) {
+    Column(Modifier.fillMaxSize().background(BG).padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+     Text("Recording notice",color=Color(0xFFFFD27A),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.titleMedium)
+     Spacer(Modifier.height(8.dp))
+     Text("This lesson is recorded automatically and will be available in the LiveLearn lesson library after processing.",color=Color(0xFFFFE7B3),style=MaterialTheme.typography.bodyMedium)
+     Spacer(Modifier.height(18.dp))
+     CircularProgressIndicator(color=ACCENT)
+     Spacer(Modifier.height(8.dp))
+     Text("Preparing your classroom…",color=MUTED,style=MaterialTheme.typography.bodySmall)
+    }
+   }
+  }
   lifecycleScope.launch{try{
    val d=withContext(Dispatchers.IO){join()}
    server=d.optString("server_url");token=d.optString("token");role=d.optString("role","student")
