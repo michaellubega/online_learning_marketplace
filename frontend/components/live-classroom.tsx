@@ -1005,14 +1005,11 @@ function ClassroomRoom({
               />
             ) : (
               <div className={s.stagePlaceholder}>
-                <div className={s.stageBrand} aria-label="LiveLearn — Learn Live">
-                  <div className={s.stageBrandMark} aria-hidden="true">
-                    <span>L</span>
-                    <i />
-                  </div>
+                <div className={s.stageBrand} aria-label="LiveLearn">
+                  <img className={s.stageBrandLogo} src="/livelearn-mark.svg" alt="LiveLearn logo" />
                   <div className={s.stageBrandName}>Livelearn</div>
-                  <div className={s.stageBrandTagline}>Learn Live</div>
                 </div>
+                <div className={s.stageBrandTagline}>Learn Live</div>
                 <div className={s.stageHint}>
                   {role === "teacher"
                     ? isConnected
