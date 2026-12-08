@@ -194,7 +194,8 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 export default function MobileAppPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
-  const [lessons, setLessons] = useState<Lesson[]>([]);\n  const [recordings, setRecordings] = useState<Recording[]>([]);\n  const [recordingsError, setRecordingsError] = useState("");
+  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [recordings, setRecordings] = useState<Recording[]>([]);\n  const [recordingsError, setRecordingsError] = useState("");
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -440,7 +441,8 @@ export default function MobileAppPage() {
     classes: "Classes",
     timetable: "Timetable",
     live: "Live",
-    recordings: "Recordings",\n    profile: "Profile",
+    recordings: "Recordings",
+    profile: "Profile",
   };
 
   return (
