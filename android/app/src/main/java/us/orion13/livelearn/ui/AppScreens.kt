@@ -614,7 +614,9 @@ private fun ClassesScreen(
     val filtered = all.filter { lesson ->
         val matchesText = query.isBlank() ||
             lesson.lessonTitle().contains(query, ignoreCase = true) ||
-            lesson.subjectName().contains(query, ignoreCase = true)
+            lesson.subjectName().contains(query, ignoreCase = true) ||
+            lesson.optString("topic").contains(query, ignoreCase = true) ||
+            lesson.optString("subtopic").contains(query, ignoreCase = true)
         val matchesFilter = when (filter) {
             "Live" -> lesson.isLive(now) || lesson.isJoinable(now)
             "Upcoming" -> lesson.startMillis() > now
