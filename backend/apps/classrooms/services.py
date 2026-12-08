@@ -318,7 +318,7 @@ def stop_livekit_recording(lesson):
     started_at = int(getattr(info, "started_at", 0) or 0)
     ended_at = int(getattr(info, "ended_at", 0) or 0)
     duration_ns = file_duration_ns or max(0, ended_at - started_at)
-    recording.duration_seconds = int(duration_ns / 1_000_000_000)
+    recording.duration_seconds = int(duration_ns / 1_000_000_000) if duration_ns else max(0, int((timezone.now() - recording.created_at).total_seconds()))
     if file_results:
         recording.file_size_bytes = int(getattr(file_results[0], "size", 0) or 0)
     recording.save(update_fields=("status", "completed_at", "duration_seconds", "file_size_bytes"))
