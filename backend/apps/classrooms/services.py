@@ -336,8 +336,8 @@ def get_recording_download_url(recording, download=False):
         else:
             params["ResponseContentDisposition"] = "inline"
             params["ResponseContentType"] = "video/mp4"
-        ttl = int(os.getenv("R2_PRESIGNED_URL_TTL", "900"))
-        return client.generate_presigned_url("get_object", Params=params, ExpiresIn=max(60, min(ttl, 3600)))
+        ttl = int(os.getenv("R2_PRESIGNED_URL_TTL", "14400"))
+        return client.generate_presigned_url("get_object", Params=params, ExpiresIn=max(60, min(ttl, 14400)))
     except Exception:
         return None
 
