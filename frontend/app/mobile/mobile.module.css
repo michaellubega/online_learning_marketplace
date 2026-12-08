@@ -1250,6 +1250,28 @@
   font-weight: 700;
 }
 
+.profileEditForm {
+  gap: 14px;
+}
+
+.profileEditActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.profileEditActions .secondaryButton,
+.profileEditActions .primaryButton {
+  min-width: 0;
+  height: auto;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 14px;
+  font-size: 13px;
+}
+
 .card {
   display: flex;
   flex-direction: column;

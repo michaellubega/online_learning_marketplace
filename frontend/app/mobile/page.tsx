@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest, clearTokens, getAccessToken } from "@/lib/api";
@@ -11,6 +11,7 @@ type User = {
   email: string;
   first_name: string;
   last_name: string;
+  phone_number?: string;
   role: string;
 };
 
@@ -206,6 +207,10 @@ export default function MobileAppPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [now, setNow] = useState(() => Date.now());
   const [showSignOut, setShowSignOut] = useState(false);
+  const [profileEditing, setProfileEditing] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [profileForm, setProfileForm] = useState({ first_name: "", last_name: "", phone_number: "" });
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
   const [formTitle, setFormTitle] = useState("");
@@ -343,6 +348,40 @@ export default function MobileAppPage() {
     setUser(null);
     setShowSignOut(false);
     router.replace("/mobile");
+  }
+
+  function openProfileEditor() {
+    setProfileForm({
+      first_name: user?.first_name || "",
+      last_name: user?.last_name || "",
+      phone_number: user?.phone_number || "",
+    });
+    setProfileError("");
+    setProfileEditing(true);
+  }
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user || profileSaving) return;
+    setProfileSaving(true);
+    setProfileError("");
+    try {
+      const updated = await apiRequest<User>("/auth/me/", {
+        method: "PATCH",
+        body: JSON.stringify({
+          first_name: profileForm.first_name.trim(),
+          last_name: profileForm.last_name.trim(),
+          phone_number: profileForm.phone_number.trim(),
+        }),
+      }, true);
+      setUser(updated);
+      setProfileEditing(false);
+      setNotice("Profile updated.");
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : "Could not update your profile.");
+    } finally {
+      setProfileSaving(false);
+    }
   }
 
   function openCreate() {
@@ -929,6 +968,38 @@ export default function MobileAppPage() {
 
         {tab === "profile" && (
           <>
+            {profileEditing ? (
+              <>
+                <div className={m.heading}>
+                  <h1 className={m.headingTitle}>Edit profile</h1>
+                  <p className={m.headingSub}>Update your details without leaving the mobile app.</p>
+                </div>
+                {profileError && <div className={`${m.notice} ${m.noticeError}`} role="alert">{profileError}</div>}
+                <form className={`${m.card} ${m.profileEditForm}`} onSubmit={saveProfile}>
+                  <label className={m.field}>
+                    <span className={m.fieldLabel}>First name</span>
+                    <input className={m.fieldInput} autoComplete="given-name" value={profileForm.first_name} onChange={(event) => setProfileForm((current) => ({ ...current, first_name: event.target.value }))} />
+                  </label>
+                  <label className={m.field}>
+                    <span className={m.fieldLabel}>Last name</span>
+                    <input className={m.fieldInput} autoComplete="family-name" value={profileForm.last_name} onChange={(event) => setProfileForm((current) => ({ ...current, last_name: event.target.value }))} />
+                  </label>
+                  <label className={m.field}>
+                    <span className={m.fieldLabel}>Phone number</span>
+                    <input className={m.fieldInput} type="tel" autoComplete="tel" required value={profileForm.phone_number} onChange={(event) => setProfileForm((current) => ({ ...current, phone_number: event.target.value }))} placeholder="e.g. +256 700 000 000" />
+                  </label>
+                  <label className={m.field}>
+                    <span className={m.fieldLabel}>Email address</span>
+                    <input className={m.fieldInput} type="email" value={user.email} disabled />
+                  </label>
+                  <div className={m.profileEditActions}>
+                    <button className={m.secondaryButton} type="button" onClick={() => setProfileEditing(false)}>Cancel</button>
+                    <button className={m.primaryButton} type="submit" disabled={profileSaving}>{profileSaving ? "Saving…" : "Save changes"}</button>
+                  </div>
+                </form>
+              </>
+            ) : (
+              <>
             <div className={m.heading}>
               <h1 className={m.headingTitle}>Profile</h1>
               <p className={m.headingSub}>Your account and learning access.</p>
@@ -989,7 +1060,7 @@ export default function MobileAppPage() {
             </section>
 
             <div className={m.actionGrid}>
-              <Link href="/profile" className={m.actionCard}>
+              <button type="button" className={m.actionCard} onClick={openProfileEditor}>
                 <span
                   className={m.actionIcon}
                   style={{ background: "#e8f1eb", color: "#176b52" }}
@@ -1000,7 +1071,7 @@ export default function MobileAppPage() {
                   <span className={m.actionTitle}>Edit profile</span>
                   <span className={m.actionSubtitle}>Update your personal details.</span>
                 </span>
-              </Link>
+              </button>
               <Link href="/subscription" className={m.actionCard}>
                 <span
                   className={m.actionIcon}
@@ -1029,6 +1100,8 @@ export default function MobileAppPage() {
               </span>
             </button>
             <p className={m.version}>LiveLearn mobile · web</p>
+              </>
+            )}
           </>
         )}
       </div>
@@ -1048,7 +1121,10 @@ export default function MobileAppPage() {
               key={value}
               type="button"
               className={`${m.navItem} ${tab === value ? m.navItemActive : ""}`}
-              onClick={() => setTab(value)}
+              onClick={() => {
+                setTab(value);
+                if (value !== "profile") setProfileEditing(false);
+              }}
             >
               <span className={m.navPill}>
                 <Icon name={icon} size={19} />
