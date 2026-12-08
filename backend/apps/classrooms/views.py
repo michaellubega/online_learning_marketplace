@@ -874,6 +874,8 @@ class LessonRecordingListView(APIView):
         is_admin = request.user.is_staff or getattr(request.user, "role", "") == "admin"
         if not is_admin:
             queryset = queryset.filter(is_enabled=True, status__in=(LessonRecording.Status.READY, LessonRecording.Status.PROCESSING))
+            if getattr(request.user, "role", "") == "student" and not user_has_subscription_access(request.user):
+                queryset = queryset.filter(Q(lesson__is_free=True) | Q(lesson__is_general_meeting=True))
         if term:
             queryset = queryset.filter(Q(lesson__title__icontains=term) | Q(lesson__topic__icontains=term) | Q(lesson__subtopic__icontains=term) | Q(lesson__subject__name__icontains=term) | Q(lesson__teacher__first_name__icontains=term) | Q(lesson__teacher__last_name__icontains=term))
         results = []
