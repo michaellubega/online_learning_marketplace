@@ -144,6 +144,20 @@ function ClassroomRoom({
   const connectionState = useConnectionState();
   const participants = useParticipants();
   const { localParticipant } = useLocalParticipant();
+
+  // Ask students for microphone permission as soon as they enter the room.
+  // Acquire and immediately stop a temporary track: this grants browser access
+  // without publishing audio or unmuting the student's microphone.
+  useEffect(() => {
+    if (role !== "student" || connectionState !== "connected" || typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
+    let active = true;
+    void navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+      stream.getTracks().forEach((track) => track.stop());
+    }).catch(() => {
+      if (active) showNotice("Microphone access is needed to speak in class. Allow it in your browser settings, then tap the microphone.", "warn");
+    });
+    return () => { active = false; };
+  }, [role, connectionState, showNotice]);
   const tracks = useTracks(
     [Track.Source.Camera, Track.Source.ScreenShare]
   ).filter((track): track is TrackReference => Boolean(track.publication && track.publication.isSubscribed));
