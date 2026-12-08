@@ -1,6 +1,11 @@
 package us.orion13.livelearn
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import java.io.File
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
@@ -34,7 +39,7 @@ import java.time.Instant
 internal const val API = "https://learn.orion13.us/api/backend"
 private const val PREFS = "livelearn_session"
 
-private enum class Screen { Boot, Welcome, Login, Register, App, Plans }
+private enum class Screen { Boot, Welcome, Login, Register, App, Plans, UpdateRequired }
 
 class MainActivity : AppCompatActivity() {
     private var token = ""
@@ -53,6 +58,9 @@ class MainActivity : AppCompatActivity() {
     private var creating by mutableStateOf(false)
     private var notice by mutableStateOf("")
     private var noticeIsError by mutableStateOf(true)
+    private var requiredUpdate by mutableStateOf<AppUpdate?>(null)
+    private var updateBusy by mutableStateOf(false)
+    private var pendingInstallFile: File? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,11 +72,17 @@ class MainActivity : AppCompatActivity() {
         // subscription screen instead of sending learners to a browser.
         openPlansOnLaunch = intent?.getBooleanExtra("open_plans", false) == true
         setContent { LiveLearnTheme { Root() } }
-        if (token.isBlank()) screen = Screen.Welcome else loadAccount()
+        checkForMandatoryUpdate()
     }
 
     override fun onResume() {
         super.onResume()
+        pendingInstallFile?.let { file ->
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
+                pendingInstallFile = null
+                launchApkInstaller(file)
+            }
+        }
         if (screen == Screen.App) {
             refreshLessons()
             loadSubscriptionAccess()
@@ -96,6 +110,11 @@ class MainActivity : AppCompatActivity() {
     private fun Root() {
         when (screen) {
             Screen.Boot -> BootScreen()
+            Screen.UpdateRequired -> MandatoryUpdateScreen(
+                versionName = requiredUpdate?.versionName.orEmpty(),
+                busy = updateBusy,
+                onUpdate = { downloadAndInstallUpdate() }
+            )
             Screen.Welcome -> WelcomeScreen(notice, noticeIsError, { open(Screen.Login) }) { open(Screen.Register) }
             Screen.Login -> AuthScreen(
                 AuthMode.SignIn, notice, noticeIsError, busy,
@@ -136,6 +155,57 @@ class MainActivity : AppCompatActivity() {
                 onRefresh = { loadSubscriptionAccess() },
                 onMessage = { toast(it) }
             )
+        }
+    }
+
+    private fun checkForMandatoryUpdate() {
+        lifecycleScope.launch {
+            val update = try { checkLatestLiveLearnUpdate() } catch (_: Exception) { null }
+            if (update != null && update.versionCode > BuildConfig.VERSION_CODE) {
+                requiredUpdate = update
+                screen = Screen.UpdateRequired
+            } else {
+                if (token.isBlank()) screen = Screen.Welcome else loadAccount()
+            }
+        }
+    }
+
+    private fun downloadAndInstallUpdate() {
+        val update = requiredUpdate ?: return
+        if (updateBusy) return
+        updateBusy = true
+        lifecycleScope.launch {
+            try {
+                val apk = withContext(Dispatchers.IO) { downloadLiveLearnApk(update.apkUrl, cacheDir) }
+                val archive = packageManager.getPackageArchiveInfo(apk.absolutePath, 0)
+                    ?: throw IllegalStateException("The downloaded update is not a valid Android package.")
+                if (archive.packageName != packageName || archive.versionCode < update.versionCode) {
+                    throw IllegalStateException("The downloaded APK does not match the required LiveLearn update.")
+                }
+                updateBusy = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+                    pendingInstallFile = apk
+                    startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                    toast("Allow LiveLearn to install updates, then return here.")
+                } else {
+                    launchApkInstaller(apk)
+                }
+            } catch (error: Exception) {
+                updateBusy = false
+                toast(error.message ?: "Could not download the update. Please try again.")
+            }
+        }
+    }
+
+    private fun launchApkInstaller(apk: File) {
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(intent)
+        } catch (error: Exception) {
+            toast(error.message ?: "Android could not open the package installer.")
         }
     }
 
