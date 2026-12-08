@@ -88,7 +88,11 @@ export default function ClassroomPage() {
   }
 
   return (
-    <LiveClassroom
+    <div style={{minHeight:"100vh"}}>
+      <div role="status" style={{padding:"9px 16px",background:"#fff7e6",color:"#704d00",fontSize:13,textAlign:"center"}}>
+        Recording notice: this lesson is recorded automatically and will be available in the LiveLearn lesson library after processing.
+      </div>
+      <LiveClassroom
       serverUrl={details.server_url}
       token={details.token}
       title={details.lesson.title}
@@ -98,6 +102,7 @@ export default function ClassroomPage() {
       role={details.role}
       teacherIdentity={details.teacher_identity || details.lesson.teacher}
       onLeave={() => router.push(postAuthDestination())}
-    />
+      />
+    </div>
   );
 }
