@@ -435,6 +435,12 @@ class ClassroomActivity:AppCompatActivity(){
      TextButton(onClick={finish()},contentPadding=PaddingValues(horizontal=5.dp)){Text("✕",color=Color(0xFFFDA4AF))}
     }
    }
+   if(!immersiveScreen){
+    Row(Modifier.fillMaxWidth().background(Color(0xFF3B2A12)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+     Text("REC",color=Color(0xFFFFD27A),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.labelSmall)
+     Text("This lesson is being recorded automatically.",color=Color(0xFFFFE7B3),style=MaterialTheme.typography.labelSmall)
+    }
+   }
 
    Box(
     (if(immersiveScreen)Modifier.fillMaxSize() else Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp))
