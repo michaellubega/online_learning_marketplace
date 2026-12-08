@@ -195,7 +195,8 @@ export default function MobileAppPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
-  const [recordings, setRecordings] = useState<Recording[]>([]);\n  const [recordingsError, setRecordingsError] = useState("");
+  const [recordings, setRecordings] = useState<Recording[]>([]);
+  const [recordingsError, setRecordingsError] = useState("");
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
