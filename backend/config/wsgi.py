@@ -45,13 +45,26 @@ def initialise_database():
         # This app's existing production tables predate formal migrations.
         # Ensure newly introduced moderation tables are created even when
         # makemigrations reports no migration-state changes in the deployed image.
-        from apps.classrooms.models import WaitingRoomEntry, ClassroomMessage
+        from apps.classrooms.models import (
+            WaitingRoomEntry,
+            ClassroomMessage,
+            LessonRecording,
+        )
         existing_tables = set(connection.introspection.table_names())
-        for model in (WaitingRoomEntry, ClassroomMessage):
+        for model in (WaitingRoomEntry, ClassroomMessage, LessonRecording):
             if model._meta.db_table not in existing_tables:
+                print(f"Creating missing production table: {model._meta.db_table}", flush=True)
                 with connection.schema_editor() as schema_editor:
                     schema_editor.create_model(model)
                 existing_tables.add(model._meta.db_table)
+            else:
+                print(f"Production table already exists: {model._meta.db_table}", flush=True)
+
+        # Verify the recording table explicitly before Gunicorn starts serving requests.
+        if LessonRecording._meta.db_table not in set(connection.introspection.table_names()):
+            raise RuntimeError(
+                f"Required recording table {LessonRecording._meta.db_table} was not created."
+            )
 
         # Remove the retired public orientation lesson from existing databases.
         # This is deliberately targeted so ordinary lessons and General Meetings remain untouched.
