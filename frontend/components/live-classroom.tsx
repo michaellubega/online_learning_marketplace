@@ -172,6 +172,7 @@ function ClassroomRoom({
   const [screenShareMessage, setScreenShareMessage] = useState<{ sender: string; text: string; id: number } | null>(null);
   const [inviteVisible, setInviteVisible] = useState(false);
   const [participation, setParticipation] = useState<"viewer" | "participating">("viewer");
+  const [cameraFacing, setCameraFacing] = useState<"user" | "environment">("user");
   const [, setPermissionTick] = useState(0);
 
   const chatListRef = useRef<HTMLDivElement | null>(null);
@@ -804,10 +805,25 @@ function ClassroomRoom({
     }
     try {
       const next = !camOn;
-      await localParticipant.setCameraEnabled(next);
+      await localParticipant.setCameraEnabled(next, { facingMode: cameraFacing });
       if (next && role === "student") setParticipation("participating");
     } catch {
       showNotice("Camera permission is required to turn on your video.", "error");
+    }
+  };
+
+  const switchTeacherCamera = async () => {
+    if (role !== "teacher") return;
+    const nextFacing = cameraFacing === "user" ? "environment" : "user";
+    try {
+      if (camOn) {
+        await localParticipant.setCameraEnabled(false);
+        await localParticipant.setCameraEnabled(true, { facingMode: nextFacing });
+      }
+      setCameraFacing(nextFacing);
+      showNotice(nextFacing === "environment" ? "Switched to the back camera." : "Switched to the front camera.");
+    } catch {
+      showNotice("This device may not have another camera available.", "warn");
     }
   };
 
@@ -1494,20 +1510,36 @@ function ClassroomRoom({
 
 
         {role === "teacher" && (
-          <button
-            type="button"
-            className={`${s.control} ${camOn ? s.controlOn : s.controlOff} ${
-              !canUseMedia ? s.controlDisabled : ""
-            }`}
-            onClick={() => void toggleCamera()}
-            title={canUseMedia ? (camOn ? "Turn off camera" : "Turn on camera") : "The teacher must invite you to participate"}
-          >
-            <span className={s.controlIcon} aria-hidden="true">
-              <svg className={s.mediaIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                {camOn ? <><rect x="3" y="6" width="13" height="12" rx="2.5" /><path d="m16 10 5-3v10l-5-3z" /></> : <><path d="m3 3 18 18M10.5 6H14a2 2 0 0 1 2 2v.5l5-3v13l-5-3V16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 1-1.7" /></>}
-              </svg>
-            </span>
-          </button>
+          <>
+            <button
+              type="button"
+              className={`${s.control} ${camOn ? s.controlOn : s.controlOff} ${
+                !canUseMedia ? s.controlDisabled : ""
+              }`}
+              onClick={() => void toggleCamera()}
+              title={camOn ? "Turn off camera" : "Turn on camera"}
+              aria-label={camOn ? "Turn off camera" : "Turn on camera"}
+            >
+              <span className={s.controlIcon} aria-hidden="true">
+                <svg className={s.mediaIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  {camOn ? <><rect x="3" y="6" width="13" height="12" rx="2.5" /><path d="m16 10 5-3v10l-5-3z" /></> : <><path d="m3 3 18 18M10.5 6H14a2 2 0 0 1 2 2v.5l5-3v13l-5-3V16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 1-1.7" /></>}
+                </svg>
+              </span>
+            </button>
+            <button
+              type="button"
+              className={s.control}
+              onClick={() => void switchTeacherCamera()}
+              title={cameraFacing === "user" ? "Switch to back camera" : "Switch to front camera"}
+              aria-label={cameraFacing === "user" ? "Switch to back camera" : "Switch to front camera"}
+            >
+              <span className={s.controlIcon} aria-hidden="true">
+                <svg className={s.mediaIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 7v5h-5M4 17v-5h5" /><path d="M5.6 9A7 7 0 0 1 18 6.5L20 12M4 12l2 5.5A7 7 0 0 0 18.4 15" />
+                </svg>
+              </span>
+            </button>
+          </>
         )}
 
         <button
