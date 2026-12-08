@@ -41,15 +41,25 @@ export default function LecturerWorkspacePage() {
     const current = await apiRequest<User>("/auth/me/", {}, true);
     if (current.role !== "lecturer") throw new Error("This workspace is available to approved teachers only.");
     setUser(current);
-    const [allSubjects, lessonData] = await Promise.all([
+    const [subjectsResult, lessonsResult] = await Promise.allSettled([
       apiRequest<Subject[]>("/classrooms/subjects/", {}, true),
       apiRequest<Lesson[]>("/classrooms/lessons/", {}, true),
     ]);
-    // Teachers may teach any active subject; no administrator assignment is required.
+    // Keep subject selection independent from the lesson-history endpoint. A
+    // lesson-list failure must not leave the Start button disabled.
+    const allSubjects = subjectsResult.status === "fulfilled" ? subjectsResult.value : [];
     setSubjects(allSubjects);
-    setLessons(getLatestAvailableLesson(lessonData));
     setSubjectId(previous => allSubjects.some(item => item.id === previous) ? previous : allSubjects[0]?.id || "");
-    setMessage("");
+    if (lessonsResult.status === "fulfilled") {
+      setLessons(getLatestAvailableLesson(lessonsResult.value));
+      setMessage("");
+    } else {
+      setLessons([]);
+      setMessage("Your lesson list could not be loaded, but you can still start a new lesson or General Meeting.");
+    }
+    if (subjectsResult.status === "rejected") {
+      setMessage("Subjects could not be loaded. General Meeting is still available; please refresh or contact the administrator for subject classes.");
+    }
   }
 
   useEffect(() => {
