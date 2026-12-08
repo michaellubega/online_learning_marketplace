@@ -66,6 +66,12 @@ class PublicLessonJoinView(APIView):
         if not lesson.is_general_meeting and now < lesson.starts_at - timedelta(minutes=15) and not same_local_day:
             raise PermissionDenied("This free lesson is not within its joining window.")
         meeting = create_or_get_meeting(lesson)
+        if host:
+            try:
+                start_livekit_recording(lesson, meeting)
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception("Automatic public-class recording failed for lesson %s", lesson.id)
         from livekit import api
         import os
         server_url, key, secret = os.getenv("LIVEKIT_URL"), os.getenv("LIVEKIT_API_KEY"), os.getenv("LIVEKIT_API_SECRET")
@@ -855,7 +861,7 @@ class LessonRecordingListView(APIView):
         queryset = LessonRecording.objects.select_related("lesson", "lesson__subject", "lesson__teacher")
         is_admin = request.user.is_staff or getattr(request.user, "role", "") == "admin"
         if not is_admin:
-            queryset = queryset.filter(is_enabled=True, status=LessonRecording.Status.READY)
+            queryset = queryset.filter(is_enabled=True, status__in=(LessonRecording.Status.READY, LessonRecording.Status.PROCESSING))
         if term:
             queryset = queryset.filter(Q(lesson__title__icontains=term) | Q(lesson__topic__icontains=term) | Q(lesson__subtopic__icontains=term) | Q(lesson__subject__name__icontains=term) | Q(lesson__teacher__first_name__icontains=term) | Q(lesson__teacher__last_name__icontains=term))
         results = []
@@ -869,7 +875,7 @@ class LessonRecordingListView(APIView):
                 "created_at": recording.created_at, "completed_at": recording.completed_at,
                 "duration_seconds": recording.duration_seconds, "file_size_bytes": recording.file_size_bytes,
                 "status": recording.status, "is_enabled": recording.is_enabled,
-                "watch_url": get_recording_download_url(recording, False) if recording.is_enabled and recording.status == LessonRecording.Status.READY else None,
+                "watch_url": get_recording_download_url(recording, False) if recording.is_enabled and recording.status in (LessonRecording.Status.READY, LessonRecording.Status.PROCESSING) else None,
                 "download_url": get_recording_download_url(recording, True) if recording.is_enabled and recording.status == LessonRecording.Status.READY else None,
             })
         return Response({"results": results})
