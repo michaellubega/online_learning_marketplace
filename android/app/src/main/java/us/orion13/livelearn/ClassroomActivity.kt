@@ -254,6 +254,12 @@ class ClassroomActivity:AppCompatActivity(){
   var subscribedIdentities by remember{mutableStateOf<Set<String>>(emptySet())}
   LaunchedEffect(people.map{it.identity?.value.orEmpty()}) {
    val identities=people.mapNotNull{it.identity?.value?.takeIf{value->value.isNotBlank()&&value.matches(Regex("[0-9a-fA-F-]{36}"))}}
+   if(role=="student") identities.forEach{identity->
+    if(!initializedSpeakingIdentities.contains(identity)){
+     initializedSpeakingIdentities.add(identity)
+     if(!speakingParticipants.contains(identity))speakingParticipants.add(identity)
+    }
+   }
    while(true){
     subscribedIdentities=withContext(Dispatchers.IO){fetchSubscribedIdentities(identities)}
     delay(30000)
@@ -270,6 +276,7 @@ class ClassroomActivity:AppCompatActivity(){
   var hand by remember{mutableStateOf(false)}
   val raisedHands=remember{mutableStateListOf<String>()}
   val speakingParticipants=remember{mutableStateListOf<String>()}
+  val initializedSpeakingIdentities=remember{mutableStateListOf<String>()}
   var latestReaction by remember{mutableStateOf("")}
   val reactionFeed = remember { mutableStateListOf<Triple<String, String, Long>>() }
   fun addReaction(name: String, emoji: String) {
