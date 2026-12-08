@@ -33,6 +33,18 @@ def _complete_expired_lessons():
     for lesson in LiveLesson.objects.filter(status=LiveLesson.Status.SCHEDULED).only("id", "starts_at", "duration_minutes").iterator():
         if lesson.ends_at <= now:
             expired_ids.append(lesson.id)
+            meeting = LiveMeeting.objects.filter(lesson_id=lesson.id, status=LiveMeeting.Status.CREATED).first()
+            try:
+                stop_livekit_recording(lesson)
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception("Could not stop expired lesson recording %s", lesson.id)
+            if meeting:
+                try:
+                    end_livekit_room(meeting.room_name)
+                except Exception:
+                    import logging
+                    logging.getLogger(__name__).exception("Could not close expired lesson room %s", lesson.id)
     if expired_ids:
         LiveLesson.objects.filter(id__in=expired_ids, status=LiveLesson.Status.SCHEDULED).update(status=LiveLesson.Status.COMPLETED)
         LiveMeeting.objects.filter(lesson_id__in=expired_ids, status=LiveMeeting.Status.CREATED).update(
