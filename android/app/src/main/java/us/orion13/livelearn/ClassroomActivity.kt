@@ -771,7 +771,7 @@ class ClassroomActivity:AppCompatActivity(){
   return buildSet{for(i in 0 until values.length())add(values.optString(i))}
  }
  private fun grant(identity:String,allow:Boolean=true){
-  val c=apiUrl("classrooms/lessons/$lessonId/participants/speaking-permission").openConnection() as HttpURLConnection
+  val c=apiUrl("classrooms/lessons/$lessonId/participants/speaking-permission/").openConnection() as HttpURLConnection
   c.requestMethod="POST";c.connectTimeout=10000;c.readTimeout=15000;c.setRequestProperty("Authorization","Bearer $access");c.setRequestProperty("Content-Type","application/json");c.doOutput=true
   c.outputStream.use{it.write(JSONObject().put("participant_identity",identity).put("allow",allow).toString().toByteArray())}
   val code=c.responseCode;val b=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()};c.disconnect()
