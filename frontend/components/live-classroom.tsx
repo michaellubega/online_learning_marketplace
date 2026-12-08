@@ -231,8 +231,13 @@ function ClassroomRoom({
     [participants, teacherIdentity]
   );
 
-  const canPublish = Boolean(
-    role === "teacher" || localParticipant?.permissions?.canPublish
+  // The reliable classroom signal is the immediate source of truth; LiveKit's
+  // local permissions object can update a render later.
+  const [speakingPermissionOverride, setSpeakingPermissionOverride] = useState<boolean | null>(null);
+  const canPublish = role === "teacher" || (
+    speakingPermissionOverride !== null
+      ? speakingPermissionOverride
+      : Boolean(localParticipant?.permissions?.canPublish)
   );
   const canUseMedia =
     role === "teacher" || (canPublish && participation === "participating");
@@ -435,12 +440,16 @@ function ClassroomRoom({
       on: (event: string, handler: () => void) => void;
       off: (event: string, handler: () => void) => void;
     };
-    const handler = () => setPermissionTick((value) => value + 1);
+    const handler = () => {
+      setPermissionTick((value) => value + 1);
+      const permission = localParticipant?.permissions?.canPublish;
+      if (typeof permission === "boolean") setSpeakingPermissionOverride(permission);
+    };
     eventBus.on(eventName, handler);
     return () => {
       eventBus.off(eventName, handler);
     };
-  }, [room]);
+  }, [room, localParticipant]);
 
   // A learner only publishes after the teacher grants permission. When that
   // permission is revoked, stop every local publication immediately.
@@ -486,6 +495,7 @@ function ClassroomRoom({
           void loadHands();
         } else if (signal.type === "speaking_permission") {
           setPermissionTick((value) => value + 1);
+          setSpeakingPermissionOverride(Boolean(signal.allow));
           if (signal.allow) {
             // Keep media muted, but unlock the student's mic control immediately.
             setParticipation("participating");
