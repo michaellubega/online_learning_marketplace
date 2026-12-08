@@ -4,7 +4,7 @@ import uuid
 from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.utils import timezone
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Q
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -14,6 +14,46 @@ from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLe
 from .serializers import SubjectSerializer, LiveLessonSerializer
 from .services import create_or_get_meeting, issue_livekit_token, issue_livekit_guest_token, remove_livekit_participant, set_livekit_participant_publish_permission, end_livekit_room, mute_livekit_participant_tracks, send_livekit_data, start_livekit_recording, stop_livekit_recording, get_recording_download_url, delete_recording_object
 from apps.payments.services import user_has_subscription_access
+
+
+_lesson_topic_schema_ready = False
+
+
+def _ensure_lesson_topic_schema():
+    """Repair legacy production databases before lesson serializers query new fields."""
+    global _lesson_topic_schema_ready
+    if _lesson_topic_schema_ready:
+        return
+    table = LiveLesson._meta.db_table
+    quote = connection.ops.quote_name
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            for field_name in ("topic", "subtopic"):
+                field = LiveLesson._meta.get_field(field_name)
+                cursor.execute(
+                    f"ALTER TABLE IF EXISTS {quote(table)} "
+                    f"ADD COLUMN IF NOT EXISTS {quote(field.column)} "
+                    f"{field.db_type(connection)} NOT NULL DEFAULT ''"
+                )
+                cursor.execute(
+                    f"ALTER TABLE IF EXISTS {quote(table)} "
+                    f"ALTER COLUMN {quote(field.column)} DROP DEFAULT"
+                )
+    else:
+        with connection.cursor() as cursor:
+            tables = set(connection.introspection.table_names(cursor))
+            if table in tables:
+                columns = {
+                    column.name
+                    for column in connection.introspection.get_table_description(cursor, table)
+                }
+                for field_name in ("topic", "subtopic"):
+                    field = LiveLesson._meta.get_field(field_name)
+                    if field.column not in columns:
+                        with connection.schema_editor() as editor:
+                            editor.add_field(LiveLesson, field)
+                        columns.add(field.column)
+    _lesson_topic_schema_ready = True
 
 
 def _is_teacher_role(user):
@@ -28,6 +68,7 @@ def _has_teacher_privileges(user):
 
 def _complete_expired_lessons():
     """Close scheduled lessons at their exact configured end time."""
+    _ensure_lesson_topic_schema()
     now = timezone.now()
     expired_ids = []
     for lesson in LiveLesson.objects.filter(status=LiveLesson.Status.SCHEDULED).only("id", "starts_at", "duration_minutes").iterator():
