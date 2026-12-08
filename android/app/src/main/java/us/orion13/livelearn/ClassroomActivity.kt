@@ -65,7 +65,7 @@ import io.livekit.android.room.Room
 import io.livekit.android.room.track.LocalAudioTrackOptions
 import io.livekit.android.room.track.Track
 import io.livekit.android.room.track.LocalVideoTrack
-import io.livekit.android.room.track.video.CameraPosition
+import io.livekit.android.room.track.CameraPosition
 import io.livekit.android.room.track.screencapture.ScreenCaptureParams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
