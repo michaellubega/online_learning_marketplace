@@ -256,7 +256,7 @@ def start_livekit_recording(lesson, meeting):
     if existing:
         return existing
     _, bucket = _r2_client()
-    object_key = f"recordings/{lesson.id}/{lesson.id}.mp4"
+    object_key = f"recordings/{lesson.id}/{secrets.token_hex(10)}.mp4"
     recording = LessonRecording.objects.create(lesson=lesson, object_key=object_key)
     endpoint = os.getenv("CLOUDFLARE_R2_ENDPOINT") or f"https://{os.getenv('CLOUDFLARE_R2_ACCOUNT_ID')}.r2.cloudflarestorage.com"
 
