@@ -17,6 +17,8 @@ type Lesson = {
   is_free: boolean;
   status: string;
   teacher_name?: string;
+  topic?: string;
+  subtopic?: string;
 };
 type Access = { has_access: boolean; is_vip: boolean };
 
@@ -31,6 +33,7 @@ export default function LiveLessonsPage() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [hasPaidAccess, setHasPaidAccess] = useState(false);
   const [message, setMessage] = useState("Loading live lessons…");
+  const [search, setSearch] = useState("");
 
   const loadLessons = useCallback(async () => {
     const [items, access] = await Promise.all([
@@ -98,8 +101,9 @@ export default function LiveLessonsPage() {
       <section className="panel" style={{marginBottom:22}}>
         <div className="page-kicker">AVAILABLE NOW</div>
         <h2 style={{marginTop:6}}>{lessons.length} {lessons.length === 1 ? "classroom" : "classrooms"} available</h2>
-        {lessons.length ? <div style={{display:"grid",gap:12,marginTop:16}}>
-          {lessons.map(lesson => {
+        <input aria-label="Search lessons" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search subject, topic, subtopic or teacher…" style={{display:"block",width:"100%",maxWidth:520,marginTop:14,marginBottom:14}} />
+        {lessons.filter(lesson => [lesson.title, lesson.subject_name, lesson.topic, lesson.subtopic, lesson.teacher_name].join(" ").toLowerCase().includes(search.toLowerCase())).length ? <div style={{display:"grid",gap:12,marginTop:16}}>
+          {lessons.filter(lesson => [lesson.title, lesson.subject_name, lesson.topic, lesson.subtopic, lesson.teacher_name].join(" ").toLowerCase().includes(search.toLowerCase())).map(lesson => {
             const allowed = isTeacher || isAdmin || lesson.is_free || hasPaidAccess || lesson.is_general_meeting;
             return <article key={lesson.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:14,flexWrap:"wrap",padding:16,border:"1px solid #e3e7ef",borderRadius:12}}>
               <div style={{minWidth:0,flex:"1 1 260px"}}>
@@ -107,7 +111,8 @@ export default function LiveLessonsPage() {
                   <strong>{lesson.title}</strong>
                   <span className="status-pill">Available now</span>
                 </div>
-                <div className="muted" style={{marginTop:6}}>{lesson.is_general_meeting ? "General Meeting" : lesson.subject_name || "Subject lesson"} · {lesson.teacher_name || "Science Hub teacher"} · {lesson.duration_minutes} min</div>
+                <div className="muted" style={{marginTop:6}}>{lesson.is_general_meeting ? "General Meeting" : lesson.subject_name || "Subject lesson"} · {lesson.teacher_name || "LiveLearn teacher"} · {lesson.duration_minutes} min</div>
+                {(lesson.topic || lesson.subtopic) && <div className="muted" style={{marginTop:4}}>{lesson.topic}{lesson.subtopic ? " · " + lesson.subtopic : ""}</div>}
                 <div className="muted" style={{marginTop:4}}>{lesson.is_general_meeting || lesson.is_free ? "Open lesson" : "Subscriber / VIP lesson"}</div>
               </div>
               {allowed
