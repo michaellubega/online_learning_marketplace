@@ -17,10 +17,16 @@ class RegisterSerializer(serializers.ModelSerializer):
         return User.objects.create_user(username=email, email=email, phone_number=validated_data["phone_number"], password=validated_data["password"], role=User.Role.STUDENT)
 
 class UserSerializer(serializers.ModelSerializer):
+    # Match the UI's administrator check to the backend's actual permissions.
+    is_admin = serializers.SerializerMethodField()
+
     class Meta:
         model = User
-        fields = ("id", "email", "phone_number", "first_name", "last_name", "role", "is_email_verified", "is_phone_verified")
+        fields = ("id", "email", "phone_number", "first_name", "last_name", "role", "is_admin", "is_email_verified", "is_phone_verified")
         read_only_fields = fields
+
+    def get_is_admin(self, obj):
+        return bool(obj.is_staff or obj.role == User.Role.ADMIN)
 
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):
