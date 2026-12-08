@@ -27,7 +27,7 @@ type Recording = {
 export default function RecordingsPage() {
   const [items, setItems] = useState<Recording[]>([]);
   const [search, setSearch] = useState("");
-  const [role, setRole] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
   const [message, setMessage] = useState("Loading recordings…");
   const [busy, setBusy] = useState("");
 
@@ -40,8 +40,8 @@ export default function RecordingsPage() {
 
   useEffect(() => {
     if (!getAccessToken()) { setMessage("Please sign in to access lesson recordings."); return; }
-    apiRequest<{role:string}>("/auth/me/", {}, true)
-      .then(data => { setRole(data.role); })
+    apiRequest<{role:string;is_admin?:boolean}>("/auth/me/", {}, true)
+      .then(data => { setIsAdmin(Boolean(data.is_admin || data.role === "admin")); })
       .catch(error => { setMessage(error instanceof Error ? error.message : "Could not load recordings."); });
   }, []);
 
@@ -75,7 +75,6 @@ export default function RecordingsPage() {
     }
   }
 
-  const isAdmin = role === "admin";
   const fmtDuration = (seconds: number) => seconds ? `${Math.floor(seconds / 60)} min` : "Processing";
   const fmtSize = (bytes: number) => bytes ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : "—";
 
