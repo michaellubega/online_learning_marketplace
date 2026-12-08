@@ -121,8 +121,8 @@ class MainActivity : AppCompatActivity() {
                 onSignOut = { signOut() },
                 onOpenLesson = { openClassroom(it) },
                 onSaveProfile = { first, last, phone -> saveProfile(first, last, phone) },
-                onCreateLesson = { subjectId, general, duration, isFree ->
-                    createLesson(subjectId, general, duration, isFree)
+                onCreateLesson = { subjectId, general, duration, isFree, topic, subtopic ->
+                    createLesson(subjectId, general, duration, isFree, topic, subtopic)
                 },
                 onPlans = { open(Screen.Plans) },
                 onMessage = { toast(it) },
@@ -239,7 +239,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun createLesson(subjectId: String?, general: Boolean, duration: Int, isFree: Boolean) {
+    private fun createLesson(subjectId: String?, general: Boolean, duration: Int, isFree: Boolean, topic: String, subtopic: String) {
         if (creating) return
         creating = true
         val subjectName = subjects.toObjectList()
@@ -251,6 +251,8 @@ class MainActivity : AppCompatActivity() {
             .put("is_general_meeting", general)
             .put("title", if (general) "General Meeting" else "${subjectName.ifBlank { "Subject" }} Class")
             .put("description", "")
+            .put("topic", if (general) "" else topic.trim())
+            .put("subtopic", if (general) "" else subtopic.trim())
             .put("starts_at", Instant.now().toString())
             .put("duration_minutes", duration)
             .put("is_free", if (general) true else isFree)
