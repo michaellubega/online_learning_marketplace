@@ -9,6 +9,10 @@ val releaseStorePassword = System.getenv("LIVELEARN_KEYSTORE_PASSWORD")
 val releaseKeyAlias = System.getenv("LIVELEARN_KEY_ALIAS")
 val releaseKeyPassword = System.getenv("LIVELEARN_KEY_PASSWORD")
 
+val liveLearnVersion = java.util.Properties().apply {
+    file("version.properties").inputStream().use { load(it) }
+}
+
 android {
     namespace = "us.orion13.livelearn"
     compileSdk = 35
@@ -17,8 +21,8 @@ android {
         applicationId = "us.orion13.livelearn"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = liveLearnVersion.getProperty("versionCode").toInt()
+        versionName = liveLearnVersion.getProperty("versionName")
     }
 
     signingConfigs {
