@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,6 +40,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
@@ -653,6 +656,8 @@ class ClassroomActivity:AppCompatActivity(){
    )
   }
   if(showChat)Dialog(onDismissRequest={showChat=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
+   val chatDialogWindow=(LocalView.current.parent as? DialogWindowProvider)?.window
+   SideEffect { chatDialogWindow?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
    Column(Modifier.fillMaxSize().imePadding().background(Color(0xFF0C101B)).padding(horizontal=16.dp,vertical=12.dp)){
     Row(Modifier.fillMaxWidth().padding(bottom=12.dp),verticalAlignment=Alignment.CenterVertically){
      Column(Modifier.weight(1f)){Text("Classroom chat",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge);Text(if(chatKind=="announcement")"Announcement to everyone" else "Messages for this lesson",color=MUTED,style=MaterialTheme.typography.bodySmall)}
