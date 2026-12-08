@@ -1015,6 +1015,11 @@ fun CompactLessonRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            val topicLabel = listOf(item.optString("topic"), item.optString("subtopic")).filter { it.isNotBlank() }.joinToString(" · ")
+            if (topicLabel.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(topicLabel, color = Muted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Spacer(Modifier.height(3.dp))
             Text(
                 text = if (timeMode) {
