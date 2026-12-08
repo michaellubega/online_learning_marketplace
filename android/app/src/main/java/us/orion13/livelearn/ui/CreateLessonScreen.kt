@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,12 +43,14 @@ fun CreateLessonScreen(
     subjects: JSONArray,
     creating: Boolean,
     onBack: () -> Unit,
-    onStart: (subjectId: String?, general: Boolean, duration: Int, isFree: Boolean) -> Unit
+    onStart: (subjectId: String?, general: Boolean, duration: Int, isFree: Boolean, topic: String, subtopic: String) -> Unit
 ) {
     var general by rememberSaveable { mutableStateOf(false) }
     var subjectId by rememberSaveable { mutableStateOf("") }
     var duration by rememberSaveable { mutableStateOf(60) }
     var isFree by rememberSaveable { mutableStateOf(true) }
+    var topic by rememberSaveable { mutableStateOf("") }
+    var subtopic by rememberSaveable { mutableStateOf("") }
     val subjectList = remember(subjects) { subjects.toObjectList() }
 
     LaunchedEffect(subjectList) {
@@ -148,6 +151,26 @@ fun CreateLessonScreen(
                     }
                 }
             }
+            Spacer(Modifier.height(18.dp))
+            OutlinedTextField(
+                value = topic,
+                onValueChange = { topic = it.take(160) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Topic") },
+                placeholder = { Text("e.g. Algebra") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = subtopic,
+                onValueChange = { subtopic = it.take(180) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Subtopic") },
+                placeholder = { Text("e.g. Quadratic Equations") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
             Spacer(Modifier.height(20.dp))
             Eyebrow("WHO CAN JOIN?")
             Spacer(Modifier.height(8.dp))
@@ -185,13 +208,15 @@ fun CreateLessonScreen(
         GradientButton(
             text = if (general) "Start general meeting" else "Start lesson now",
             busy = creating,
-            enabled = general || subjectId.isNotBlank(),
+            enabled = general || (subjectId.isNotBlank() && topic.isNotBlank() && subtopic.isNotBlank()),
             onClick = {
                 onStart(
                     if (general) null else subjectId,
                     general,
                     duration,
-                    if (general) true else isFree
+                    if (general) true else isFree,
+                    topic.trim(),
+                    subtopic.trim()
                 )
             }
         )
