@@ -10,7 +10,7 @@ val releaseKeyAlias = System.getenv("LIVELEARN_KEY_ALIAS")
 val releaseKeyPassword = System.getenv("LIVELEARN_KEY_PASSWORD")
 
 val liveLearnVersion = java.util.Properties().apply {
-    file("version.properties").inputStream().use { load(it) }
+    rootProject.file("version.properties").inputStream().use { load(it) }
 }
 
 android {
