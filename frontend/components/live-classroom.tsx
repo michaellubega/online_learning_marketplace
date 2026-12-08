@@ -1005,15 +1005,21 @@ function ClassroomRoom({
               />
             ) : (
               <div className={s.stagePlaceholder}>
-                <div className={s.stageAvatar}>{initials(stageName || title)}</div>
-                <div className={s.stageName}>{stageName || "Waiting for the teacher"}</div>
+                <div className={s.stageBrand} aria-label="LiveLearn — Learn Live">
+                  <div className={s.stageBrandMark} aria-hidden="true">
+                    <span>L</span>
+                    <i />
+                  </div>
+                  <div className={s.stageBrandName}>Livelearn</div>
+                  <div className={s.stageBrandTagline}>Learn Live</div>
+                </div>
                 <div className={s.stageHint}>
                   {role === "teacher"
                     ? isConnected
-                      ? "Turn on your camera to show your live video here, or start sharing your screen."
+                      ? "Your classroom is ready. Turn on your camera or share your screen to begin."
                       : "Connecting to your classroom…"
                     : isConnected
-                      ? "The classroom is ready. Video and screen sharing will appear here."
+                      ? "The classroom is ready. Your teacher’s video or shared screen will appear here."
                       : "Connecting to the classroom…"}
                 </div>
               </div>
