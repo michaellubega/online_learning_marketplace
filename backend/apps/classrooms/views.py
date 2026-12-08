@@ -71,7 +71,7 @@ class PublicLessonJoinView(APIView):
         server_url, key, secret = os.getenv("LIVEKIT_URL"), os.getenv("LIVEKIT_API_KEY"), os.getenv("LIVEKIT_API_SECRET")
         if not all((server_url, key, secret)):
             raise RuntimeError("LiveKit is not configured.")
-        grants = api.VideoGrants(room_join=True, room=meeting.room_name, can_publish=host, can_subscribe=True, can_publish_data=True, room_admin=host)
+        grants = api.VideoGrants(room_join=True, room=meeting.room_name, can_publish=True, can_subscribe=True, can_publish_data=True, room_admin=host)
         token = api.AccessToken(key, secret).with_identity(identity).with_name(name).with_grants(grants).to_jwt()
         return {"provider":"livekit","server_url":server_url,"room_name":meeting.room_name,"token":token,"role":"host" if host else "student","lesson":LiveLessonSerializer(lesson).data}
     def post(self, request, lesson_id):
@@ -198,7 +198,7 @@ class LessonJoinTokenView(APIView):
             attendance.last_seen_at = now
             attendance.join_count += 1
             attendance.save(update_fields=("last_seen_at", "join_count"))
-        return Response({"lesson": LiveLessonSerializer(lesson).data, "role": "teacher" if is_host else "student", "teacher_identity": str(lesson.teacher_id or ""), "can_publish": bool(is_host), **connection})
+        return Response({"lesson": LiveLessonSerializer(lesson).data, "role": "teacher" if is_host else "student", "teacher_identity": str(lesson.teacher_id or ""), "can_publish": True, **connection})
 
 class TeacherScreenShareTokenView(APIView):
     """Issue a short-lived, screen-only LiveKit identity for the lesson teacher."""
