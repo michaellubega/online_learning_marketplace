@@ -99,7 +99,10 @@ export default function LiveLessonsPage() {
     {message && <div className="notice">{message} {message.toLowerCase().includes("sign in") && <Link href="/login">Sign in</Link>}</div>}
     {user && <>
       <section className="panel" style={{marginBottom:22}}>
-        <div className="page-kicker">AVAILABLE NOW</div>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+          <div className="page-kicker">AVAILABLE NOW</div>
+          <Link className="button button-outline" href="/recordings">Lesson recordings</Link>
+        </div>
         <h2 style={{marginTop:6}}>{lessons.length} {lessons.length === 1 ? "classroom" : "classrooms"} available</h2>
         <input aria-label="Search lessons" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search subject, topic, subtopic or teacher…" style={{display:"block",width:"100%",maxWidth:520,marginTop:14,marginBottom:14}} />
         {lessons.filter(lesson => [lesson.title, lesson.subject_name, lesson.topic, lesson.subtopic, lesson.teacher_name].join(" ").toLowerCase().includes(search.toLowerCase())).length ? <div style={{display:"grid",gap:12,marginTop:16}}>
