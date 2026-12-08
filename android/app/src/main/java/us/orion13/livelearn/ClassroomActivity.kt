@@ -64,6 +64,8 @@ import io.livekit.android.RoomOptions
 import io.livekit.android.room.Room
 import io.livekit.android.room.track.LocalAudioTrackOptions
 import io.livekit.android.room.track.Track
+import io.livekit.android.room.track.LocalVideoTrack
+import io.livekit.android.room.track.video.CameraPosition
 import io.livekit.android.room.track.screencapture.ScreenCaptureParams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -526,6 +528,24 @@ class ClassroomActivity:AppCompatActivity(){
       }
       ClassroomControl("Mic","♩̸",mic,Modifier.weight(1f)){askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{if(!mic){startMicrophoneForegroundService();delay(300);media.setMicrophoneEnabled(true);mic=true;status="Microphone active in the background"}else{media.setMicrophoneEnabled(false);mic=false;stopMicrophoneForegroundService();status="Microphone muted"}}catch(e:Exception){if(!mic)stopMicrophoneForegroundService();status=e.message?: "Microphone error"}}}}
       ClassroomControl("Camera","▣̸",cam,Modifier.weight(1f)){askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}}
+      ClassroomControl("Flip camera","↻",false,Modifier.weight(1f)){
+       lifecycleScope.launch {
+        try {
+         val videoTrack=room.localParticipant.getTrackPublication(Track.Source.CAMERA)?.track as? LocalVideoTrack
+         if(videoTrack==null){
+          status="Turn on your camera before switching"
+         }else{
+          val nextPosition=when(videoTrack.options.position){
+           CameraPosition.FRONT->CameraPosition.BACK
+           CameraPosition.BACK->CameraPosition.FRONT
+           else->CameraPosition.BACK
+          }
+          videoTrack.switchCamera(position=nextPosition)
+          status=if(nextPosition==CameraPosition.BACK)"Back camera selected" else "Front camera selected"
+         }
+        }catch(e:Exception){status=e.message?: "Could not switch camera"}
+       }
+      }
       ClassroomControl("Share","▰",sharing,Modifier.weight(1f)){
        if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false}
        else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="You are sharing your screen"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
@@ -695,6 +715,7 @@ class ClassroomActivity:AppCompatActivity(){
   val vector=when(label){
    "Mic"->if(active)Icons.Filled.Mic else Icons.Filled.MicOff
    "Camera"->if(active)Icons.Filled.Videocam else Icons.Filled.VideocamOff
+   "Flip camera"->Icons.Filled.FlipCameraAndroid
    "Share"->Icons.Filled.ScreenShare
    "Hands"->Icons.Filled.FrontHand
    "People"->Icons.Filled.People
