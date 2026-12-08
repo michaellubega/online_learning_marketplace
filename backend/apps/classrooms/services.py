@@ -272,8 +272,24 @@ def start_livekit_recording(lesson, meeting):
                     access_key=os.getenv("CLOUDFLARE_R2_ACCESS_KEY_ID"),
                     secret=os.getenv("CLOUDFLARE_R2_SECRET_ACCESS_KEY"),
                     bucket=bucket, region="auto", endpoint=endpoint, force_path_style=True))
+            # Keep the full 720p classroom frame while reducing the default
+            # 3 Mbps video stream to 1.8 Mbps. Speech remains at 128 kbps.
+            # Encoding happens inside LiveKit Egress, avoiding a second lossy
+            # transcode and an additional worker after the lesson.
+            recording_options = api.EncodingOptions(
+                width=1280,
+                height=720,
+                framerate=30,
+                video_bitrate=int(os.getenv("LIVEKIT_RECORDING_VIDEO_BITRATE_KBPS", "1800")),
+                audio_bitrate=int(os.getenv("LIVEKIT_RECORDING_AUDIO_BITRATE_KBPS", "128")),
+                audio_frequency=48000,
+            )
             request = api.RoomCompositeEgressRequest(
-                room_name=meeting.room_name, layout="speaker", file_outputs=[output])
+                room_name=meeting.room_name,
+                layout="speaker",
+                file_outputs=[output],
+                advanced=recording_options,
+            )
             return await client.egress.start_room_composite_egress(request)
         finally:
             await client.aclose()
