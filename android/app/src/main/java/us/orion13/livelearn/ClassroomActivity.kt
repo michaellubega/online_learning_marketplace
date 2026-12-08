@@ -265,6 +265,8 @@ class ClassroomActivity:AppCompatActivity(){
   val tracks by rememberTracks(listOf(Track.Source.CAMERA,Track.Source.SCREEN_SHARE))
   val people by rememberParticipants()
   var subscribedIdentities by remember{mutableStateOf<Set<String>>(emptySet())}
+  val speakingParticipants=remember{mutableStateListOf<String>()}
+  val initializedSpeakingIdentities=remember{mutableStateListOf<String>()}
   LaunchedEffect(people.map{it.identity?.value.orEmpty()}) {
    val identities=people.mapNotNull{it.identity?.value?.takeIf{value->value.isNotBlank()&&value.matches(Regex("[0-9a-fA-F-]{36}"))}}
    if(role=="student") identities.forEach{identity->
@@ -288,8 +290,6 @@ class ClassroomActivity:AppCompatActivity(){
   var speakingAllowed by remember{mutableStateOf(role=="student")}
   var hand by remember{mutableStateOf(false)}
   val raisedHands=remember{mutableStateListOf<String>()}
-  val speakingParticipants=remember{mutableStateListOf<String>()}
-  val initializedSpeakingIdentities=remember{mutableStateListOf<String>()}
   var latestReaction by remember{mutableStateOf("")}
   val reactionFeed = remember { mutableStateListOf<Triple<String, String, Long>>() }
   fun addReaction(name: String, emoji: String) {
