@@ -141,6 +141,19 @@ class ClassroomActivity:AppCompatActivity(){
   window.statusBarColor=android.graphics.Color.rgb(8,18,14);window.navigationBarColor=android.graphics.Color.rgb(8,18,14)
   androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).let{it.isAppearanceLightStatusBars=false;it.isAppearanceLightNavigationBars=false}
   window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+  setContent {
+   MaterialTheme(colorScheme=darkColorScheme(primary=ACCENT,background=BG,surface=CARD,onSurface=Color.White)) {
+    Column(Modifier.fillMaxSize().background(BG).padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+     Text("Recording notice",color=Color(0xFFFFD27A),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.titleMedium)
+     Spacer(Modifier.height(8.dp))
+     Text("This lesson is recorded automatically and will be available in the LiveLearn lesson library after processing.",color=Color(0xFFFFE7B3),style=MaterialTheme.typography.bodyMedium)
+     Spacer(Modifier.height(18.dp))
+     CircularProgressIndicator(color=ACCENT)
+     Spacer(Modifier.height(8.dp))
+     Text("Preparing your classroom…",color=MUTED,style=MaterialTheme.typography.bodySmall)
+    }
+   }
+  }
   lifecycleScope.launch{try{
    val d=withContext(Dispatchers.IO){join()}
    server=d.optString("server_url");token=d.optString("token");role=d.optString("role","student")
@@ -433,6 +446,12 @@ class ClassroomActivity:AppCompatActivity(){
       Box(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF29131D)).clickable(enabled=!ending){if(!ending){ending=true;lifecycleScope.launch(Dispatchers.IO){try{endLesson();withContext(Dispatchers.Main){finish()}}catch(e:Exception){withContext(Dispatchers.Main){ending=false;status=e.message?: "Could not end lesson"}}}}}.padding(horizontal=12.dp,vertical=11.dp)){Text(if(ending)"Ending…" else "■ End lesson",color=Color(0xFFF5A1B1),fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.labelLarge)}
      }
      TextButton(onClick={finish()},contentPadding=PaddingValues(horizontal=5.dp)){Text("✕",color=Color(0xFFFDA4AF))}
+    }
+   }
+   if(!immersiveScreen){
+    Row(Modifier.fillMaxWidth().background(Color(0xFF3B2A12)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+     Text("REC",color=Color(0xFFFFD27A),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.labelSmall)
+     Text("This lesson is being recorded automatically.",color=Color(0xFFFFE7B3),style=MaterialTheme.typography.labelSmall)
     }
    }
 

@@ -89,7 +89,7 @@ fun AppScreen(
     onSignOut: () -> Unit,
     onOpenLesson: (String) -> Unit,
     onSaveProfile: (String, String, String) -> Unit,
-    onCreateLesson: (String?, Boolean, Int, Boolean) -> Unit,
+    onCreateLesson: (String?, Boolean, Int, Boolean, String, String) -> Unit,
     onPlans: () -> Unit,
     onMessage: (String) -> Unit,
     onAdmin: () -> Unit
@@ -110,9 +110,9 @@ fun AppScreen(
             subjects = subjects,
             creating = creating,
             onBack = { showCreate = false },
-            onStart = { subjectId, general, duration, isFree ->
+            onStart = { subjectId, general, duration, isFree, topic, subtopic ->
                 showCreate = false
-                onCreateLesson(subjectId, general, duration, isFree)
+                onCreateLesson(subjectId, general, duration, isFree, topic, subtopic)
             }
         )
         return
@@ -614,7 +614,9 @@ private fun ClassesScreen(
     val filtered = all.filter { lesson ->
         val matchesText = query.isBlank() ||
             lesson.lessonTitle().contains(query, ignoreCase = true) ||
-            lesson.subjectName().contains(query, ignoreCase = true)
+            lesson.subjectName().contains(query, ignoreCase = true) ||
+            lesson.optString("topic").contains(query, ignoreCase = true) ||
+            lesson.optString("subtopic").contains(query, ignoreCase = true)
         val matchesFilter = when (filter) {
             "Live" -> lesson.isLive(now) || lesson.isJoinable(now)
             "Upcoming" -> lesson.startMillis() > now

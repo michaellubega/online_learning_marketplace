@@ -30,6 +30,8 @@ export default function LecturerWorkspacePage() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [message, setMessage] = useState("Loading teacher workspace…");
   const [subjectId, setSubjectId] = useState("");
+  const [topic, setTopic] = useState("");
+  const [subtopic, setSubtopic] = useState("");
   const [lessonType, setLessonType] = useState<"subject" | "general">("subject");
   const [duration, setDuration] = useState(60);
   const [isFree, setIsFree] = useState(true);
@@ -76,6 +78,8 @@ export default function LecturerWorkspacePage() {
   async function startLesson(event: React.FormEvent) {
     event.preventDefault();
     if (lessonType === "subject" && !subjectId) { setMessage("Choose a subject before starting the lesson."); return; }
+    if (lessonType === "subject" && !topic.trim()) { setMessage("Enter the lesson topic."); return; }
+    if (lessonType === "subject" && !subtopic.trim()) { setMessage("Enter the lesson subtopic."); return; }
     setCreating(true);
     setMessage("Creating your lesson. Please keep this screen open…");
     try {
@@ -86,6 +90,8 @@ export default function LecturerWorkspacePage() {
           is_general_meeting: lessonType === "general",
           title: lessonType === "general" ? "General Meeting" : `${subjects.find(item => item.id === subjectId)?.name || "Subject"} Class`,
           description: "",
+          topic: lessonType === "general" ? "" : topic.trim(),
+          subtopic: lessonType === "general" ? "" : subtopic.trim(),
           starts_at: new Date().toISOString(),
           duration_minutes: duration,
           is_free: lessonType === "general" ? true : isFree,
@@ -133,6 +139,10 @@ export default function LecturerWorkspacePage() {
         </>}
         {lessonType==="general" && <p className="notice">General Meeting is always free and open to everyone. No subject, subscription, enrolment or payment is required. Participants can join through the public meeting link and wait for the host to admit them.</p>}
         <form onSubmit={startLesson} style={{display:"grid",gap:14,maxWidth:680}}>
+          {lessonType === "subject" && <>
+            <label>Topic<input value={topic} onChange={e=>setTopic(e.target.value)} placeholder="e.g. Algebra" maxLength={160} required style={{display:"block",width:"100%",marginTop:6}} /></label>
+            <label>Subtopic<input value={subtopic} onChange={e=>setSubtopic(e.target.value)} placeholder="e.g. Quadratic Equations" maxLength={180} required style={{display:"block",width:"100%",marginTop:6}} /></label>
+          </>}
           <label>Duration<select value={duration} onChange={e=>setDuration(Number(e.target.value))} style={{display:"block",width:"100%",marginTop:6}}><option value={30}>30 minutes</option><option value={45}>45 minutes</option><option value={60}>1 hour</option><option value={90}>1 hour 30 minutes</option><option value={120}>2 hours</option><option value={180}>3 hours</option></select></label>
           {lessonType==="subject" ? <fieldset style={{border:"1px solid #e3e7ef",borderRadius:12,padding:14}}>
             <legend>Who can join?</legend>

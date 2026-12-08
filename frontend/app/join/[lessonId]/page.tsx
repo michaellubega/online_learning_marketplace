@@ -43,6 +43,10 @@ export default function GuestLessonJoinPage() {
 
   if (connection) {
     return (
+      <div style={{minHeight:"100vh"}}>
+        <div role="status" style={{padding:"9px 16px",background:"#fff7e6",color:"#704d00",fontSize:13,textAlign:"center"}}>
+          Recording notice: this lesson is recorded automatically and will be available in the LiveLearn lesson library after processing.
+        </div>
       <LiveClassroom
         serverUrl={connection.server_url}
         token={connection.token}
@@ -54,6 +58,7 @@ export default function GuestLessonJoinPage() {
         guest
         onLeave={() => setConnection(null)}
       />
+      </div>
     );
   }
 
@@ -67,7 +72,7 @@ export default function GuestLessonJoinPage() {
             Join the live lesson
           </h1>
           <p className="page-lead">
-            Enter your name to join the meeting. You will enter the classroom directly.
+            Enter your name to join the meeting. Lessons are recorded automatically and made available in the learning library after processing.
           </p>
           <form onSubmit={requestEntry} style={{ display: "grid", gap: 14 }}>
             <label>

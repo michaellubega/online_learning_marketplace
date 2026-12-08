@@ -7,6 +7,7 @@ from .models import (
     Subject,
     SubjectEnrolment,
     WaitingRoomEntry,
+    LessonRecording,
 )
 
 
@@ -34,6 +35,8 @@ class EnrolmentAdmin(admin.ModelAdmin):
 class LiveLessonAdmin(admin.ModelAdmin):
     list_display = (
         "title",
+        "topic",
+        "subtopic",
         "subject",
         "teacher",
         "starts_at",
@@ -43,7 +46,7 @@ class LiveLessonAdmin(admin.ModelAdmin):
         "is_public",
     )
     list_filter = ("status", "subject", "is_free", "is_public", "starts_at")
-    search_fields = ("title", "description", "teacher__email", "subject__name")
+    search_fields = ("title", "description", "topic", "subtopic", "teacher__email", "subject__name")
     autocomplete_fields = ("subject", "teacher")
     date_hierarchy = "starts_at"
     list_editable = ("status", "is_free", "is_public")
@@ -77,3 +80,11 @@ class WaitingRoomEntryAdmin(admin.ModelAdmin):
     readonly_fields = ("id", "participant_identity", "requested_at", "decided_at")
     date_hierarchy = "requested_at"
     list_per_page = 30
+
+
+@admin.register(LessonRecording)
+class LessonRecordingAdmin(admin.ModelAdmin):
+    list_display = ("lesson", "status", "is_enabled", "duration_seconds", "file_size_bytes", "created_at")
+    list_filter = ("status", "is_enabled", "created_at")
+    search_fields = ("lesson__title", "lesson__topic", "lesson__subtopic", "object_key")
+    readonly_fields = ("egress_id", "object_key", "created_at", "completed_at")

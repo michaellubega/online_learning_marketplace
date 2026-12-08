@@ -54,6 +54,8 @@ class LiveLesson(models.Model):
     teacher = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="taught_lessons")
     title = models.CharField(max_length=180)
     description = models.TextField(blank=True)
+    topic = models.CharField(max_length=160, blank=True)
+    subtopic = models.CharField(max_length=180, blank=True)
     starts_at = models.DateTimeField()
     duration_minutes = models.PositiveSmallIntegerField(default=60)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.SCHEDULED)
@@ -153,3 +155,30 @@ class ClassroomHandRaise(models.Model):
 
     def __str__(self):
         return f"{self.user} — {self.lesson} ({'raised' if self.is_active else 'lowered'})"
+
+
+class LessonRecording(models.Model):
+    class Status(models.TextChoices):
+        STARTING = "starting", "Starting"
+        RECORDING = "recording", "Recording"
+        PROCESSING = "processing", "Processing"
+        READY = "ready", "Ready"
+        FAILED = "failed", "Failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    lesson = models.ForeignKey(LiveLesson, on_delete=models.CASCADE, related_name="recordings")
+    egress_id = models.CharField(max_length=120, blank=True, db_index=True)
+    object_key = models.CharField(max_length=500, blank=True, unique=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.STARTING)
+    is_enabled = models.BooleanField(default=True)
+    duration_seconds = models.PositiveIntegerField(default=0)
+    file_size_bytes = models.PositiveBigIntegerField(default=0)
+    error_message = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return f"Recording: {self.lesson.title} ({self.status})"
