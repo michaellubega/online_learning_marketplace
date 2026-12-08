@@ -230,7 +230,7 @@ export default function MobileAppPage() {
   const loadRecordings = useCallback(async () => {
     try {
       const data = await apiRequest<{results:Recording[]}>("/classrooms/recordings/", {}, true);
-      setRecordings((data.results || []).filter(item => item.is_enabled && item.status === "completed" && Boolean(item.watch_url)));
+      setRecordings((data.results || []).filter(item => item.is_enabled && (item.status === "ready" || item.status === "processing") && Boolean(item.watch_url)));
       setRecordingsError("");
     } catch (err) {
       setRecordingsError(err instanceof Error ? err.message : "Could not load lesson recordings.");
