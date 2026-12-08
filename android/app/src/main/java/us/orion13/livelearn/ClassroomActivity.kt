@@ -715,7 +715,7 @@ class ClassroomActivity:AppCompatActivity(){
   val vector=when(label){
    "Mic"->if(active)Icons.Filled.Mic else Icons.Filled.MicOff
    "Camera"->if(active)Icons.Filled.Videocam else Icons.Filled.VideocamOff
-   "Flip camera"->Icons.Filled.FlipCameraAndroid
+   "Flip camera"->Icons.Filled.Add
    "Share"->Icons.Filled.ScreenShare
    "Hands"->Icons.Filled.FrontHand
    "People"->Icons.Filled.People
@@ -734,7 +734,7 @@ class ClassroomActivity:AppCompatActivity(){
   }
   val iconColor=if(mediaControl)Color.White else if(active)Color(0xFFE9DDFF) else Color(0xFFE5E7EF)
   Column(modifier.height(58.dp).shadow(7.dp,RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(surfaceColor).clickable(onClick=click).padding(horizontal=2.dp,vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-   Icon(vector,contentDescription=label,tint=iconColor,modifier=Modifier.size(24.dp))
+   if(label=="Flip camera") Text("↻",color=iconColor,fontSize=27.sp,lineHeight=27.sp) else Icon(vector,contentDescription=label,tint=iconColor,modifier=Modifier.size(24.dp))
   }
  }
 
