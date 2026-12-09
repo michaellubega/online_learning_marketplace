@@ -242,24 +242,24 @@ fun AuthScreen(
         if (mail.isBlank() || password.isBlank() ||
             (!signingIn && (number.isBlank() || confirm.isBlank()))
         ) {
-            localError = "Please complete all fields."
+            localError = "Complete all fields."
             return
         }
         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) {
-            localError = "Enter a valid email address."
+            localError = "Enter a valid email."
             return
         }
         if (!signingIn) {
             if (number.count { it.isDigit() } < 9) {
-                localError = "Enter a valid phone number."
+                localError = "Enter a valid phone."
                 return
             }
             if (password.length < 8) {
-                localError = "Password must be at least 8 characters."
+                localError = "Use 8+ characters."
                 return
             }
             if (password != confirm) {
-                localError = "The passwords do not match."
+                localError = "Passwords don't match."
                 return
             }
         }
@@ -306,9 +306,9 @@ fun AuthScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = if (signingIn) {
-                        "Sign in to your classes, timetable and live rooms."
+                        "Access your classes."
                     } else {
-                        "A learner account is your first step into LiveLearn."
+                        "Join LiveLearn."
                     },
                     color = Color(0xFFD3E5DC),
                     fontSize = 14.sp,
@@ -334,7 +334,7 @@ fun AuthScreen(
                         .padding(20.dp)
                 ) {
                     Text(
-                        text = if (signingIn) "Sign in to continue" else "Start learning in minutes",
+                        text = if (signingIn) "Sign in to continue" else "Welcome back",
                         color = Ink,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -343,9 +343,9 @@ fun AuthScreen(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = if (signingIn) {
-                            "Use the email and password tied to your LiveLearn account."
+                            "Use your account details."
                         } else {
-                            "Create your LiveLearn account and start learning."
+                            "Create your account."
                         },
                         color = Muted,
                         fontSize = 12.sp,
@@ -507,7 +507,7 @@ fun AuthScreen(
                     }
                 } else {
                     Text(
-                        text = "By continuing you agree to LiveLearn's learning terms and privacy policy.",
+                        text = "Terms · Privacy",
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp),
@@ -566,7 +566,7 @@ private fun PasswordStrength(password: String) {
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Password strength: $label",
+            text = "Strength: $label",
             color = color,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold

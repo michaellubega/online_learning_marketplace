@@ -126,7 +126,7 @@ class ClassroomActivity:AppCompatActivity(){
  private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){g->
   val requested=requestedMediaPermission
   val ok=requested!=null && (g[requested]==true || ContextCompat.checkSelfPermission(this,requested)==PackageManager.PERMISSION_GRANTED)
-  if(ok) afterMediaPermission?.invoke() else Toast.makeText(this,"Permission denied. You can still watch.",Toast.LENGTH_LONG).show()
+  if(ok) afterMediaPermission?.invoke() else Toast.makeText(this,"Permission denied; you can watch.",Toast.LENGTH_LONG).show()
   afterMediaPermission=null
   requestedMediaPermission=null
  }
@@ -146,11 +146,11 @@ class ClassroomActivity:AppCompatActivity(){
     Column(Modifier.fillMaxSize().background(BG).padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
      Text("Recording notice",color=Color(0xFFFFD27A),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.titleMedium)
      Spacer(Modifier.height(8.dp))
-     Text("This lesson is recorded automatically and will be available in the LiveLearn lesson library after processing.",color=Color(0xFFFFE7B3),style=MaterialTheme.typography.bodyMedium)
+     Text("Recording saved to the lesson library.",color=Color(0xFFFFE7B3),style=MaterialTheme.typography.bodyMedium)
      Spacer(Modifier.height(18.dp))
      CircularProgressIndicator(color=ACCENT)
      Spacer(Modifier.height(8.dp))
-     Text("Preparing your classroom…",color=MUTED,style=MaterialTheme.typography.bodySmall)
+     Text("Connecting…",color=MUTED,style=MaterialTheme.typography.bodySmall)
     }
    }
   }
@@ -159,7 +159,7 @@ class ClassroomActivity:AppCompatActivity(){
    server=d.optString("server_url");token=d.optString("token");role=d.optString("role","student")
    title=d.optJSONObject("lesson")?.optString("title").orEmpty().ifBlank{"Live classroom"}
    check(server.isNotBlank()&&token.isNotBlank()){"Missing video credentials"}
-   setContent{MaterialTheme(colorScheme=darkColorScheme(primary=ACCENT,background=BG,surface=CARD,onSurface=Color.White)){RoomScope(url=server.trim(),token=token.trim(),audio=false,video=false,connect=true,roomOptions=RoomOptions(adaptiveStream=true,dynacast=true,audioTrackCaptureDefaults=LocalAudioTrackOptions(noiseSuppression=true,echoCancellation=true,autoGainControl=true,highPassFilter=true,typingNoiseDetection=true)),onConnected={Toast.makeText(this@ClassroomActivity,"Connected to live classroom",Toast.LENGTH_SHORT).show();if(role=="student")askMedia(Manifest.permission.RECORD_AUDIO){}},onError={_,error->runOnUiThread{Toast.makeText(this@ClassroomActivity,"LiveKit connection failed: ${error?.message ?: "Check your internet connection"}",Toast.LENGTH_LONG).show()}}){room->RoomUI(room)}}}
+   setContent{MaterialTheme(colorScheme=darkColorScheme(primary=ACCENT,background=BG,surface=CARD,onSurface=Color.White)){RoomScope(url=server.trim(),token=token.trim(),audio=false,video=false,connect=true,roomOptions=RoomOptions(adaptiveStream=true,dynacast=true,audioTrackCaptureDefaults=LocalAudioTrackOptions(noiseSuppression=true,echoCancellation=true,autoGainControl=true,highPassFilter=true,typingNoiseDetection=true)),onConnected={Toast.makeText(this@ClassroomActivity,"Connected",Toast.LENGTH_SHORT).show();if(role=="student")askMedia(Manifest.permission.RECORD_AUDIO){}},onError={_,error->runOnUiThread{Toast.makeText(this@ClassroomActivity,"LiveKit connection failed: ${error?.message ?: "Check your internet connection"}",Toast.LENGTH_LONG).show()}}){room->RoomUI(room)}}}
   }catch(e:Exception){
    val reason=e.message.orEmpty()
    if(reason.startsWith("PAYMENT_REQUIRED:")){
@@ -174,17 +174,17 @@ class ClassroomActivity:AppCompatActivity(){
    }else{
     val detail=reason.removePrefix("PAYMENT_REQUIRED:").trim()
     val heading=when{
-     detail.contains("ended",true)->"This lesson has ended"
-     detail.contains("join window",true)->"The classroom is not open yet"
-     detail.contains("waiting room",true)->"Waiting for the teacher"
-     detail.contains("subscription",true)||detail.contains("VIP",true)->"Subscription required"
+     detail.contains("ended",true)->"Class ended"
+     detail.contains("join window",true)->"Not open yet"
+     detail.contains("waiting room",true)->"Waiting for teacher"
+     detail.contains("subscription",true)||detail.contains("VIP",true)->"Plan required"
      else->"Unable to join classroom"
     }
     val body=when{
-     detail.contains("join window",true)->"This classroom opens 15 minutes before the lesson starts. Check the start time on the lesson card, then try again."
+     detail.contains("join window",true)->"Opens 15 minutes before class."
      detail.contains("waiting room",true)->"$detail\n\nKeep this screen open and ask the teacher to admit you."
-     detail.contains("ended",true)->"The classroom link is no longer available. Check the Live tab for your next class."
-     detail.isBlank()->"Connection failed. Check your internet connection and try again."
+     detail.contains("ended",true)->"Class link expired. Check Live."
+     detail.isBlank()->"Connection failed. Check internet."
      else->detail
     }
     setContent{MaterialTheme(colorScheme=darkColorScheme()){Column(Modifier.fillMaxSize().background(BG).padding(24.dp),verticalArrangement=Arrangement.Center){Text(heading,color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge);Spacer(Modifier.height(10.dp));Text(body,color=MUTED);Spacer(Modifier.height(20.dp));Button(onClick={finish()}){Text("Go back")}}}}
@@ -201,7 +201,7 @@ class ClassroomActivity:AppCompatActivity(){
    if(code==403 && subscriptionDenied){
     error("PAYMENT_REQUIRED: $detail")
    }
-   if(code==403 && detail.isBlank()) error("You are not allowed to join this lesson. It may be a subscribers-only class, or the teacher has not admitted you yet.")
+   if(code==403 && detail.isBlank()) error("You can't join this class yet.")
    error(detail.ifBlank{"Join failed (HTTP $code). Please try again."})
   }
   return JSONObject(b)
@@ -236,9 +236,9 @@ class ClassroomActivity:AppCompatActivity(){
    }
    throw IllegalStateException("The classroom service kept redirecting. Please try again.")
   }catch(e:java.net.SocketTimeoutException){
-   throw IllegalStateException("The classroom service timed out. Check your connection and try again.",e)
+   throw IllegalStateException("Timed out. Check connection.",e)
   }catch(e:java.net.UnknownHostException){
-   throw IllegalStateException("Could not reach the LiveLearn server. Check your internet connection.",e)
+   throw IllegalStateException("Can't reach server. Check internet.",e)
   }catch(e:java.io.IOException){
    throw IllegalStateException("Network error while requesting classroom access: ${e.localizedMessage ?: e.javaClass.simpleName}",e)
   }
@@ -313,9 +313,9 @@ class ClassroomActivity:AppCompatActivity(){
   val chatMessages=remember{mutableStateListOf<String>()}
   var status by remember{mutableStateOf("Connected")}
   LaunchedEffect(status) {
-   if(status=="You can speak now. Unmute your microphone when ready.") {
+   if(status=="You can speak. Unmute to talk.") {
     delay(4000)
-    if(status=="You can speak now. Unmute your microphone when ready.") status="Connected"
+    if(status=="You can speak. Unmute to talk.") status="Connected"
    }
   }
   var networkQuality by remember{mutableStateOf(room.localParticipant.connectionQuality.name.lowercase())}
@@ -388,7 +388,7 @@ class ClassroomActivity:AppCompatActivity(){
       val targeted=packet.optString("type")=="speaking_permission"
       if(targeted||packet.optString("identity")==room.localParticipant.identity?.value){
        invited=packet.optBoolean("allow");speakingAllowed=invited
-       status=if(invited)"You can speak now. Unmute your microphone when ready." else "The teacher has disabled your speaking permission."
+       status=if(invited)"You can speak. Unmute to talk." else "Speaking is disabled."
        if(!invited){
         runCatching{media.setMicrophoneEnabled(false)}
         stopMicrophoneForegroundService()
@@ -451,7 +451,7 @@ class ClassroomActivity:AppCompatActivity(){
    if(!immersiveScreen){
     Row(Modifier.fillMaxWidth().background(Color(0xFF3B2A12)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
      Text("REC",color=Color(0xFFFFD27A),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.labelSmall)
-     Text("This lesson is being recorded automatically.",color=Color(0xFFFFE7B3),style=MaterialTheme.typography.labelSmall)
+     Text("Recording on.",color=Color(0xFFFFE7B3),style=MaterialTheme.typography.labelSmall)
     }
    }
 
@@ -466,8 +466,8 @@ class ClassroomActivity:AppCompatActivity(){
     }else{
      Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
       Box(Modifier.size(88.dp).clip(CircleShape).background(Color(0xFF38206E)),contentAlignment=Alignment.Center){Text(title.take(2).uppercase(),color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.headlineMedium)}
-      Text(if(isTeacher)"Your camera will appear here" else "Waiting for the teacher",color=Color.White,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium)
-      Text("The classroom is ready. Video and screen sharing will appear here.",color=MUTED,style=MaterialTheme.typography.bodySmall)
+      Text(if(isTeacher)"Camera preview" else "Waiting for teacher",color=Color.White,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium)
+      Text("Classroom ready.",color=MUTED,style=MaterialTheme.typography.bodySmall)
      }
     }
 
@@ -526,13 +526,13 @@ class ClassroomActivity:AppCompatActivity(){
       }
      }
      if(people.isEmpty()){
-      item{Box(Modifier.fillMaxWidth().height(82.dp),contentAlignment=Alignment.Center){Text("Participants will appear here",color=MUTED,style=MaterialTheme.typography.labelSmall)}}
+      item{Box(Modifier.fillMaxWidth().height(82.dp),contentAlignment=Alignment.Center){Text("No participants yet",color=MUTED,style=MaterialTheme.typography.labelSmall)}}
      }
     }
 
     if(!isTeacher&&invited)Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp).background(Color(0xFF14382B),RoundedCornerShape(10.dp)).padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
      Icon(Icons.Filled.Mic,contentDescription=null,tint=Color(0xFFC8F169),modifier=Modifier.size(18.dp))
-     Text("You can speak now. Tap the microphone to unmute when you're ready.",Modifier.weight(1f),color=Color.White,style=MaterialTheme.typography.bodySmall)
+     Text("You can speak. Tap mic to unmute.",Modifier.weight(1f),color=Color.White,style=MaterialTheme.typography.bodySmall)
     }
 
     Row(
@@ -555,7 +555,7 @@ class ClassroomActivity:AppCompatActivity(){
         }catch(e:Exception){withContext(Dispatchers.Main){status=e.message?: "Could not update chat"}}
        }
       }
-      ClassroomControl("Mic","♩̸",mic,Modifier.weight(1f)){askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{if(!mic){startMicrophoneForegroundService();delay(300);media.setMicrophoneEnabled(true);mic=true;status="Microphone active in the background"}else{media.setMicrophoneEnabled(false);mic=false;stopMicrophoneForegroundService();status="Microphone muted"}}catch(e:Exception){if(!mic)stopMicrophoneForegroundService();status=e.message?: "Microphone error"}}}}
+      ClassroomControl("Mic","♩̸",mic,Modifier.weight(1f)){askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{if(!mic){startMicrophoneForegroundService();delay(300);media.setMicrophoneEnabled(true);mic=true;status="Mic active in background"}else{media.setMicrophoneEnabled(false);mic=false;stopMicrophoneForegroundService();status="Microphone muted"}}catch(e:Exception){if(!mic)stopMicrophoneForegroundService();status=e.message?: "Microphone error"}}}}
       ClassroomControl("Camera","▣̸",cam,Modifier.weight(1f)){askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}}
       ClassroomControl("Flip camera","↻",false,Modifier.weight(1f)){
        lifecycleScope.launch {
@@ -577,7 +577,7 @@ class ClassroomActivity:AppCompatActivity(){
       }
       ClassroomControl("Share","▰",sharing,Modifier.weight(1f)){
        if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false}
-       else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="You are sharing your screen"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
+       else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="Screen sharing"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
       }
       ClassroomControl("React","☺",showReactionPicker,Modifier.weight(1f)){showReactionPicker=!showReactionPicker}
       ClassroomControl("Hands","✋",false,Modifier.weight(1f)){showPeople=true;status="View participants to manage raised hands"}
@@ -585,11 +585,11 @@ class ClassroomActivity:AppCompatActivity(){
      }else{
       ClassroomControl("Chat","▢",false,Modifier.weight(1f)){showChat=true}
       ClassroomControl("Mic","♩̸",mic,Modifier.weight(1f)){
-       if(!invited)status="Wait for the teacher's invitation" else askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{if(!mic){startMicrophoneForegroundService();delay(300);media.setMicrophoneEnabled(true);mic=true;status="Microphone active in the background"}else{media.setMicrophoneEnabled(false);mic=false;stopMicrophoneForegroundService();status="Microphone muted"}}catch(e:Exception){if(!mic)stopMicrophoneForegroundService();status=e.message?: "Microphone error"}}}
+       if(!invited)status="Wait for teacher access" else askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{if(!mic){startMicrophoneForegroundService();delay(300);media.setMicrophoneEnabled(true);mic=true;status="Mic active in background"}else{media.setMicrophoneEnabled(false);mic=false;stopMicrophoneForegroundService();status="Microphone muted"}}catch(e:Exception){if(!mic)stopMicrophoneForegroundService();status=e.message?: "Microphone error"}}}
       }
-      ClassroomControl("Camera","▣̸",false,Modifier.weight(1f)){status="Student cameras are disabled"}
+      ClassroomControl("Camera","▣̸",false,Modifier.weight(1f)){status="Student cameras off"}
       ClassroomControl("Share","▰",sharing,Modifier.weight(1f)){
-       if(!invited)status="Wait for the teacher's invitation before sharing your screen" else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="You are sharing your screen"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
+       if(!invited)status="Wait for teacher access to share." else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="Screen sharing"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
       }
       ClassroomControl("React","☺",showReactionPicker,Modifier.weight(1f)){showReactionPicker=!showReactionPicker}
       ClassroomControl(if(hand)"Hands" else "Hands","✋",hand,Modifier.weight(1f)){
@@ -605,7 +605,7 @@ class ClassroomActivity:AppCompatActivity(){
   if(showPeople)Dialog(onDismissRequest={showPeople=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
    Column(Modifier.fillMaxSize().background(Color(0xFF0C101B)).padding(16.dp)){
     Row(Modifier.fillMaxWidth().padding(bottom=14.dp),verticalAlignment=Alignment.CenterVertically){
-     Column(Modifier.weight(1f)){Text("Participants · ${people.size}",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge);Text("Everyone in this live classroom",color=MUTED,style=MaterialTheme.typography.bodySmall)}
+     Column(Modifier.weight(1f)){Text("Participants · ${people.size}",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge);Text("Class participants",color=MUTED,style=MaterialTheme.typography.bodySmall)}
      TextButton(onClick={showPeople=false}){Text("✕",color=Color.White)}
     }
     Row(Modifier.fillMaxWidth().padding(bottom=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -650,7 +650,7 @@ class ClassroomActivity:AppCompatActivity(){
        }
       }
      }
-     if(people.isEmpty())Text("Participants will appear here.",color=MUTED)
+     if(people.isEmpty())Text("No participants yet.",color=MUTED)
     }
    }
   }
@@ -696,8 +696,8 @@ class ClassroomActivity:AppCompatActivity(){
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
      if(chatMessages.isEmpty())Column(Modifier.fillMaxWidth().padding(top=32.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){
       Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF211B35)),contentAlignment=Alignment.Center){Icon(Icons.Filled.Chat,contentDescription=null,tint=Color(0xFFD8C5FF),modifier=Modifier.size(25.dp))}
-      Text("Start the conversation",color=Color.White,fontWeight=FontWeight.SemiBold)
-      Text("Ask a question or send a message to the class.",color=MUTED,style=MaterialTheme.typography.bodySmall)
+      Text("No messages yet",color=Color.White,fontWeight=FontWeight.SemiBold)
+      Text("Message the class.",color=MUTED,style=MaterialTheme.typography.bodySmall)
      }
      chatMessages.takeLast(80).forEach{message->
       val mine=message.startsWith("You:")
@@ -706,7 +706,7 @@ class ClassroomActivity:AppCompatActivity(){
       }
      }
     }
-    if(chatKind=="announcement")Text("Announcement · visible to everyone",Modifier.padding(start=8.dp,bottom=6.dp),color=Color(0xFFC8F169),style=MaterialTheme.typography.labelSmall)
+    if(chatKind=="announcement")Text("Announcement",Modifier.padding(start=8.dp,bottom=6.dp),color=Color(0xFFC8F169),style=MaterialTheme.typography.labelSmall)
     Surface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(27.dp),color=Color(0xFF171D2B),tonalElevation=2.dp){
      Row(Modifier.padding(start=7.dp,end=8.dp,top=7.dp,bottom=7.dp),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(7.dp)){
       Box{
@@ -738,7 +738,7 @@ class ClassroomActivity:AppCompatActivity(){
       }
      }
     }
-    if(!chatEnabled&&!isTeacher)Text("The teacher has temporarily disabled classroom conversations.",Modifier.padding(top=7.dp,start=8.dp),color=Color(0xFFFCA5A5),style=MaterialTheme.typography.labelSmall)
+    if(!chatEnabled&&!isTeacher)Text("Chat is disabled.",Modifier.padding(top=7.dp,start=8.dp),color=Color(0xFFFCA5A5),style=MaterialTheme.typography.labelSmall)
    }
   }
   }
@@ -803,20 +803,20 @@ class ClassroomActivity:AppCompatActivity(){
 private fun SubscriptionRequiredPrompt(onViewPlans:()->Unit,onBack:()->Unit){
  AlertDialog(
   onDismissRequest=onBack,
-  title={Text("Unlock this lesson",fontWeight=FontWeight.Bold)},
+  title={Text("Class locked",fontWeight=FontWeight.Bold)},
   text={
    Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-    Text("This lesson is locked for non-subscribers. Subscribe or get VIP access to join the live classroom.")
+    Text("Subscribe to join this class.")
     Text("ONE MONTH  •  UGX 50,000",fontWeight=FontWeight.Bold,color=Color.White)
     Text("TWO MONTHS  •  UGX 100,000",fontWeight=FontWeight.Bold,color=Color.White)
     HorizontalDivider(color=Color.White.copy(alpha=.15f))
     Text("Pay to 0788996041",fontWeight=FontWeight.Bold,color=Color.White)
     Text("Account name: NTWARANE GIDEON")
-    Text("Use your full name as the payment reference, then share the payment confirmation with your teacher. Access is activated after payment is verified.")
-    Text("Free lessons remain open to everyone.")
+    Text("Use your name as reference. Send proof to your teacher.")
+    Text("Free classes stay open.")
    }
   },
-  confirmButton={Button(onClick=onViewPlans){Text("View payment instructions")}},
+  confirmButton={Button(onClick=onViewPlans){Text("Payment details")}},
   dismissButton={TextButton(onClick=onBack){Text("Not now")}},
   containerColor=CARD,
   titleContentColor=Color.White,

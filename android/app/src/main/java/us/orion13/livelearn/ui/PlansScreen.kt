@@ -142,7 +142,7 @@ fun PlansScreen(
                     .padding(22.dp)
             ) {
                 Text(
-                    text = "Every live class, one plan.",
+                    text = "One plan. Every class.",
                     color = Color.White,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -191,7 +191,7 @@ fun PlansScreen(
                         text = when {
                             isVip -> "VIP access active"
                             active -> "Subscription active"
-                            else -> "No active subscription"
+                            else -> "No plan active"
                         },
                         color = if (active) SuccessInk else Ink,
                         fontSize = 14.sp,
@@ -200,11 +200,11 @@ fun PlansScreen(
                     Spacer(Modifier.height(3.dp))
                     Text(
                         text = if (active && endsOn.isNotBlank()) {
-                            "Your access runs until $endsOn."
+                            "Active until $endsOn."
                         } else if (active) {
-                            "You can join every subscribers-only lesson."
+                            "Paid classes unlocked."
                         } else {
-                            "You can still join free lessons and general meetings."
+                            "Free classes stay open."
                         },
                         color = Muted,
                         fontSize = 11.sp,
@@ -218,7 +218,7 @@ fun PlansScreen(
                 SectionHeader(title = "Choose a plan")
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Plans renew only when you choose to extend them.",
+                    text = "Renew anytime.",
                     color = Muted,
                     fontSize = 11.sp
                 )
@@ -231,8 +231,8 @@ fun PlansScreen(
                     highlighted = option.months == 2,
                     onChoose = {
                         onMessage(
-                            "Online checkout is temporarily unavailable. " +
-                                "Contact the LiveLearn team to activate this plan."
+                            "Checkout unavailable. " +
+                                "Contact LiveLearn to activate."
                         )
                     }
                 )
@@ -248,12 +248,12 @@ fun PlansScreen(
                     .border(1.dp, Line, shape)
                     .padding(16.dp)
             ) {
-                Eyebrow("HOW IT WORKS")
+                Eyebrow("PAYMENT")
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "In-app card and mobile-money checkout is not available yet. " +
-                        "The LiveLearn team can activate a plan for your account, and your " +
-                        "access appears here as soon as it is confirmed.",
+                    text = "Checkout isn't available yet. " +
+                        "Contact LiveLearn to activate your plan. " +
+                        "Access appears when confirmed.",
                     color = Muted,
                     fontSize = 12.sp,
                     lineHeight = 18.sp
@@ -264,7 +264,7 @@ fun PlansScreen(
         }
         item {
             Text(
-                text = "Payments are verified by the LiveLearn backend before any paid class opens.",
+                text = "Payment verified before access.",
                 modifier = Modifier.fillMaxWidth(),
                 color = MutedSoft,
                 fontSize = 10.sp,

@@ -252,11 +252,11 @@ private fun HomeScreen(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = if (live.isNotEmpty()) {
-                        "A class is live right now. Jump in while it is in session."
+                        "Class live now."
                     } else if (next != null) {
-                        "Your next class is ${prettyWhen(next.startsAt())}."
+                        "Next class · ${prettyWhen(next.startsAt())}"
                     } else {
-                        "Here is what is happening in your learning space."
+                        "Your classes"
                     },
                     color = Muted,
                     fontSize = 13.sp,
@@ -296,8 +296,8 @@ private fun HomeScreen(
         if (upcoming.isEmpty()) {
             item {
                 EmptyState(
-                    title = "Nothing scheduled yet",
-                    detail = "Your next classes will appear here as soon as a teacher publishes them.",
+                    title = "No classes yet",
+                    detail = "New classes will show here.",
                     icon = Icons.Filled.DateRange
                 )
             }
@@ -398,7 +398,7 @@ private fun HeroCard(
                 text = when {
                     live != null -> live.lessonTitle()
                     next != null -> next.lessonTitle()
-                    else -> "Your learning space is ready."
+                    else -> "Your classes"
                 },
                 color = Color.White,
                 fontSize = 24.sp,
@@ -413,7 +413,7 @@ private fun HeroCard(
                 text = when {
                     live != null -> "${live.subjectName()}  ·  ${prettyWhen(live.startsAt())}"
                     next != null -> "${next.subjectName()}  ·  ${prettyWhen(next.startsAt())}"
-                    else -> "New classes will appear here once your teachers schedule them."
+                    else -> "New classes will show here."
                 },
                 color = Color(0xFFCFE3D9),
                 fontSize = 13.sp,
@@ -555,7 +555,7 @@ private fun QuickActions(
         add(
             QuickAction(
                 title = "Profile",
-                subtitle = "Details and settings",
+                subtitle = "Settings",
                 icon = Icons.Filled.Person,
                 accent = Color(0xFFC46A12)
             ) { onTab("Profile") }
@@ -564,7 +564,7 @@ private fun QuickActions(
             add(
                 QuickAction(
                     title = "Administration",
-                    subtitle = "Platform tools",
+                    subtitle = "Tools",
                     icon = Icons.Filled.Settings,
                     accent = Color(0xFF9A5B36)
                 ) { onAdmin() }
@@ -642,7 +642,7 @@ private fun ClassesScreen(
         item {
             ScreenHeading(
                 title = "Classes",
-                subtitle = "Every subject and session available to you, in one place."
+                subtitle = "All your classes."
             )
         }
         item {
@@ -687,9 +687,9 @@ private fun ClassesScreen(
                 EmptyState(
                     title = if (all.isEmpty()) "No classes listed" else "No classes match",
                     detail = if (all.isEmpty()) {
-                        "Scheduled classes will appear here once a teacher publishes them."
+                        "No classes yet."
                     } else {
-                        "Try a different search or clear the filter to see every class."
+                        "Change or clear your search."
                     },
                     icon = Icons.Filled.Search
                 )
@@ -745,14 +745,14 @@ private fun TimetableScreen(
         item {
             ScreenHeading(
                 title = "Timetable",
-                subtitle = "A clear view of your scheduled learning sessions."
+                subtitle = "Your schedule."
             )
         }
         if (all.isEmpty()) {
             item {
                 EmptyState(
                     title = "Your timetable is clear",
-                    detail = "When a teacher schedules a lesson, it will appear here with the date and time.",
+                    detail = "Classes will show here.",
                     icon = Icons.Filled.DateRange
                 )
             }
@@ -992,7 +992,7 @@ private fun LiveEmptyState(onTimetable: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "When your teacher starts a session, it will appear here so you can join in one tap.",
+            text = "No live classes.",
             color = Color(0xFFCFE3D9),
             fontSize = 13.sp,
             lineHeight = 19.sp,
@@ -1052,7 +1052,7 @@ private fun ProfileScreen(
         item {
             ScreenHeading(
                 title = "Your profile",
-                subtitle = "Keep your details up to date for classes and certificates."
+                subtitle = "Your details."
             )
         }
         item { ProfileHero(account) }
@@ -1163,7 +1163,7 @@ private fun ProfileScreen(
         }
         item {
             Text(
-                text = "LiveLearn for Android  ·  1.2.0",
+                text = "LiveLearn · 1.3.1",
                 modifier = Modifier.fillMaxWidth(),
                 color = MutedSoft,
                 fontSize = 10.sp,
@@ -1188,7 +1188,7 @@ private fun ProfileScreen(
             },
             text = {
                 Text(
-                    text = "You will need to sign in again to join your classes.",
+                    text = "Sign in again to continue.",
                     color = Muted,
                     fontSize = 13.sp,
                     lineHeight = 19.sp
@@ -1246,9 +1246,9 @@ private fun ProfileSubscriptionCard(
         Spacer(Modifier.height(5.dp))
         Text(
             text = if (hasSubscriptionAccess) {
-                "You can join every subscribers-only class while your plan is active."
+                "All paid classes unlocked."
             } else {
-                "Free lessons and general meetings are always open. A plan adds every paid class."
+                "Free classes stay open."
             },
             color = Muted,
             fontSize = 12.sp,

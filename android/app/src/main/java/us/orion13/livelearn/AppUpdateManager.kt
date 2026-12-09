@@ -55,7 +55,11 @@ private fun readJson(address: String): JSONObject {
     }
 }
 
-internal fun downloadLiveLearnApk(address: String, cacheDirectory: File): File {
+internal fun downloadLiveLearnApk(
+    address: String,
+    cacheDirectory: File,
+    onProgress: (Long, Long) -> Unit
+): File {
     val folder = File(cacheDirectory, "updates")
     if (!folder.exists() && !folder.mkdirs()) {
         throw IllegalStateException("Could not prepare storage for the update.")
@@ -69,8 +73,20 @@ internal fun downloadLiveLearnApk(address: String, cacheDirectory: File): File {
     try {
         val code = connection.responseCode
         if (code !in 200..299) throw IllegalStateException("APK download failed (HTTP $code).")
+        val totalBytes = connection.contentLengthLong.coerceAtLeast(0L)
+        var downloadedBytes = 0L
         connection.inputStream.use { input ->
-            FileOutputStream(temporary).use { output -> input.copyTo(output) }
+            FileOutputStream(temporary).use { output ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    downloadedBytes += count
+                    onProgress(downloadedBytes, totalBytes)
+                }
+                output.flush()
+            }
         }
         if (!temporary.exists() || temporary.length() < 1_000_000L) {
             throw IllegalStateException("The downloaded APK is incomplete. Please retry.")

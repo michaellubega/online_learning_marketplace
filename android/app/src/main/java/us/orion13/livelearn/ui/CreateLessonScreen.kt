@@ -91,10 +91,10 @@ fun CreateLessonScreen(
             )
         }
         Spacer(Modifier.height(18.dp))
-        Eyebrow("TEACHER WORKSPACE")
+        Eyebrow("TEACHER")
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Start a live lesson",
+            text = "Start lesson",
             color = Ink,
             fontSize = 28.sp,
             lineHeight = 33.sp,
@@ -103,7 +103,7 @@ fun CreateLessonScreen(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Choose a subject or open a general meeting. Your classroom opens as soon as the lesson is created.",
+            text = "Choose a class type.",
             color = Muted,
             fontSize = 14.sp,
             lineHeight = 21.sp
@@ -113,14 +113,14 @@ fun CreateLessonScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ModeCard(
                 title = "Subject class",
-                subtitle = "Teach a subject",
+                subtitle = "Subject lesson",
                 selected = !general,
                 onClick = { general = false },
                 modifier = Modifier.weight(1f)
             )
             ModeCard(
                 title = "General meeting",
-                subtitle = "Open to everyone",
+                subtitle = "Open access",
                 selected = general,
                 onClick = { general = true },
                 modifier = Modifier.weight(1f)
@@ -129,13 +129,13 @@ fun CreateLessonScreen(
 
         if (general) {
             Spacer(Modifier.height(16.dp))
-            Notice("General meetings are always free and open to everyone.", false)
+            Notice("Free and open to everyone.", false)
         } else {
             Spacer(Modifier.height(20.dp))
-            Eyebrow("CHOOSE A SUBJECT")
+            Eyebrow("SUBJECT")
             Spacer(Modifier.height(8.dp))
             if (subjectList.isEmpty()) {
-                Notice("No active subjects are available. Contact an administrator.", true)
+                Notice("No subjects available.", true)
             } else {
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -172,7 +172,7 @@ fun CreateLessonScreen(
                 shape = RoundedCornerShape(14.dp)
             )
             Spacer(Modifier.height(20.dp))
-            Eyebrow("WHO CAN JOIN?")
+            Eyebrow("ACCESS")
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterPill(
@@ -222,7 +222,7 @@ fun CreateLessonScreen(
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "The lesson starts immediately and appears in your timetable.",
+            text = "Starts now.",
             modifier = Modifier.fillMaxWidth(),
             color = MutedSoft,
             fontSize = 11.sp,

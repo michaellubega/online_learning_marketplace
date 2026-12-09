@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,39 +22,48 @@ import androidx.compose.ui.unit.dp
 internal fun MandatoryUpdateScreen(
     versionName: String,
     busy: Boolean,
+    downloadedBytes: Long,
+    totalBytes: Long,
+    errorMessage: String,
     onUpdate: () -> Unit
 ) {
+    val progress = if (totalBytes > 0) {
+        (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
+    } else null
+    val downloadedMb = downloadedBytes / (1024f * 1024f)
+
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier.fillMaxSize().padding(28.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("LiveLearn update required", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(14.dp))
-            Text(
-                "A newer version of LiveLearn is available. Update to continue using the app.",
-                style = MaterialTheme.typography.bodyLarge
-            )
+            Text("Update available", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            Text("Latest version: $versionName", style = MaterialTheme.typography.bodyMedium)
+            Text("Version $versionName", style = MaterialTheme.typography.bodyMedium)
+
+            if (busy) {
+                Spacer(Modifier.height(24.dp))
+                if (progress == null) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Text("Downloading… · %.1f MB".format(downloadedMb), style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
+                    Text("Downloading · ${(progress * 100).toInt()}% · %.1f / %.1f MB".format(downloadedMb, totalBytes / (1024f * 1024f)), style = MaterialTheme.typography.bodyMedium)
+                }
+            } else if (errorMessage.isNotBlank()) {
+                Spacer(Modifier.height(16.dp))
+                Text(errorMessage, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            }
+
             Spacer(Modifier.height(28.dp))
             Button(
                 onClick = onUpdate,
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (busy) {
-                    CircularProgressIndicator()
-                } else {
-                    Text("Download and install update")
-                }
+                Text(if (busy) "Downloading…" else "Update")
             }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "Android will ask you to confirm installation. If prompted, allow LiveLearn to install updates from this source.",
-                style = MaterialTheme.typography.bodySmall
-            )
         }
     }
 }

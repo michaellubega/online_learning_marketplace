@@ -60,6 +60,9 @@ class MainActivity : AppCompatActivity() {
     private var noticeIsError by mutableStateOf(true)
     private var requiredUpdate by mutableStateOf<AppUpdate?>(null)
     private var updateBusy by mutableStateOf(false)
+    private var updateDownloadedBytes by mutableStateOf(0L)
+    private var updateTotalBytes by mutableStateOf(0L)
+    private var updateError by mutableStateOf("")
     private var pendingInstallFile: File? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -113,6 +116,9 @@ class MainActivity : AppCompatActivity() {
             Screen.UpdateRequired -> MandatoryUpdateScreen(
                 versionName = requiredUpdate?.versionName.orEmpty(),
                 busy = updateBusy,
+                downloadedBytes = updateDownloadedBytes,
+                totalBytes = updateTotalBytes,
+                errorMessage = updateError,
                 onUpdate = { downloadAndInstallUpdate() }
             )
             Screen.Welcome -> WelcomeScreen(notice, noticeIsError, { open(Screen.Login) }) { open(Screen.Register) }
@@ -174,13 +180,23 @@ class MainActivity : AppCompatActivity() {
         val update = requiredUpdate ?: return
         if (updateBusy) return
         updateBusy = true
+        updateDownloadedBytes = 0L
+        updateTotalBytes = 0L
+        updateError = ""
         lifecycleScope.launch {
             try {
-                val apk = withContext(Dispatchers.IO) { downloadLiveLearnApk(update.apkUrl, cacheDir) }
+                val apk = withContext(Dispatchers.IO) {
+                    downloadLiveLearnApk(update.apkUrl, cacheDir) { downloaded, total ->
+                        runOnUiThread {
+                            updateDownloadedBytes = downloaded
+                            updateTotalBytes = total
+                        }
+                    }
+                }
                 val archive = packageManager.getPackageArchiveInfo(apk.absolutePath, 0)
-                    ?: throw IllegalStateException("The downloaded update is not a valid Android package.")
+                    ?: throw IllegalStateException("Invalid APK.")
                 if (archive.packageName != packageName || archive.versionCode < update.versionCode) {
-                    throw IllegalStateException("The downloaded APK does not match the required LiveLearn update.")
+                    throw IllegalStateException("Wrong update APK.")
                 }
                 updateBusy = false
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
@@ -192,7 +208,7 @@ class MainActivity : AppCompatActivity() {
                 }
             } catch (error: Exception) {
                 updateBusy = false
-                toast(error.message ?: "Could not download the update. Please try again.")
+                updateError = error.message ?: "Download failed. Try again."
             }
         }
     }
