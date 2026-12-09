@@ -475,6 +475,12 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       setToast("The teacher must allow you to participate before you can share your screen.");
       return;
     }
+    if (!screenShareOn && room.localParticipant.isCameraEnabled) {
+      const confirmed = window.confirm("Turn off your camera first? LiveLearn switches between camera video and screen sharing. Turn off your camera and start sharing your screen?");
+      if (!confirmed) return;
+      await room.localParticipant.setCameraEnabled(false);
+      setCameraOn(false);
+    }
     if (role === "teacher" && window.LiveLearnNative) {
       if (screenShareOn) { window.LiveLearnNative.stopScreenShare(); return; }
       try {
