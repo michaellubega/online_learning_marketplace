@@ -136,8 +136,7 @@ internal suspend fun downloadLiveLearnApk(
                     DownloadManager.ERROR_INSUFFICIENT_SPACE -> "Not enough storage. Free space and retry."
                     DownloadManager.ERROR_DEVICE_NOT_FOUND -> "Storage unavailable. Retry the update."
                     DownloadManager.ERROR_CANNOT_RESUME,
-                    DownloadManager.ERROR_HTTP_DATA_ERROR,
-                    DownloadManager.ERROR_HTTP_EXCEPTION -> "Network interrupted. Tap Update to retry."
+                    DownloadManager.ERROR_HTTP_DATA_ERROR -> "Network interrupted. Tap Update to retry."
                     else -> "Download failed. Tap Update to retry."
                 }
                 throw IllegalStateException(message)
