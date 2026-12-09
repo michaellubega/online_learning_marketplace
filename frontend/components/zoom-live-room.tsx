@@ -60,6 +60,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     room.on(RoomEvent.ActiveSpeakersChanged, onActiveSpeakersChanged);
     return () => { room.off(RoomEvent.ActiveSpeakersChanged, onActiveSpeakersChanged); };
   }, [room, visibleTracks]);
+  const teacherCameraTracks = visibleTracks.filter(track => track.source === Track.Source.Camera && track.participant.identity === teacherIdentity);
   const activeSpeakerTracks = activeSpeakerIdentity
     ? visibleTracks.filter(track => track.participant.identity === activeSpeakerIdentity)
     : [];
@@ -79,9 +80,11 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
     ? [stageScreenShareTracks[0]]
     : classroomView === "everyone"
       ? visibleTracks.filter(track => track.source === Track.Source.Camera)
-      : activeSpeakerTracks.length
-        ? activeSpeakerTracks
-        : visibleTracks.filter(track => track.source !== Track.Source.ScreenShare);
+      : teacherCameraTracks.length
+        ? teacherCameraTracks
+        : activeSpeakerTracks.length
+          ? activeSpeakerTracks
+          : visibleTracks.filter(track => track.source !== Track.Source.ScreenShare);
   // Keep the learner's own camera visible during screen sharing, without
   // rendering the local screen-share track back into its own captured display.
   const learnerSelfViewTracks = role === "student" && screenShareOn
@@ -377,6 +380,13 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
         throw new Error("Open the lesson using its secure HTTPS address in Chrome.");
       }
       const shouldEnable = !room.localParticipant.isCameraEnabled;
+      if (shouldEnable && screenShareOn) {
+        const confirmed = window.confirm("Stop screen sharing first? LiveLearn can't use your camera and share your screen at the same time. Stop sharing and turn on your camera?");
+        if (!confirmed) return;
+        if (window.LiveLearnNative) window.LiveLearnNative.stopScreenShare();
+        else await room.localParticipant.setScreenShareEnabled(false);
+        setScreenShareOn(false);
+      }
       if (shouldEnable) {
         let lastError: unknown = null;
         for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -479,6 +489,12 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
       return;
     }
     try {
+      if (!screenShareOn && room.localParticipant.isCameraEnabled) {
+        const confirmed = window.confirm("Turn off your camera first? LiveLearn switches between camera video and screen sharing. Turn off your camera and start sharing your screen?");
+        if (!confirmed) return;
+        await room.localParticipant.setCameraEnabled(false);
+        setCameraOn(false);
+      }
       await room.localParticipant.setScreenShareEnabled(!screenShareOn);
       setScreenShareOn(!screenShareOn);
       setToast(!screenShareOn ? "You are sharing your screen." : "Screen sharing stopped.");
@@ -821,6 +837,7 @@ function ZoomMeetingChrome({ title, subject, roomName, lessonId, role, teacherId
 
     <div className={"zoom-call-stage"+(stageScreenShareTracks.length?" zoom-screen-stage":"")}>
       <GridLayout tracks={stageTracks}><ParticipantTile /></GridLayout>
+      <div aria-label="LiveLearn" style={{position:"absolute",zIndex:25,left:14,bottom:14,display:"flex",alignItems:"center",gap:8,padding:"6px 10px 6px 6px",borderRadius:12,background:"rgba(5,15,12,.62)",border:"1px solid rgba(200,241,105,.24)",pointerEvents:"none",backdropFilter:"blur(8px)"}}><img src="/livelearn-mark.svg" alt="" style={{width:30,height:30,objectFit:"contain"}}/><span style={{color:"rgba(255,255,255,.9)",fontSize:12,fontWeight:800,letterSpacing:"-.2px"}}>LiveLearn</span></div>
       {learnerSelfViewTracks.length > 0 && <div className="zoom-learner-self-view" aria-label="Your camera preview while sharing"><GridLayout tracks={learnerSelfViewTracks}><ParticipantTile /></GridLayout><span>You</span></div>}
       {reaction && <div className="zoom-reaction-float" aria-live="polite">{reaction}</div>}
       {toast && <div className="zoom-call-toast" role="status">{toast}</div>}
