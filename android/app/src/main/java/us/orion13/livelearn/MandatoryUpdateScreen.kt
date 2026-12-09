@@ -25,6 +25,7 @@ internal fun MandatoryUpdateScreen(
     downloadedBytes: Long,
     totalBytes: Long,
     errorMessage: String,
+    downloadComplete: Boolean,
     onUpdate: () -> Unit
 ) {
     val progress = if (totalBytes > 0) {
@@ -51,6 +52,9 @@ internal fun MandatoryUpdateScreen(
                     LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
                     Text("Downloading · ${(progress * 100).toInt()}% · %.1f / %.1f MB".format(downloadedMb, totalBytes / (1024f * 1024f)), style = MaterialTheme.typography.bodyMedium)
                 }
+            } else if (downloadComplete) {
+                Spacer(Modifier.height(20.dp))
+                Text("Download complete. Your update is ready to install.", style = MaterialTheme.typography.bodyMedium)
             } else if (errorMessage.isNotBlank()) {
                 Spacer(Modifier.height(16.dp))
                 Text(errorMessage, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
@@ -62,7 +66,7 @@ internal fun MandatoryUpdateScreen(
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (busy) "Downloading…" else "Update")
+                Text(if (busy) "Downloading…" else if (downloadComplete) "Install update" else "Download update")
             }
         }
     }
