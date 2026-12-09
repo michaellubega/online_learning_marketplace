@@ -85,10 +85,6 @@ class MainActivity : AppCompatActivity() {
             if (!file.exists()) {
                 pendingInstallFile = null
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("pending_install_path").apply()
-            } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
-                pendingInstallFile = null
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("pending_install_path").apply()
-                launchApkInstaller(file)
             }
         }
         if (screen == Screen.App) {
@@ -124,7 +120,12 @@ class MainActivity : AppCompatActivity() {
                 downloadedBytes = updateDownloadedBytes,
                 totalBytes = updateTotalBytes,
                 errorMessage = updateError,
-                onUpdate = { downloadAndInstallUpdate() }
+                downloadComplete = pendingInstallFile?.exists() == true,
+                onUpdate = {
+                    val readyFile = pendingInstallFile
+                    if (readyFile != null && readyFile.exists()) installDownloadedUpdate(readyFile)
+                    else downloadAndInstallUpdate()
+                }
             )
             Screen.Welcome -> WelcomeScreen(notice, noticeIsError, { open(Screen.Login) }) { open(Screen.Register) }
             Screen.Login -> AuthScreen(
@@ -203,22 +204,33 @@ class MainActivity : AppCompatActivity() {
                 if (archive.packageName != packageName || archive.versionCode < update.versionCode) {
                     throw IllegalStateException("Wrong update APK.")
                 }
+                // Keep the mandatory-update screen visible after the download.
+                // Installation only starts after the learner explicitly taps Install update.
+                pendingInstallFile = apk
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString("pending_install_path", apk.absolutePath)
+                    .apply()
                 updateBusy = false
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
-                    pendingInstallFile = apk
-                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                        .putString("pending_install_path", apk.absolutePath)
-                        .apply()
-                    startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-                    toast("Allow LiveLearn to install updates, then return here.")
-                } else {
-                    launchApkInstaller(apk)
-                }
             } catch (error: Exception) {
                 updateBusy = false
                 updateError = error.message ?: "Download failed. Try again."
             }
         }
+    }
+
+    private fun installDownloadedUpdate(apk: File) {
+        if (!apk.exists()) {
+            pendingInstallFile = null
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("pending_install_path").apply()
+            updateError = "The downloaded update is missing. Please download it again."
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            toast("Allow LiveLearn to install updates, then return to this screen and tap Install update.")
+            return
+        }
+        launchApkInstaller(apk)
     }
 
     private fun launchApkInstaller(apk: File) {
