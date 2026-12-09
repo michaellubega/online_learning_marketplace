@@ -560,10 +560,10 @@ function ClassroomRoom({
   // misleading "Waiting for the teacher" placeholder in the teacher view.
   const stageTrack =
     remoteScreenTrack ??
-    selectedTrack ??
     teacherTrack ??
-    anyRemoteCamera ??
-    (role === "teacher" ? localCameraTrack : undefined);
+    selectedTrack ??
+    (role === "teacher" ? localCameraTrack : undefined) ??
+    (role === "teacher" ? anyRemoteCamera : undefined);
 
   const privateRecipients = useMemo(() => {
     if (role === "teacher") {
@@ -810,6 +810,12 @@ function ClassroomRoom({
     }
     try {
       const next = !camOn;
+      if (next && screenOn) {
+        const confirmed = window.confirm("Stop screen sharing first? LiveLearn can't use your camera and share your screen at the same time. Stop sharing and turn on your camera?");
+        if (!confirmed) return;
+        await localParticipant.setScreenShareEnabled(false);
+        setScreenOn(false);
+      }
       await localParticipant.setCameraEnabled(next, { facingMode: cameraFacing });
       if (next && role === "student") setParticipation("participating");
     } catch {
@@ -844,6 +850,12 @@ function ClassroomRoom({
     }
     try {
       const next = !screenOn;
+      if (next && camOn) {
+        const confirmed = window.confirm("Turn off your camera first? LiveLearn switches between camera video and screen sharing. Turn off your camera and start sharing your screen?");
+        if (!confirmed) return;
+        await localParticipant.setCameraEnabled(false);
+        setCamOn(false);
+      }
       await localParticipant.setScreenShareEnabled(next);
       if (next && role === "student") setParticipation("participating");
       if (!next) showNotice("Screen sharing stopped.");
@@ -943,7 +955,7 @@ function ClassroomRoom({
     <div className={s.shell}>
       <header className={s.topbar}>
         <div className={s.brand}>
-          <div className={s.brandMark} />
+          <img className={s.brandMark} src="/livelearn-mark.svg" alt="LiveLearn logo" />
           <span>LiveLearn</span>
         </div>
         <div className={s.titleBlock}>
@@ -1022,6 +1034,7 @@ function ClassroomRoom({
               </div>
             )}
 
+            <div className={s.stageWatermark} aria-label="LiveLearn"><img src="/livelearn-mark.svg" alt="" /><span>LiveLearn</span></div>
             {stageTrack && (
               <div className={s.stageBadge}>
                 <span>{stageIsScreen ? "🖥️" : "🎥"}</span>
