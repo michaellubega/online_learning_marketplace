@@ -126,7 +126,7 @@ export default function HomePage() {
           </div>
           <a
             className={`maintenance-download-button${!latestBuild || buildLoading ? " is-disabled" : ""}`}
-            href={latestBuild && !buildLoading ? "/api/download/latest" : undefined}
+            href={latestBuild && !buildLoading ? "/download" : undefined}
             aria-disabled={!latestBuild || buildLoading}
             onClick={(event) => {
               if (!latestBuild || buildLoading) event.preventDefault();
