@@ -1,5 +1,5 @@
 const API_BASE = "/api/backend";
-const IDLE_LIMIT_MS = 6 * 60 * 60 * 1000;
+const IDLE_LIMIT_MS = 48 * 60 * 60 * 1000;
 const ACTIVITY_KEY = "olm_last_activity";
 const ACCESS_KEY = "olm_access";
 const REFRESH_KEY = "olm_refresh";
@@ -96,7 +96,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, aut
   if (authenticated && typeof window !== "undefined") {
     if (sessionExpiredFromInactivity()) {
       clearTokens();
-      throw new Error("Your session expired after 6 hours of inactivity. Please sign in again.");
+      throw new Error("Your session expired after 2 days of inactivity. Please sign in again.");
     }
     recordUserActivity();
   }
