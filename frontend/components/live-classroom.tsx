@@ -853,7 +853,6 @@ function ClassroomRoom({
         const confirmed = window.confirm("Turn off your camera first? LiveLearn switches between camera video and screen sharing. Turn off your camera and start sharing your screen?");
         if (!confirmed) return;
         await localParticipant.setCameraEnabled(false);
-        setCamOn(false);
       }
       await localParticipant.setScreenShareEnabled(next);
       if (next && role === "student") setParticipation("participating");
