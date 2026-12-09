@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -25,10 +26,12 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -112,7 +115,7 @@ fun PlansScreen(
             .background(Paper)
             .statusBarsPadding(),
         contentPadding = planPadding,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Row(
@@ -124,44 +127,60 @@ fun PlansScreen(
                     contentDescription = "Back",
                     onClick = onBack
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Subscription plans",
+                    text = "Plans",
                     color = Ink,
-                    fontSize = 17.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
             }
         }
         item {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(26.dp))
-                    .background(Forest)
-                    .padding(22.dp)
+                    .background(Brush.linearGradient(listOf(ForestDeep, Forest, Color(0xFF14503C))))
             ) {
-                Text(
-                    text = "One plan. Every class.",
-                    color = Color.White,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    lineHeight = 29.sp,
-                    letterSpacing = (-0.6).sp
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 40.dp, y = (-42).dp)
+                        .size(150.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.06f))
                 )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Free lessons and general meetings stay open to everyone. " +
-                        "A subscription unlocks every paid class and the full lesson library.",
-                    color = Color(0xFFC9D7CF),
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp
-                )
+                Column(Modifier.padding(22.dp)) {
+                    Text(
+                        text = "LIVELEARN MEMBERSHIP",
+                        color = Lime,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.1.sp
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "Every class.\nOne plan.",
+                        color = Color.White,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = 32.sp,
+                        letterSpacing = (-0.7).sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Paid classes unlocked. Free classes stay open.",
+                        color = Color(0xFFC9D7CF),
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
+                }
             }
         }
         item {
             val active = hasAccess
-            val shape = RoundedCornerShape(22.dp)
+            val shape = RoundedCornerShape(20.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -189,9 +208,9 @@ fun PlansScreen(
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = when {
-                            isVip -> "VIP access active"
-                            active -> "Subscription active"
-                            else -> "No plan active"
+                            isVip -> "VIP active"
+                            active -> "Plan active"
+                            else -> "Free plan"
                         },
                         color = if (active) SuccessInk else Ink,
                         fontSize = 14.sp,
@@ -200,11 +219,11 @@ fun PlansScreen(
                     Spacer(Modifier.height(3.dp))
                     Text(
                         text = if (active && endsOn.isNotBlank()) {
-                            "Active until $endsOn."
+                            "Until $endsOn"
                         } else if (active) {
-                            "Paid classes unlocked."
+                            "Paid classes unlocked"
                         } else {
-                            "Free classes stay open."
+                            "Free classes stay open"
                         },
                         color = Muted,
                         fontSize = 11.sp,
@@ -214,15 +233,7 @@ fun PlansScreen(
             }
         }
         item {
-            Column {
-                SectionHeader(title = "Choose a plan")
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Renew anytime.",
-                    color = Muted,
-                    fontSize = 11.sp
-                )
-            }
+            SectionHeader(title = "Choose a plan")
         }
         options.forEach { option ->
             item(key = "plan-${option.months}") {
@@ -230,48 +241,37 @@ fun PlansScreen(
                     option = option,
                     highlighted = option.months == 2,
                     onChoose = {
-                        onMessage(
-                            "Checkout unavailable. " +
-                                "Contact LiveLearn to activate."
-                        )
+                        onMessage("Checkout unavailable. Contact LiveLearn to activate.")
                     }
                 )
             }
         }
         item {
-            val shape = RoundedCornerShape(20.dp)
-            Column(
+            val shape = RoundedCornerShape(18.dp)
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shape)
                     .background(SurfaceWhite)
                     .border(1.dp, Line, shape)
-                    .padding(16.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Eyebrow("PAYMENT")
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Checkout isn't available yet. " +
-                        "Contact LiveLearn to activate your plan. " +
-                        "Access appears when confirmed.",
-                    color = Muted,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp
+                Icon(
+                    imageVector = Icons.Filled.Info,
+                    contentDescription = null,
+                    tint = Emerald,
+                    modifier = Modifier.size(18.dp)
                 )
-                Spacer(Modifier.height(14.dp))
-                SecondaryButton(text = "Refresh access", onClick = onRefresh)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "Contact LiveLearn to activate.",
+                    modifier = Modifier.weight(1f),
+                    color = Muted,
+                    fontSize = 11.sp
+                )
+                TextButton(onClick = onRefresh) { Text("Refresh", color = Emerald, fontWeight = FontWeight.Bold) }
             }
-        }
-        item {
-            Text(
-                text = "Payment verified before access.",
-                modifier = Modifier.fillMaxWidth(),
-                color = MutedSoft,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-                lineHeight = 15.sp
-            )
         }
         item { PoweredByOrion() }
     }
@@ -301,14 +301,8 @@ private fun PlanCard(
                 Text(
                     text = planLabel(option.months),
                     color = Ink,
-                    fontSize = 16.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.ExtraBold
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = "Full access to every paid live class.",
-                    color = Muted,
-                    fontSize = 11.sp
                 )
             }
             if (highlighted) {
@@ -325,15 +319,15 @@ private fun PlanCard(
                 )
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = money(option.amount, option.currency),
             color = Forest,
-            fontSize = 26.sp,
+            fontSize = 28.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-0.5).sp
         )
         Spacer(Modifier.height(14.dp))
-        GradientButton(text = "Choose ${planLabel(option.months)}", onClick = onChoose)
+        GradientButton(text = "Choose plan", onClick = onChoose)
     }
 }

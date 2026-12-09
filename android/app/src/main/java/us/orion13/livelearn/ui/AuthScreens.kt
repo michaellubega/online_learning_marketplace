@@ -19,10 +19,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -39,8 +37,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,7 +50,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -231,7 +226,6 @@ fun AuthScreen(
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
-    var secureMode by rememberSaveable { mutableStateOf(true) }
     var localError by remember { mutableStateOf("") }
     val signingIn = mode == AuthMode.SignIn
 
@@ -285,45 +279,41 @@ fun AuthScreen(
                     .fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(ForestDeep, Forest, Emerald)))
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 6.dp)
+                    .padding(horizontal = 22.dp, vertical = 14.dp)
             ) {
-                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "‹  Back",
+                    color = Color(0xFFD3E5DC),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.heightIn(min = 44.dp).clickable(enabled = !busy, onClick = onBack).padding(vertical = 6.dp)
+                )
+                Spacer(Modifier.height(10.dp))
                 BrandLockup(
-                    markSize = 40.dp,
+                    markSize = 38.dp,
                     titleColor = Color.White,
                     subtitleColor = Lime,
                     showTagline = false
                 )
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(22.dp))
                 Text(
-                    text = if (signingIn) "Welcome back." else "Create your account.",
+                    text = if (signingIn) "Sign in" else "Create account",
                     color = Color.White,
                     fontSize = 32.sp,
                     lineHeight = 37.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-1).sp
                 )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = if (signingIn) {
-                        "Access your classes."
-                    } else {
-                        "Join LiveLearn."
-                    },
-                    color = Color(0xFFD3E5DC),
-                    fontSize = 14.sp,
-                    lineHeight = 21.sp
-                )
-                Spacer(Modifier.height(26.dp))
+                Spacer(Modifier.height(22.dp))
             }
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .padding(top = 16.dp)
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp)
             ) {
-                Spacer(Modifier.height(14.dp))
                 val cardShape = RoundedCornerShape(26.dp)
                 Column(
                     modifier = Modifier
@@ -333,50 +323,34 @@ fun AuthScreen(
                         .border(1.dp, Line, cardShape)
                         .padding(20.dp)
                 ) {
-                    Text(
-                        text = if (signingIn) "Sign in to continue" else "Welcome back",
-                        color = Ink,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.3).sp
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = if (signingIn) {
-                            "Use your account details."
-                        } else {
-                            "Create your account."
-                        },
-                        color = Muted,
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp
-                    )
-                    Spacer(Modifier.height(18.dp))
-
                     if (notice.isNotBlank()) {
                         Notice(notice, noticeIsError)
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(12.dp))
                     }
                     if (localError.isNotBlank()) {
                         Notice(localError, true)
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(12.dp))
                     }
 
                     AuthField(
-                        label = "Email address",
+                        label = "Email",
                         value = email,
                         onChange = { email = it; localError = "" },
                         hint = "name@example.com",
                         keyboard = KeyboardType.Email,
                         ime = ImeAction.Next,
                         leading = Icons.Filled.Email,
-                        autofillTypes = if (signingIn) listOf(AutofillType.Username, AutofillType.EmailAddress) else listOf(AutofillType.NewUsername, AutofillType.EmailAddress)
+                        autofillTypes = if (signingIn) {
+                            listOf(AutofillType.Username, AutofillType.EmailAddress)
+                        } else {
+                            listOf(AutofillType.NewUsername, AutofillType.EmailAddress)
+                        }
                     )
 
                     if (!signingIn) {
                         Spacer(Modifier.height(14.dp))
                         AuthField(
-                            label = "Mobile phone number",
+                            label = "Phone",
                             value = phone,
                             onChange = { phone = it; localError = "" },
                             hint = "+256 7XX XXX XXX",
@@ -391,7 +365,7 @@ fun AuthScreen(
                         label = "Password",
                         value = password,
                         onChange = { password = it; localError = "" },
-                        hint = "At least 8 characters",
+                        hint = if (signingIn) "Password" else "8+ characters",
                         keyboard = KeyboardType.Password,
                         ime = if (signingIn) ImeAction.Done else ImeAction.Next,
                         leading = Icons.Filled.Lock,
@@ -412,16 +386,12 @@ fun AuthScreen(
                     )
 
                     if (!signingIn) {
-                        if (password.isNotBlank()) {
-                            Spacer(Modifier.height(10.dp))
-                            PasswordStrength(password)
-                        }
                         Spacer(Modifier.height(14.dp))
                         AuthField(
                             label = "Confirm password",
                             value = confirm,
                             onChange = { confirm = it; localError = "" },
-                            hint = "Repeat your password",
+                            hint = "Repeat password",
                             keyboard = KeyboardType.Password,
                             ime = ImeAction.Done,
                             leading = Icons.Filled.Lock,
@@ -432,7 +402,7 @@ fun AuthScreen(
 
                     Spacer(Modifier.height(20.dp))
                     GradientButton(
-                        text = if (signingIn) "Sign in" else "Create learner account",
+                        text = if (signingIn) "Sign in" else "Create account",
                         busy = busy,
                         onClick = ::submit
                     )
@@ -444,7 +414,7 @@ fun AuthScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (signingIn) "New to LiveLearn?" else "Already registered?",
+                            text = if (signingIn) "New here?" else "Have an account?",
                             color = Muted,
                             fontSize = 13.sp
                         )
@@ -459,63 +429,6 @@ fun AuthScreen(
                                 .padding(horizontal = 4.dp, vertical = 4.dp)
                         )
                     }
-                }
-
-                Spacer(Modifier.height(10.dp))
-                if (signingIn) {
-                    val switchShape = RoundedCornerShape(16.dp)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(switchShape)
-                            .background(SurfaceWhite)
-                            .border(1.dp, Line, switchShape)
-                            .clickable(role = Role.Switch) { secureMode = !secureMode }
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Lock,
-                            contentDescription = null,
-                            tint = if (secureMode) Emerald else Muted,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = "Use end-to-end encryption",
-                                color = Ink,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = if (secureMode) "On" else "Off",
-                                color = Muted,
-                                fontSize = 11.sp
-                            )
-                        }
-                        Switch(
-                            checked = secureMode,
-                            onCheckedChange = { secureMode = it },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = Emerald,
-                                uncheckedThumbColor = Color.White,
-                                uncheckedTrackColor = Color(0xFFB9C9BF)
-                            )
-                        )
-                    }
-                } else {
-                    Text(
-                        text = "Terms · Privacy",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
-                        color = MutedSoft,
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp,
-                        textAlign = TextAlign.Center
-                    )
                 }
                 Spacer(Modifier.height(18.dp))
                 PoweredByOrion()

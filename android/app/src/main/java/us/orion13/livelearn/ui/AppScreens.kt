@@ -1136,7 +1136,7 @@ private fun ProfileScreen(
         item { PoweredByOrion() }
         item {
             Text(
-                text = "LiveLearn · v1.3.2",
+                text = "LiveLearn",
                 modifier = Modifier.fillMaxWidth(),
                 color = MutedSoft,
                 fontSize = 10.sp,
