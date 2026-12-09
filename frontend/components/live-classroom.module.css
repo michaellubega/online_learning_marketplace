@@ -32,11 +32,13 @@
 }
 
 .brandMark {
-  width: 22px;
-  height: 22px;
+  display: block;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
   border-radius: 7px;
-  background: linear-gradient(145deg, #c8f169, #176b52);
-  box-shadow: 0 0 16px rgba(23, 107, 82, 0.35);
+  object-fit: contain;
+  filter: drop-shadow(0 2px 8px rgba(23, 107, 82, 0.35));
 }
 
 .titleBlock {
@@ -1148,3 +1150,28 @@
   text-decoration: none;
 }
 .subscribeButton:hover { background: #6d28d9; }
+
+.stageWatermark {
+  position: absolute;
+  z-index: 6;
+  right: 14px;
+  bottom: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px 5px 5px;
+  border: 1px solid rgba(200, 241, 105, .22);
+  border-radius: 11px;
+  background: rgba(5, 15, 12, .58);
+  color: rgba(255, 255, 255, .9);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: -.2px;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+}
+.stageWatermark img { display: block; width: 27px; height: 27px; object-fit: contain; }
+@media (max-width: 640px) {
+  .stageWatermark { right: 9px; bottom: 9px; font-size: 10px; }
+  .stageWatermark img { width: 23px; height: 23px; }
+}
