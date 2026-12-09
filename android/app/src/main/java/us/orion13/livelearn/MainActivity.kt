@@ -71,6 +71,7 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         token = prefs.getString("access", "") ?: ""
         refresh = prefs.getString("refresh", "") ?: ""
+        pendingInstallFile = prefs.getString("pending_install_path", null)?.let(::File)
         // The classroom's "View plans" action reopens the app directly on the
         // subscription screen instead of sending learners to a browser.
         openPlansOnLaunch = intent?.getBooleanExtra("open_plans", false) == true
@@ -81,8 +82,12 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         pendingInstallFile?.let { file ->
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
+            if (!file.exists()) {
                 pendingInstallFile = null
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("pending_install_path").apply()
+            } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
+                pendingInstallFile = null
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("pending_install_path").apply()
                 launchApkInstaller(file)
             }
         }
@@ -186,7 +191,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val apk = withContext(Dispatchers.IO) {
-                    downloadLiveLearnApk(update.apkUrl, cacheDir) { downloaded, total ->
+                    downloadLiveLearnApk(this@MainActivity, update.apkUrl, update.versionCode, cacheDir) { downloaded, total ->
                         runOnUiThread {
                             updateDownloadedBytes = downloaded
                             updateTotalBytes = total
@@ -201,6 +206,9 @@ class MainActivity : AppCompatActivity() {
                 updateBusy = false
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
                     pendingInstallFile = apk
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putString("pending_install_path", apk.absolutePath)
+                        .apply()
                     startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
                     toast("Allow LiveLearn to install updates, then return here.")
                 } else {
