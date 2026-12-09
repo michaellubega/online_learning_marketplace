@@ -46,7 +46,7 @@ jobs:
           printf '%s' "$LIVELEARN_KEYSTORE_BASE64" | base64 --decode > app/my-release-key.jks
           test -s app/my-release-key.jks
 
-      - name: Build signed release APK
+      - name: Build signed release APK and Play Store AAB
         working-directory: android
         env:
           LIVELEARN_KEYSTORE_PATH: app/my-release-key.jks
@@ -58,7 +58,7 @@ jobs:
             echo "One or more Android signing secrets are missing from the keystore environment."
             exit 1
           fi
-          gradle --no-daemon --stacktrace :app:assembleRelease
+          gradle --no-daemon --stacktrace :app:assembleRelease :app:bundleRelease
 
       - name: Create mandatory update manifest
         working-directory: android
@@ -67,23 +67,27 @@ jobs:
           VERSION_NAME=$(grep '^versionName=' version.properties | cut -d= -f2)
           printf '{"versionCode":%s,"versionName":"%s","apkAsset":"app-release.apk","mandatory":true}\n' "$VERSION_CODE" "$VERSION_NAME" > app/build/outputs/apk/release/livelearn-update.json
 
-      - name: Verify APK signature
+      - name: Verify release signatures
         working-directory: android
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
+          AAB="app/build/outputs/bundle/release/app-release.aab"
           test -s "$APK"
+          test -s "$AAB"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          jarsigner -verify -verbose -certs "$AAB" >/dev/null
 
       - uses: actions/upload-artifact@v4
         with:
-          name: LiveLearn-Android-release
+          name: LiveLearn-Android-Play-Store-Bundle
           path: |
             android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/apk/release/livelearn-update.json
+            android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish Android release APK
+      - name: Publish Android release APK and Play Store AAB
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-release-${{ github.run_id }}
@@ -91,6 +95,7 @@ jobs:
           files: |
             android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/apk/release/livelearn-update.json
+            android/app/build/outputs/bundle/release/app-release.aab
           make_latest: true
           generate_release_notes: false
 
