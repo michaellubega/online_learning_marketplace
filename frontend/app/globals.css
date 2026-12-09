@@ -762,3 +762,6 @@ body{background:linear-gradient(180deg,#f7faf6 0%,#f2f6f1 100%);color:var(--ink)
 
 /* Keep the compact menu in control on phones; older auth styles must not expose every nav item. */
 @media(max-width:980px){.site-header .nav-links{display:none}.site-header .nav-links.is-open{display:flex;flex-direction:column}}
+
+.hero-actions .hero-signin-mobile{display:none}
+@media(max-width:600px){.hero-actions .hero-explore-desktop{display:none!important}.hero-actions .hero-signin-mobile{display:inline-flex!important}.footer-links:not(.is-signed-in)>a:first-child{display:none}}

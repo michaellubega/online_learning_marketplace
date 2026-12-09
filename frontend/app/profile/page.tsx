@@ -70,7 +70,7 @@ export default function ProfilePage() {
       <div>
         <div className="page-kicker">ACCOUNT SETTINGS</div>
         <h1 className="profile-page-title">Your profile<span>.</span></h1>
-        <p>Manage your personal details and keep your LiveLearn account up to date.</p>
+
       </div>
       <Link className="profile-back-link" href="/dashboard">← <span>Workspace</span></Link>
     </div>
@@ -92,38 +92,38 @@ export default function ProfilePage() {
           {subscription?.subscription && <small>Valid {subscription.subscription.starts_on} – {subscription.subscription.ends_on}</small>}
           {!subscription?.has_access && subscription && <Link className="button" href="/subscription" style={{ marginTop: 12 }}>View subscription options</Link>}
         </>}
-        <small>Your email and account role are managed securely and cannot be changed here.</small>
+
       </aside>
 
       <form className="profile-edit-card" onSubmit={saveProfile}>
         <div className="profile-edit-heading">
           <div className="profile-edit-icon">✎</div>
-          <div><h2>Personal information</h2><p>These details help identify you across your classes.</p></div>
+          <div><h2>Personal information</h2></div>
         </div>
 
         <div className="profile-fields-grid">
           <div className="profile-field">
             <label htmlFor="firstName">First name</label>
-            <input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" placeholder="Enter your first name" />
+            <input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" placeholder="First name" />
           </div>
           <div className="profile-field">
             <label htmlFor="lastName">Last name</label>
-            <input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" placeholder="Enter your last name" />
+            <input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" placeholder="Last name" />
           </div>
           <div className="profile-field profile-field-full">
             <label htmlFor="phone">Phone number</label>
             <input id="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" placeholder="e.g. +256 700 000 000" required />
-            <small>Use a number where you can be reached.</small>
+
           </div>
           <div className="profile-field profile-field-full">
             <label htmlFor="email">Email address</label>
             <div className="profile-readonly-field"><span>✉</span><input id="email" value={user.email} disabled /><b>Verified account</b></div>
-            <small>Email address cannot be edited from this page.</small>
+
           </div>
         </div>
 
         <div className="profile-form-footer">
-          <span>Your changes are saved to your account.</span>
+
           <button className="profile-save-button" type="submit" disabled={saving}>{saving ? "Saving changes…" : "Save changes"} <span aria-hidden="true">→</span></button>
         </div>
       </form>

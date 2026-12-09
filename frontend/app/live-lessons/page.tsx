@@ -32,7 +32,7 @@ export default function LiveLessonsPage() {
   const [user, setUser] = useState<User | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [hasPaidAccess, setHasPaidAccess] = useState(false);
-  const [message, setMessage] = useState("Loading live lessons…");
+  const [message, setMessage] = useState("Loading…");
   const [search, setSearch] = useState("");
 
   const loadLessons = useCallback(async () => {
@@ -95,7 +95,7 @@ export default function LiveLessonsPage() {
   return <><SiteHeader/><main className="page-shell">
     <div className="page-kicker">LIVE CLASSROOMS</div>
     <h1 className="page-title">Live lessons</h1>
-    <p className="page-lead">See all currently available classrooms. Teachers can join any live lesson; learner access follows the lesson’s free or subscription setting.</p>
+    <p className="page-lead"></p>
     {message && <div className="notice">{message} {message.toLowerCase().includes("sign in") && <Link href="/login">Sign in</Link>}</div>}
     {user && <>
       <section className="panel" style={{marginBottom:22}}>
@@ -104,7 +104,7 @@ export default function LiveLessonsPage() {
           <Link className="button button-outline" href="/recordings">Lesson recordings</Link>
         </div>
         <h2 style={{marginTop:6}}>{lessons.length} {lessons.length === 1 ? "classroom" : "classrooms"} available</h2>
-        <input aria-label="Search lessons" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search subject, topic, subtopic or teacher…" style={{display:"block",width:"100%",maxWidth:520,marginTop:14,marginBottom:14}} />
+        <input aria-label="Search lessons" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search lessons" style={{display:"block",width:"100%",maxWidth:520,marginTop:14,marginBottom:14}} />
         {lessons.filter(lesson => [lesson.title, lesson.subject_name, lesson.topic, lesson.subtopic, lesson.teacher_name].join(" ").toLowerCase().includes(search.toLowerCase())).length ? <div style={{display:"grid",gap:12,marginTop:16}}>
           {lessons.filter(lesson => [lesson.title, lesson.subject_name, lesson.topic, lesson.subtopic, lesson.teacher_name].join(" ").toLowerCase().includes(search.toLowerCase())).map(lesson => {
             const allowed = isTeacher || isAdmin || lesson.is_free || hasPaidAccess || lesson.is_general_meeting;
@@ -123,11 +123,11 @@ export default function LiveLessonsPage() {
                 : <Link className="button button-outline" href="/subscription">Unlock access</Link>}
             </article>;
           })}
-        </div> : <p className="muted">There are no live lessons available at the moment. Check back shortly.</p>}
+        </div> : <p className="muted">No live lessons now.</p>}
       </section>
       {(isTeacher || isAdmin) && <section className="panel">
         <h2>Teaching workspace</h2>
-        <p className="muted">Start your own lesson or manage a classroom from your workspace.</p>
+        <p className="muted"></p>
         <Link className="button" href={isTeacher ? "/lecturer" : "/admin-dashboard"}>{isTeacher ? "Open teacher workspace" : "Open admin dashboard"}</Link>
       </section>}
     </>}

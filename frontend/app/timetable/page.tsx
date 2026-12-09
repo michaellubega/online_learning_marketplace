@@ -21,7 +21,7 @@ export default function TimetablePage() {
   useEffect(()=>{apiRequest<PublicLesson[]>("/classrooms/public-lessons/").then(setLiveLessons).catch(()=>setLiveLessons([]));},[]);
   return <><SiteHeader/><main className="page-shell">
     <div className="page-kicker">THE SCIENCE HUB · ONLINE CLASS</div>
-    <div className="catalog-heading"><div><h1 className="page-title">Weekly class timetable</h1><p className="page-lead">Mathematics, Chemistry, Biology and Physics. All times are East Africa Time (EAT).</p></div><div className="catalog-count"><strong>03</strong><span>DAILY<br/>PERIODS</span></div></div>
+    <div className="catalog-heading"><div><h1 className="page-title">Weekly timetable</h1><p className="page-lead">All times EAT.</p></div><div className="catalog-count"><strong>03</strong><span>DAILY<br/>PERIODS</span></div></div>
     {liveLessons.length > 0 && <section className="panel" style={{marginBottom:22}}>
       <div className="page-kicker">TEACHER-STARTED CLASSES</div><h2 style={{marginTop:6}}>Live lessons available today</h2>
       <div className="subject-grid" style={{marginTop:14}}>{liveLessons.map(lesson=><article className="subject-card" key={lesson.id}>
@@ -38,8 +38,8 @@ export default function TimetablePage() {
     </section>
     <div className="dashboard-grid" style={{marginTop:24}}>
       <section className="panel"><h2>Class codes</h2><div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:12,marginTop:16}}>{classCodes.map(code=><div key={code} style={{fontWeight:750,color:"#17265d",padding:"10px 12px",background:"#f4f6fb",borderRadius:8}}>✓ &nbsp;{code}</div>)}</div></section>
-      <section className="panel"><h2>Join your lesson</h2><p className="muted">Check your group and time above. When a teacher starts a free live class, it appears here and on the home page for joining.</p><Link className="button" href="/">View live classes</Link></section>
+      <section className="panel"><h2>Join a class</h2><Link className="button" href="/">View live classes</Link></section>
     </div>
-    <p className="catalog-footnote">The evening timetable displays the TR₁ and TR₂ group entries exactly as shown in the supplied timetable. It does not specify which of Biology or Physics is assigned to each individual evening group.</p>
+
   </main><SiteFooter/></>;
 }

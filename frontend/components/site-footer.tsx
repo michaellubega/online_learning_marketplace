@@ -7,7 +7,7 @@ export default function SiteFooter(){
  useEffect(()=>setSignedIn(Boolean(getAccessToken())),[]);
  return <footer className="site-footer"><div className="footer-inner">
   <Link className="brand footer-brand" href="/"><span className="brand-mark"><img src="/livelearn-mark.svg?v=green-20261206" alt="" width="34" height="34" /></span><span className="brand-name">LiveLearn</span></Link>
-  <p>Live learning, led by people who know their subject.</p>
+  <p>Live classes. Expert teachers.</p>
   <div className={`footer-links${signedIn?" is-signed-in":""}`}><Link href="/courses">Explore classes</Link>{!signedIn&&<Link href="/login">Sign in</Link>}</div>
   <small>© {new Date().getFullYear()} LiveLearn.</small>
  </div></footer>;

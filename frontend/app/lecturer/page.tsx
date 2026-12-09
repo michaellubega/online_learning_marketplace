@@ -120,7 +120,7 @@ export default function LecturerWorkspacePage() {
   return <><SiteHeader/><main className="page-shell">
     <div className="page-kicker">TEACHER WORKSPACE</div>
     <h1 className="page-title">Teaching dashboard</h1>
-    <p className="page-lead">Choose any available subject and start an immediate live lesson. Manage your class from the LiveKit classroom.</p>
+    <p className="page-lead"></p>
     {message && <div className="notice">{message} {message.toLowerCase().includes("sign in") && <Link href="/login">Sign in</Link>}</div>}
     {user && <>
       <section className="panel" style={{marginBottom:22}}>
@@ -134,20 +134,20 @@ export default function LecturerWorkspacePage() {
         <h2 style={{marginTop:6}}>Choose a teaching mode</h2>
         <div className="subject-grid" style={{marginBottom:20}}>
           <button type="button" onClick={()=>setLessonType("subject")} className="subject-card" style={{textAlign:"left",cursor:"pointer",border:lessonType==="subject"?"2px solid #6901E7":"1px solid #e3e7ef",background:lessonType==="subject"?"#f7f1ff":"white"}}>
-            <span className="subject-tag">SUBJECT CLASS</span><h3>Teach a subject</h3><span className="muted">Select from all available subjects</span>
+            <span className="subject-tag">SUBJECT CLASS</span><h3>Teach a subject</h3><span className="muted"></span>
           </button>
           <button type="button" onClick={()=>setLessonType("general")} className="subject-card" style={{textAlign:"left",cursor:"pointer",border:lessonType==="general"?"2px solid #6901E7":"1px solid #e3e7ef",background:lessonType==="general"?"#f7f1ff":"white"}}>
-            <span className="subject-tag">OPEN MEETING</span><h3>General Meeting</h3><span className="muted">Open to everyone, no subscription or subject required</span>
+            <span className="subject-tag">OPEN MEETING</span><h3>General Meeting</h3><span className="muted">Free · no subject needed</span>
           </button>
         </div>
         {lessonType==="subject" && <><h3>Choose any available subject</h3>
-          {!subjects.length ? <p className="muted">There are currently no active subjects available. Please contact the administrator.</p> : <div className="subject-grid" style={{marginBottom:20}}>
+          {!subjects.length ? <p className="muted">No subjects available.</p> : <div className="subject-grid" style={{marginBottom:20}}>
             {subjects.map(subject => <button key={subject.id} type="button" onClick={()=>setSubjectId(subject.id)} className="subject-card" style={{textAlign:"left",cursor:"pointer",border:subjectId===subject.id?"2px solid #6901E7":"1px solid #e3e7ef",background:subjectId===subject.id?"#f7f1ff":"white"}}>
               <span className="subject-tag">{subject.code}</span><h3>{subject.name}</h3><span className="muted">{subjectId===subject.id?"Selected":"Select subject"}</span>
             </button>)}
           </div>}
         </>}
-        {lessonType==="general" && <p className="notice">General Meeting is always free and open to everyone. No subject, subscription, enrolment or payment is required. Participants can join through the public meeting link and wait for the host to admit them.</p>}
+        {lessonType==="general" && <p className="notice">Free and open to everyone.</p>}
         <form onSubmit={startLesson} style={{display:"grid",gap:14,maxWidth:680}}>
           {lessonType === "subject" && <>
             <label>Topic<input value={topic} onChange={e=>setTopic(e.target.value)} placeholder="e.g. Algebra" maxLength={160} required style={{display:"block",width:"100%",marginTop:6}} /></label>
@@ -157,7 +157,7 @@ export default function LecturerWorkspacePage() {
           {lessonType==="subject" ? <fieldset style={{border:"1px solid #e3e7ef",borderRadius:12,padding:14}}>
             <legend>Who can join?</legend>
             <label style={{display:"block",marginBottom:10}}><input type="radio" checked={isFree} onChange={()=>setIsFree(true)}/> Free lesson — open to all learners</label>
-            <label style={{display:"block"}}><input type="radio" checked={!isFree} onChange={()=>setIsFree(false)}/> Paid lesson — active subscribers and VIP learners only</label>
+            <label style={{display:"block"}}><input type="radio" checked={!isFree} onChange={()=>setIsFree(false)}/> Paid · subscribers and VIPs only</label>
           </fieldset> : <p className="muted">Access: Public and unrestricted</p>}
           <button className="button" type="submit" disabled={creating || (lessonType==="subject" && !subjectId)}>{creating?"Starting classroom…":lessonType==="general"?"Start General Meeting":"Start lesson now"}</button>
         </form>
@@ -168,7 +168,7 @@ export default function LecturerWorkspacePage() {
         {lessons.length ? <div style={{display:"grid",gap:10}}>{lessons.map(lesson=><article key={lesson.id} style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap",padding:14,border:"1px solid #e3e7ef",borderRadius:12}}>
           <div><strong>{lesson.title}</strong><div className="muted">{lesson.is_general_meeting?"General Meeting":lesson.subject_name || "Subject lesson"} · {lesson.is_general_meeting || lesson.is_free?"Open to everyone":"Subscriber / VIP"} · {lesson.duration_minutes} min</div></div>
           <Link className="button" href={`/classroom/${lesson.id}`}>Open classroom</Link>
-        </article>)}</div> : <p className="muted">No active lesson. Start a new lesson above to open your classroom.</p>}
+        </article>)}</div> : <p className="muted">No active lesson.</p>}
       </section>
 
     </>}

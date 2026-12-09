@@ -34,7 +34,7 @@ type Lesson = {
 
 type Subject = { id: string; name: string; code: string };
 
-type Tab = "home" | "classes" | "timetable" | "live" | "recordings" | "profile";
+type Tab = "home" | "classes" | "timetable" | "live" | "recordings" | "profile" | "subscription";
 
 type Recording = { id:string; lesson_id:string; title:string; subject:string; topic:string; subtopic:string; teacher:string; created_at:string; duration_seconds:number; file_size_bytes:number; status:string; is_enabled:boolean; watch_url:string|null; download_url:string|null };
 type Filter = "all" | "free" | "paid" | "live";
@@ -215,6 +215,8 @@ export default function MobileAppPage() {
   const [createError, setCreateError] = useState("");
   const [formTitle, setFormTitle] = useState("");
   const [formSubject, setFormSubject] = useState("");
+  const [formTopic, setFormTopic] = useState("");
+  const [formSubtopic, setFormSubtopic] = useState("");
   const [formGeneral, setFormGeneral] = useState(false);
   const [formDuration, setFormDuration] = useState(60);
   const [formFree, setFormFree] = useState(true);
@@ -388,6 +390,8 @@ export default function MobileAppPage() {
     setCreateError("");
     setFormTitle("");
     setFormSubject(subjects[0]?.id || "");
+    setFormTopic("");
+    setFormSubtopic("");
     setFormGeneral(subjects.length === 0);
     setFormDuration(60);
     setFormFree(true);
@@ -405,6 +409,14 @@ export default function MobileAppPage() {
       setCreateError("Choose a subject or start a general meeting.");
       return;
     }
+    if (!formGeneral && !formTopic.trim()) {
+      setCreateError("Enter the lesson topic.");
+      return;
+    }
+    if (!formGeneral && !formSubtopic.trim()) {
+      setCreateError("Enter the lesson subtopic.");
+      return;
+    }
     setSubmitting(true);
     setCreateError("");
     try {
@@ -416,6 +428,8 @@ export default function MobileAppPage() {
             title,
             description: "",
             subject: formGeneral ? null : formSubject,
+            topic: formGeneral ? "" : formTopic.trim(),
+            subtopic: formGeneral ? "" : formSubtopic.trim(),
             is_general_meeting: formGeneral,
             is_free: formGeneral ? true : formFree,
             duration_minutes: formDuration,
@@ -483,6 +497,7 @@ export default function MobileAppPage() {
     live: "Live",
     recordings: "Recordings",
     profile: "Profile",
+    subscription: "Subscription",
   };
 
   return (
@@ -516,8 +531,8 @@ export default function MobileAppPage() {
               <h1 className={m.greetingTitle}>Hello, {firstName}.</h1>
               <p className={m.greetingText}>
                 {isTeacher
-                  ? "Your classroom is ready when you are."
-                  : "Pick up where you left off and join your next live class."}
+                  ? "Ready to teach."
+                  : "Ready to learn?"}
               </p>
             </div>
 
@@ -565,12 +580,12 @@ export default function MobileAppPage() {
                   <span className={m.heroStatus}>{isTeacher ? "TEACHER" : "LEARNER"}</span>
                 </div>
                 <h2 className={m.heroTitle}>
-                  {isTeacher ? "Start a class when you are ready." : "Your next class is on the way."}
+                  {isTeacher ? "Start a class." : "No classes yet."}
                 </h2>
                 <p className={m.heroMeta}>
                   {isTeacher
-                    ? "Open a subject classroom or a general meeting in seconds."
-                    : "New lessons appear here as soon as a teacher schedules them."}
+                    ? "Start a subject class or general meeting."
+                    : "New classes show here."}
                 </p>
                 {isTeacher ? (
                   <button type="button" className={m.heroButton} onClick={openCreate}>
@@ -595,7 +610,7 @@ export default function MobileAppPage() {
                   </span>
                   <span className={m.actionText}>
                     <span className={m.actionTitle}>Start a lesson</span>
-                    <span className={m.actionSubtitle}>Open a live classroom now.</span>
+
                   </span>
                 </button>
               ) : (
@@ -608,7 +623,7 @@ export default function MobileAppPage() {
                   </span>
                   <span className={m.actionText}>
                     <span className={m.actionTitle}>Join a class</span>
-                    <span className={m.actionSubtitle}>See what is live right now.</span>
+
                   </span>
                 </button>
               )}
@@ -621,7 +636,7 @@ export default function MobileAppPage() {
                 </span>
                 <span className={m.actionText}>
                   <span className={m.actionTitle}>Classes</span>
-                  <span className={m.actionSubtitle}>Browse free and subscriber lessons.</span>
+
                 </span>
               </button>
               <button
@@ -637,10 +652,10 @@ export default function MobileAppPage() {
                 </span>
                 <span className={m.actionText}>
                   <span className={m.actionTitle}>Timetable</span>
-                  <span className={m.actionSubtitle}>Your schedule, grouped by day.</span>
+
                 </span>
               </button>
-              <Link href="/subscription" className={m.actionCard}>
+              <button type="button" className={m.actionCard} onClick={() => setTab("subscription")}>
                 <span
                   className={m.actionIcon}
                   style={{ background: "#f4ecfb", color: "#6b3f9e" }}
@@ -649,9 +664,9 @@ export default function MobileAppPage() {
                 </span>
                 <span className={m.actionText}>
                   <span className={m.actionTitle}>Subscription</span>
-                  <span className={m.actionSubtitle}>Manage your learning access.</span>
+
                 </span>
-              </Link>
+              </button>
             </div>
 
             <section>
@@ -680,7 +695,7 @@ export default function MobileAppPage() {
                     </span>
                     <h3 className={m.emptyTitle}>Nothing scheduled today</h3>
                     <p className={m.emptyText}>
-                      New classes will appear here as soon as a teacher schedules them.
+
                     </p>
                   </div>
                 )}
@@ -710,7 +725,7 @@ export default function MobileAppPage() {
                 </div>
               ) : (
                 <div className={m.empty}>
-                  <h3 className={m.emptyTitle}>No recordings available yet</h3>
+                  <h3 className={m.emptyTitle}>No recordings yet</h3>
                   <p className={m.emptyText}>{recordingsError || "Completed and published lessons will appear here."}</p>
                   <button type="button" className={m.emptyButton} onClick={() => { void loadRecordings(); setTab("recordings"); }}>
                     Open recordings
@@ -721,12 +736,42 @@ export default function MobileAppPage() {
           </>
         )}
 
+        {tab === "subscription" && (
+          <>
+            <div className={m.heading}>
+              <button type="button" className={m.smallButton} onClick={() => setTab("profile")}>← Profile</button>
+              <h1 className={m.headingTitle}>Subscription</h1>
+            </div>
+            <section className={m.card}>
+              <div className={m.fieldLabel}>PAID CLASS ACCESS</div>
+              <div className={m.actionGrid} style={{ marginTop: 14 }}>
+                <div className={m.actionCard} style={{ border: "1px solid #dfe8df" }}>
+                  <span className={m.actionText}><span className={m.actionTitle}>1 month</span></span>
+                  <strong>UGX 50,000</strong>
+                </div>
+                <div className={m.actionCard} style={{ border: "1px solid #dfe8df" }}>
+                  <span className={m.actionText}><span className={m.actionTitle}>2 months</span></span>
+                  <strong>UGX 100,000</strong>
+                </div>
+              </div>
+            </section>
+            <section className={m.card} style={{ marginTop: 14 }}>
+              <div className={m.fieldLabel}>MOBILE MONEY</div>
+              <h2 className={m.lessonCardTitle} style={{ marginTop: 10 }}>0788996041</h2>
+              <p className={m.lessonMetaRow}>NTWARANE GIDEON</p>
+              <div className={m.divider} />
+              <p className={m.lessonMetaRow}>Use your full name as reference. Send proof to your teacher.</p>
+              <p className={m.lessonMetaRow} style={{ fontWeight: 700 }}>Never share your PIN.</p>
+            </section>
+          </>
+        )}
+
         {tab === "classes" && (
           <>
             <div className={m.heading}>
               <h1 className={m.headingTitle}>Classes</h1>
               <p className={m.headingSub}>
-                Join a live lesson or plan ahead. Ended lessons are hidden automatically.
+
               </p>
             </div>
             <div className={m.searchWrap}>
@@ -772,7 +817,7 @@ export default function MobileAppPage() {
               <span className={m.listCount}>
                 {filteredLessons.length} {filteredLessons.length === 1 ? "class" : "classes"}
               </span>
-              <span className={m.listSort}>Sorted by start time</span>
+              <span className={m.listSort}></span>
             </div>
             <div style={{ display: "grid", gap: 12 }}>
               {filteredLessons.length ? (
@@ -789,7 +834,7 @@ export default function MobileAppPage() {
                   </span>
                   <h3 className={m.emptyTitle}>No classes found</h3>
                   <p className={m.emptyText}>
-                    Try a different search or filter. Teachers add new lessons regularly.
+
                   </p>
                   <button
                     type="button"
@@ -811,7 +856,7 @@ export default function MobileAppPage() {
           <>
             <div className={m.heading}>
               <h1 className={m.headingTitle}>Timetable</h1>
-              <p className={m.headingSub}>Every upcoming class, grouped by day.</p>
+              <p className={m.headingSub}></p>
             </div>
             {groupedLessons.length ? (
               groupedLessons.map(([key, list]) => (
@@ -836,7 +881,7 @@ export default function MobileAppPage() {
                   <Icon name="timetable" size={24} />
                 </span>
                 <h3 className={m.emptyTitle}>Your timetable is clear</h3>
-                <p className={m.emptyText}>Upcoming lessons will appear here automatically.</p>
+                <p className={m.emptyText}></p>
                 <button
                   type="button"
                   className={m.emptyButton}
@@ -853,7 +898,7 @@ export default function MobileAppPage() {
           <>
             <div className={m.heading}>
               <h1 className={m.headingTitle}>Live</h1>
-              <p className={m.headingSub}>Classrooms open 15 minutes before the start time.</p>
+              <p className={m.headingSub}>Opens 15 minutes before class.</p>
             </div>
 
             {liveLessons.length ? (
@@ -878,9 +923,9 @@ export default function MobileAppPage() {
                 <span className={m.liveEmptyIcon}>
                   <Icon name="live" size={26} />
                 </span>
-                <h3 className={m.liveEmptyTitle}>No classroom is live right now</h3>
+                <h3 className={m.liveEmptyTitle}>No live classes.</h3>
                 <p className={m.liveEmptyText}>
-                  Joinable lessons appear here from 15 minutes before they start.
+
                 </p>
                 <button
                   type="button"
@@ -921,7 +966,7 @@ export default function MobileAppPage() {
                     </span>
                     <h3 className={m.emptyTitle}>Nothing opening soon</h3>
                     <p className={m.emptyText}>
-                      Check the Classes tab for lessons later in the week.
+
                     </p>
                   </div>
                 )}
@@ -934,7 +979,7 @@ export default function MobileAppPage() {
           <>
             <div className={m.heading}>
               <h1 className={m.headingTitle}>Lesson recordings</h1>
-              <p className={m.headingSub}>Watch published class recordings again, wherever you are.</p>
+              <p className={m.headingSub}></p>
             </div>
             <button type="button" className={m.emptyButton} onClick={() => { void loadRecordings(); }}>
               Refresh recordings
@@ -960,7 +1005,7 @@ export default function MobileAppPage() {
               <div className={m.empty}>
                 <span className={m.emptyIcon}><Icon name="recordings" size={24}/></span>
                 <h3 className={m.emptyTitle}>No published recordings</h3>
-                <p className={m.emptyText}>When a lesson recording is ready and enabled by the administrator, it will appear here.</p>
+                <p className={m.emptyText}></p>
               </div>
             )}
           </>
@@ -972,7 +1017,7 @@ export default function MobileAppPage() {
               <>
                 <div className={m.heading}>
                   <h1 className={m.headingTitle}>Edit profile</h1>
-                  <p className={m.headingSub}>Update your details without leaving the mobile app.</p>
+                  <p className={m.headingSub}></p>
                 </div>
                 {profileError && <div className={`${m.notice} ${m.noticeError}`} role="alert">{profileError}</div>}
                 <form className={`${m.card} ${m.profileEditForm}`} onSubmit={saveProfile}>
@@ -1002,7 +1047,7 @@ export default function MobileAppPage() {
               <>
             <div className={m.heading}>
               <h1 className={m.headingTitle}>Profile</h1>
-              <p className={m.headingSub}>Your account and learning access.</p>
+              <p className={m.headingSub}></p>
             </div>
             <section className={m.profileHero}>
               <div className={m.profileHeroOrb} />
@@ -1069,10 +1114,10 @@ export default function MobileAppPage() {
                 </span>
                 <span className={m.actionText}>
                   <span className={m.actionTitle}>Edit profile</span>
-                  <span className={m.actionSubtitle}>Update your personal details.</span>
+
                 </span>
               </button>
-              <Link href="/subscription" className={m.actionCard}>
+              <button type="button" className={m.actionCard} onClick={() => setTab("subscription")}>
                 <span
                   className={m.actionIcon}
                   style={{ background: "#f4ecfb", color: "#6b3f9e" }}
@@ -1081,9 +1126,9 @@ export default function MobileAppPage() {
                 </span>
                 <span className={m.actionText}>
                   <span className={m.actionTitle}>Subscription</span>
-                  <span className={m.actionSubtitle}>View and manage access.</span>
+
                 </span>
-              </Link>
+              </button>
             </div>
 
             <button
@@ -1120,7 +1165,7 @@ export default function MobileAppPage() {
             <button
               key={value}
               type="button"
-              className={`${m.navItem} ${tab === value ? m.navItemActive : ""}`}
+              className={`${m.navItem} ${tab === value || (tab === "subscription" && value === "profile") ? m.navItemActive : ""}`}
               onClick={() => {
                 setTab(value);
                 if (value !== "profile") setProfileEditing(false);
@@ -1170,21 +1215,23 @@ export default function MobileAppPage() {
                 </select>
               </label>
               {!formGeneral && (
-                <label className={m.field}>
-                  <span className={m.fieldLabel}>Subject</span>
-                  <select
-                    className={m.fieldInput}
-                    value={formSubject}
-                    onChange={(event) => setFormSubject(event.target.value)}
-                  >
-                    {subjects.length === 0 && <option value="">No subjects available</option>}
-                    {subjects.map((subject) => (
-                      <option key={subject.id} value={subject.id}>
-                        {subject.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <>
+                  <label className={m.field}>
+                    <span className={m.fieldLabel}>Subject</span>
+                    <select className={m.fieldInput} value={formSubject} onChange={(event) => setFormSubject(event.target.value)} required>
+                      {subjects.length === 0 && <option value="">No subjects available</option>}
+                      {subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
+                    </select>
+                  </label>
+                  <label className={m.field}>
+                    <span className={m.fieldLabel}>Topic</span>
+                    <input className={m.fieldInput} value={formTopic} onChange={(event) => setFormTopic(event.target.value)} maxLength={160} placeholder="e.g. Algebra" required />
+                  </label>
+                  <label className={m.field}>
+                    <span className={m.fieldLabel}>Subtopic</span>
+                    <input className={m.fieldInput} value={formSubtopic} onChange={(event) => setFormSubtopic(event.target.value)} maxLength={180} placeholder="e.g. Quadratic equations" required />
+                  </label>
+                </>
               )}
               <label className={m.field}>
                 <span className={m.fieldLabel}>Duration</span>
