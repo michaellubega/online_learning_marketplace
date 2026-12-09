@@ -1040,33 +1040,23 @@ private fun ProfileScreen(
     var confirmSignOut by remember { mutableStateOf(false) }
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = screenPadding,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item {
-            AppTopBar(tab = "Profile", account = account)
-        }
-        item {
-            ScreenHeading(
-                title = "Your profile",
-                subtitle = "Your details."
-            )
-        }
+        item { AppTopBar(tab = "Profile", account = account) }
         item { ProfileHero(account) }
         item {
-            val cardShape = RoundedCornerShape(24.dp)
+            val shape = RoundedCornerShape(24.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(cardShape)
+                    .clip(shape)
                     .background(SurfaceWhite)
-                    .border(1.dp, Line, cardShape)
+                    .border(1.dp, Line, shape)
                     .padding(18.dp)
             ) {
-                Eyebrow("PERSONAL INFORMATION")
+                Eyebrow("PERSONAL DETAILS")
                 Spacer(Modifier.height(14.dp))
                 AuthField(
                     label = "First name",
@@ -1077,7 +1067,7 @@ private fun ProfileScreen(
                     ime = androidx.compose.ui.text.input.ImeAction.Next,
                     leading = Icons.Filled.Person
                 )
-                Spacer(Modifier.height(13.dp))
+                Spacer(Modifier.height(12.dp))
                 AuthField(
                     label = "Last name",
                     value = last,
@@ -1087,9 +1077,9 @@ private fun ProfileScreen(
                     ime = androidx.compose.ui.text.input.ImeAction.Next,
                     leading = Icons.Filled.Person
                 )
-                Spacer(Modifier.height(13.dp))
+                Spacer(Modifier.height(12.dp))
                 AuthField(
-                    label = "Phone number",
+                    label = "Phone",
                     value = phone,
                     onChange = { phone = it },
                     hint = "+256 7XX XXX XXX",
@@ -1100,20 +1090,17 @@ private fun ProfileScreen(
                         if (!saving) onSave(first.trim(), last.trim(), phone.trim())
                     }
                 )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(16.dp))
                 PrimaryButton(
-                    text = "Save changes",
+                    text = "Save profile",
                     busy = saving,
-                    onClick = {
-                        onSave(first.trim(), last.trim(), phone.trim())
-                    }
+                    onClick = { onSave(first.trim(), last.trim(), phone.trim()) }
                 )
             }
         }
-        item { AccountDetailsCard(account) }
         item { ProfileSubscriptionCard(hasSubscriptionAccess, onPlans) }
         item {
-            val shape = RoundedCornerShape(20.dp)
+            val shape = RoundedCornerShape(18.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1121,38 +1108,23 @@ private fun ProfileScreen(
                     .background(SurfaceWhite)
                     .border(1.dp, Line, shape)
                     .clickable { confirmSignOut = true }
-                    .padding(16.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(ErrorBg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                        contentDescription = null,
-                        tint = ErrorInk,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                    contentDescription = null,
+                    tint = ErrorInk,
+                    modifier = Modifier.size(20.dp)
+                )
                 Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "Sign out",
-                        color = ErrorInk,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "You will need to sign in again.",
-                        color = Muted,
-                        fontSize = 11.sp
-                    )
-                }
+                Text(
+                    text = "Sign out",
+                    color = ErrorInk,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
@@ -1161,9 +1133,10 @@ private fun ProfileScreen(
                 )
             }
         }
+        item { PoweredByOrion() }
         item {
             Text(
-                text = "LiveLearn · 1.3.1",
+                text = "LiveLearn · v1.3.2",
                 modifier = Modifier.fillMaxWidth(),
                 color = MutedSoft,
                 fontSize = 10.sp,
@@ -1188,7 +1161,7 @@ private fun ProfileScreen(
             },
             text = {
                 Text(
-                    text = "Sign in again to continue.",
+                    text = "You'll need to sign in again.",
                     color = Muted,
                     fontSize = 13.sp,
                     lineHeight = 19.sp
@@ -1201,20 +1174,12 @@ private fun ProfileScreen(
                         onSignOut()
                     }
                 ) {
-                    Text(
-                        text = "Sign out",
-                        color = ErrorInk,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text("Sign out", color = ErrorInk, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmSignOut = false }) {
-                    Text(
-                        text = "Cancel",
-                        color = Muted,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text("Cancel", color = Muted, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -1226,39 +1191,51 @@ private fun ProfileSubscriptionCard(
     hasSubscriptionAccess: Boolean,
     onPlans: () -> Unit
 ) {
-    val shape = RoundedCornerShape(24.dp)
-    Column(
+    val shape = RoundedCornerShape(20.dp)
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(SurfaceWhite)
             .border(1.dp, Line, shape)
-            .padding(18.dp)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Eyebrow("SUBSCRIPTION")
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = if (hasSubscriptionAccess) "Your access is active" else "Unlock every paid lesson",
-            color = Ink,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-        Spacer(Modifier.height(5.dp))
-        Text(
-            text = if (hasSubscriptionAccess) {
-                "All paid classes unlocked."
-            } else {
-                "Free classes stay open."
-            },
-            color = Muted,
-            fontSize = 12.sp,
-            lineHeight = 18.sp
-        )
-        Spacer(Modifier.height(14.dp))
-        SecondaryButton(
-            text = if (hasSubscriptionAccess) "View plans" else "See subscription plans",
-            onClick = onPlans
-        )
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(LimeSoft),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Settings,
+                contentDescription = null,
+                tint = Emerald,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Eyebrow("SUBSCRIPTION")
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = if (hasSubscriptionAccess) "Active plan" else "Free plan",
+                color = Ink,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = if (hasSubscriptionAccess) "Paid classes unlocked" else "Upgrade for paid classes",
+                color = Muted,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        TextButton(onClick = onPlans) {
+            Text("Manage", color = Emerald, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
