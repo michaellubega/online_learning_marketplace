@@ -62,6 +62,7 @@ See [Android build and classroom notes](android/README.md). Release APKs are pro
 - [Architecture](docs/ARCHITECTURE.md)
 - [Live classroom specification](docs/HIGH_SCHOOL_LIVE_CLASSROOM.md)
 - [Implementation status and remaining work](docs/IMPLEMENTATION_PLAN.md)
+- [Account deletion operations](docs/ACCOUNT_DELETION.md)
 
 ## Operational notes
 

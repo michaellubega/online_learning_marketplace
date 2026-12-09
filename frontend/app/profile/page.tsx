@@ -127,6 +127,11 @@ export default function ProfilePage() {
           <button className="profile-save-button" type="submit" disabled={saving}>{saving ? "Saving changes…" : "Save changes"} <span aria-hidden="true">→</span></button>
         </div>
       </form>
+      <div className="profile-legal-links">
+        <Link href="/privacy-policy">Privacy</Link>
+        <Link href="/terms-of-service">Terms</Link>
+        <Link href="/delete-account">Delete account</Link>
+      </div>
     </div>}
   </main><SiteFooter /></>;
 }

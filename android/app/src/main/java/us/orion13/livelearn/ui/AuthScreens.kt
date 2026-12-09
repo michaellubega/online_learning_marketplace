@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -224,6 +225,7 @@ fun AuthScreen(
     onSwitch: () -> Unit,
     onSubmit: (email: String, phone: String, password: String) -> Unit
 ) {
+    val uriHandler = LocalUriHandler.current
     var email by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -430,6 +432,32 @@ fun AuthScreen(
                             modifier = Modifier
                                 .clickable(enabled = !busy, role = Role.Button, onClick = onSwitch)
                                 .padding(horizontal = 4.dp, vertical = 4.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Privacy",
+                            color = Emerald,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) {
+                                uriHandler.openUri("https://learn.orion13.us/privacy-policy")
+                            }.padding(8.dp)
+                        )
+                        Text("·", color = Muted, fontSize = 12.sp)
+                        Text(
+                            text = "Terms",
+                            color = Emerald,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) {
+                                uriHandler.openUri("https://learn.orion13.us/terms-of-service")
+                            }.padding(8.dp)
                         )
                     }
                 }

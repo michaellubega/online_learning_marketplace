@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -62,6 +63,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,6 +97,7 @@ fun AppScreen(
     onMessage: (String) -> Unit,
     onAdmin: () -> Unit
 ) {
+    val uriHandler = LocalUriHandler.current
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var showCreate by rememberSaveable { mutableStateOf(false) }
 
@@ -186,7 +190,8 @@ fun AppScreen(
                         hasSubscriptionAccess = hasSubscriptionAccess,
                         onSave = onSaveProfile,
                         onPlans = onPlans,
-                        onSignOut = onSignOut
+                        onSignOut = onSignOut,
+                        onOpenLegal = { uriHandler.openUri(it) }
                     )
                 }
             }
@@ -1029,7 +1034,8 @@ private fun ProfileScreen(
     hasSubscriptionAccess: Boolean,
     onSave: (String, String, String) -> Unit,
     onPlans: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    onOpenLegal: (String) -> Unit
 ) {
     val initialFirst = account.optString("first_name")
     val initialLast = account.optString("last_name")
@@ -1131,6 +1137,30 @@ private fun ProfileScreen(
                     tint = Muted,
                     modifier = Modifier.size(16.dp)
                 )
+            }
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(
+                    "Privacy" to "https://learn.orion13.us/privacy-policy",
+                    "Terms" to "https://learn.orion13.us/terms-of-service",
+                    "Delete account" to "https://learn.orion13.us/delete-account"
+                ).forEachIndexed { index, (label, url) ->
+                    if (index > 0) {
+                        Text("·", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp))
+                    }
+                    Text(
+                        text = label,
+                        color = Emerald,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { onOpenLegal(url) }.padding(horizontal = 4.dp)
+                    )
+                }
             }
         }
         item { PoweredByOrion() }

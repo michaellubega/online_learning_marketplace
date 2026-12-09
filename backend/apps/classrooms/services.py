@@ -82,6 +82,27 @@ def remove_livekit_participant(meeting, identity):
     asyncio.run(_remove())
 
 
+def remove_livekit_participant_if_present(meeting, identity):
+    """Remove an identity from a room without failing when it already left."""
+    async def _remove_if_present():
+        websocket_url, key, secret = _livekit_credentials()
+        server_api_url = websocket_url.rstrip("/").replace("wss://", "https://", 1).replace("ws://", "http://", 1)
+        client = api.LiveKitAPI(server_api_url, key, secret)
+        try:
+            response = await client.room.list_participants(
+                api.ListParticipantsRequest(room=meeting.room_name)
+            )
+            if not any(participant.identity == identity for participant in response.participants):
+                return False
+            await client.room.remove_participant(
+                api.RoomParticipantIdentity(room=meeting.room_name, identity=identity)
+            )
+            return True
+        finally:
+            await client.aclose()
+    return asyncio.run(_remove_if_present())
+
+
 def set_livekit_participant_publish_permission(meeting, identity, can_publish):
     """
     Grant or revoke a connected learner's ability to publish media.
