@@ -814,7 +814,6 @@ function ClassroomRoom({
         const confirmed = window.confirm("Stop screen sharing first? LiveLearn can't use your camera and share your screen at the same time. Stop sharing and turn on your camera?");
         if (!confirmed) return;
         await localParticipant.setScreenShareEnabled(false);
-        setScreenOn(false);
       }
       await localParticipant.setCameraEnabled(next, { facingMode: cameraFacing });
       if (next && role === "student") setParticipation("participating");
