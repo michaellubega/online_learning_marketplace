@@ -273,6 +273,7 @@ fun PlansScreen(
                 lineHeight = 15.sp
             )
         }
+        item { PoweredByOrion() }
     }
 }
 

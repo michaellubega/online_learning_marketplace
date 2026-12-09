@@ -228,6 +228,8 @@ fun CreateLessonScreen(
             fontSize = 11.sp,
             lineHeight = 16.sp
         )
+        Spacer(Modifier.height(20.dp))
+        PoweredByOrion()
     }
 }
 

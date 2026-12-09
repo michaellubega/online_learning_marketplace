@@ -1450,6 +1450,25 @@
   text-align: center;
 }
 
+.poweredBy {
+  margin: 24px auto 4px;
+  color: var(--muted-soft);
+  font-size: 10px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.poweredBy a {
+  color: var(--emerald);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.poweredBy a:hover,
+.poweredBy a:focus-visible {
+  text-decoration: underline;
+}
+
 /* --------------------------------------------------------------------------
  * Notices
  * -------------------------------------------------------------------------- */
@@ -1541,6 +1560,180 @@
 
 .dialogConfirm {
   color: var(--error-ink);
+}
+
+.lessonComposer {
+  display: flex;
+  flex-direction: column;
+  width: min(520px, 100%);
+  max-height: min(850px, calc(100dvh - 32px));
+  padding: 22px;
+  overflow: hidden;
+}
+
+.lessonComposerHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+
+.lessonComposerMark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  background: #e6f3e8;
+  color: var(--emerald);
+}
+
+.lessonComposerHeading {
+  flex: 1;
+  min-width: 0;
+}
+
+.lessonComposerEyebrow {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--emerald);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.15px;
+}
+
+.lessonComposerTitle {
+  margin: 0;
+  color: var(--ink);
+  font: 800 22px/1.2 "Manrope", "DM Sans", sans-serif;
+  letter-spacing: -0.5px;
+}
+
+.lessonComposerClose {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 25px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lessonComposerFields {
+  display: grid;
+  min-height: 0;
+  gap: 18px;
+  margin: 20px -4px 0 0;
+  padding: 1px 5px 8px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.composerSection {
+  display: grid;
+  gap: 9px;
+}
+
+.composerSectionLabel {
+  color: #45544b;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.composerOptionGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.composerOption,
+.durationChoice {
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 700 12px "DM Sans", Arial, sans-serif;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.composerOption:hover,
+.durationChoice:hover {
+  transform: translateY(-1px);
+  border-color: #b7cdbb;
+}
+
+.composerOptionActive,
+.durationChoiceActive {
+  border-color: var(--emerald);
+  background: #eaf4e9;
+  color: var(--forest);
+  box-shadow: inset 0 0 0 1px var(--emerald);
+}
+
+.composerOption:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.durationChoiceGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.durationChoice {
+  min-height: 42px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+.lessonComposer .dialogActions {
+  flex: none;
+  margin-top: 15px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+
+.lessonComposer .dialogButton {
+  min-width: 94px;
+  min-height: 44px;
+  border-radius: 13px;
+}
+
+.lessonComposerSubmit {
+  background: var(--emerald);
+  color: #fff;
+}
+
+.lessonComposerSubmit:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+@media (max-width: 600px) {
+  .dialogBackdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .lessonComposer {
+    width: 100%;
+    max-height: min(900px, 95dvh);
+    padding: 20px 19px max(16px, env(safe-area-inset-bottom));
+    border-radius: 26px 26px 0 0;
+    box-shadow: 0 0 48px rgba(6, 37, 27, 0.3);
+  }
+
+  .lessonComposerFields {
+    gap: 16px;
+  }
 }
 
 /* --------------------------------------------------------------------------

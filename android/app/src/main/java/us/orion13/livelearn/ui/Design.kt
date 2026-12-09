@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -1122,55 +1123,52 @@ fun AppTopBar(
 @Composable
 fun AppBottomBar(tab: String, onTab: (String) -> Unit) {
     val haptics = LocalHapticFeedback.current
-    Surface(
-        color = SurfaceWhite,
-        shadowElevation = 22.dp,
-        tonalElevation = 0.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+    Surface(color = SurfaceWhite, shadowElevation = 22.dp, tonalElevation = 0.dp) {
+        Column(
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            bottomDestinations.forEach { destination ->
-                val selected = destination.label == tab
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(role = Role.Button) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onTab(destination.label)
-                        }
-                        .padding(vertical = 5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .height(30.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) Soft else Color.Transparent)
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                bottomDestinations.forEach { destination ->
+                    val selected = destination.label == tab
+                    Column(
+                        modifier = Modifier.weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable(role = Role.Button) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onTab(destination.label)
+                            }
+                            .padding(vertical = 5.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(
-                            imageVector = destination.icon,
-                            contentDescription = destination.label,
-                            tint = if (selected) Emerald else Muted,
-                            modifier = Modifier.size(21.dp)
+                        Box(
+                            modifier = Modifier.height(30.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) Soft else Color.Transparent)
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = destination.icon,
+                                contentDescription = destination.label,
+                                tint = if (selected) Emerald else Muted,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = destination.label,
+                            color = if (selected) Emerald else Muted,
+                            fontSize = 10.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                         )
                     }
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = destination.label,
-                        color = if (selected) Emerald else Muted,
-                        fontSize = 10.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                    )
                 }
             }
+            PoweredByOrion()
         }
     }
 }
@@ -1226,5 +1224,25 @@ fun ActionCard(
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+
+@Composable
+fun PoweredByOrion() {
+    val uriHandler = LocalUriHandler.current
+    Row(
+        modifier = Modifier.padding(bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Powered by", color = MutedSoft, fontSize = 9.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = "Orion13 ↗",
+            modifier = Modifier.clickable { uriHandler.openUri("https://orion13.us") }.padding(vertical = 4.dp),
+            color = Emerald,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }

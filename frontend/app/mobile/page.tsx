@@ -213,7 +213,6 @@ export default function MobileAppPage() {
   const [profileForm, setProfileForm] = useState({ first_name: "", last_name: "", phone_number: "" });
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
-  const [formTitle, setFormTitle] = useState("");
   const [formSubject, setFormSubject] = useState("");
   const [formTopic, setFormTopic] = useState("");
   const [formSubtopic, setFormSubtopic] = useState("");
@@ -388,7 +387,6 @@ export default function MobileAppPage() {
 
   function openCreate() {
     setCreateError("");
-    setFormTitle("");
     setFormSubject(subjects[0]?.id || "");
     setFormTopic("");
     setFormSubtopic("");
@@ -400,11 +398,6 @@ export default function MobileAppPage() {
 
   async function submitLesson() {
     if (submitting) return;
-    const title = formTitle.trim();
-    if (!title) {
-      setCreateError("Give your lesson a title.");
-      return;
-    }
     if (!formGeneral && !formSubject) {
       setCreateError("Choose a subject or start a general meeting.");
       return;
@@ -419,6 +412,10 @@ export default function MobileAppPage() {
     }
     setSubmitting(true);
     setCreateError("");
+    const topic = formTopic.trim();
+    const subtopic = formSubtopic.trim();
+    const subjectName = subjects.find((subject) => subject.id === formSubject)?.name || "Subject";
+    const title = formGeneral ? "General Meeting" : `${subjectName} Class`;
     try {
       await apiRequest(
         "/classrooms/lessons/",
@@ -484,6 +481,9 @@ export default function MobileAppPage() {
             <Link href="/register" className={m.secondaryButton}>
               Create account
             </Link>
+            <div className={m.poweredBy}>
+              Powered by <a href="https://orion13.us" target="_blank" rel="noopener noreferrer">Orion13 ↗</a>
+            </div>
           </div>
         </div>
       </div>
@@ -1144,11 +1144,13 @@ export default function MobileAppPage() {
                 <span className={m.signOutSub}>End this session on this device.</span>
               </span>
             </button>
-            <p className={m.version}>LiveLearn mobile · web</p>
               </>
             )}
           </>
         )}
+        <div className={m.poweredBy}>
+          Powered by <a href="https://orion13.us" target="_blank" rel="noopener noreferrer">Orion13 ↗</a>
+        </div>
       </div>
 
       <div className={m.bottomBar}>
@@ -1181,45 +1183,30 @@ export default function MobileAppPage() {
       </div>
 
       {creating && (
-        <div className={m.dialogBackdrop} role="dialog" aria-modal="true">
-          <div className={m.dialog}>
-            <h2 className={m.dialogTitle}>Start a lesson</h2>
-            <p className={m.dialogText}>
-              Your classroom opens immediately and runs for the duration you choose.
-            </p>
-            {createError && (
-              <div className={`${m.notice} ${m.noticeError}`} style={{ marginTop: 12 }}>
-                {createError}
+        <div className={m.dialogBackdrop} role="dialog" aria-modal="true" aria-labelledby="create-lesson-title">
+          <div className={`${m.dialog} ${m.lessonComposer}`}>
+            <div className={m.lessonComposerHeader}>
+              <span className={m.lessonComposerMark}><Icon name="live" size={20} /></span>
+              <div className={m.lessonComposerHeading}>
+                <span className={m.lessonComposerEyebrow}>TEACHER STUDIO</span>
+                <h2 id="create-lesson-title" className={m.lessonComposerTitle}>Start a lesson</h2>
               </div>
-            )}
-            <div className={m.fieldGroup}>
-              <label className={m.field}>
-                <span className={m.fieldLabel}>Lesson title</span>
-                <input
-                  className={m.fieldInput}
-                  value={formTitle}
-                  maxLength={120}
-                  onChange={(event) => setFormTitle(event.target.value)}
-                  placeholder="e.g. Biology revision — cell structure"
-                />
-              </label>
-              <label className={m.field}>
-                <span className={m.fieldLabel}>Classroom type</span>
-                <select
-                  className={m.fieldInput}
-                  value={formGeneral ? "general" : "subject"}
-                  onChange={(event) => setFormGeneral(event.target.value === "general")}
-                >
-                  <option value="subject">Subject class</option>
-                  <option value="general">General meeting</option>
-                </select>
-              </label>
+              <button type="button" className={m.lessonComposerClose} onClick={() => setCreating(false)} disabled={submitting} aria-label="Close">×</button>
+            </div>
+            {createError && <div className={`${m.notice} ${m.noticeError}`} role="alert">{createError}</div>}
+            <div className={m.lessonComposerFields}>
+              <section className={m.composerSection}>
+                <span className={m.composerSectionLabel}>Class type</span>
+                <div className={m.composerOptionGrid}>
+                  <button type="button" className={`${m.composerOption} ${!formGeneral ? m.composerOptionActive : ""}`} aria-pressed={!formGeneral} disabled={!subjects.length} onClick={() => setFormGeneral(false)}>Subject class</button>
+                  <button type="button" className={`${m.composerOption} ${formGeneral ? m.composerOptionActive : ""}`} aria-pressed={formGeneral} onClick={() => setFormGeneral(true)}>General meeting</button>
+                </div>
+              </section>
               {!formGeneral && (
                 <>
                   <label className={m.field}>
                     <span className={m.fieldLabel}>Subject</span>
                     <select className={m.fieldInput} value={formSubject} onChange={(event) => setFormSubject(event.target.value)} required>
-                      {subjects.length === 0 && <option value="">No subjects available</option>}
                       {subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
                     </select>
                   </label>
@@ -1231,53 +1218,27 @@ export default function MobileAppPage() {
                     <span className={m.fieldLabel}>Subtopic</span>
                     <input className={m.fieldInput} value={formSubtopic} onChange={(event) => setFormSubtopic(event.target.value)} maxLength={180} placeholder="e.g. Quadratic equations" required />
                   </label>
+                  <section className={m.composerSection}>
+                    <span className={m.composerSectionLabel}>Access</span>
+                    <div className={m.composerOptionGrid}>
+                      <button type="button" className={`${m.composerOption} ${formFree ? m.composerOptionActive : ""}`} aria-pressed={formFree} onClick={() => setFormFree(true)}>Free</button>
+                      <button type="button" className={`${m.composerOption} ${!formFree ? m.composerOptionActive : ""}`} aria-pressed={!formFree} onClick={() => setFormFree(false)}>Subscribers</button>
+                    </div>
+                  </section>
                 </>
               )}
-              <label className={m.field}>
-                <span className={m.fieldLabel}>Duration</span>
-                <select
-                  className={m.fieldInput}
-                  value={formDuration}
-                  onChange={(event) => setFormDuration(Number(event.target.value))}
-                >
+              <section className={m.composerSection}>
+                <span className={m.composerSectionLabel}>Duration</span>
+                <div className={m.durationChoiceGrid} role="group" aria-label="Lesson duration">
                   {[15, 30, 45, 60, 90, 120, 180].map((minutes) => (
-                    <option key={minutes} value={minutes}>
-                      {minutes} minutes
-                    </option>
+                    <button key={minutes} type="button" className={`${m.durationChoice} ${formDuration === minutes ? m.durationChoiceActive : ""}`} aria-pressed={formDuration === minutes} onClick={() => setFormDuration(minutes)}>{minutes} min</button>
                   ))}
-                </select>
-              </label>
-              <label className={m.field}>
-                <span className={m.fieldLabel}>Who can join</span>
-                <select
-                  className={m.fieldInput}
-                  value={formGeneral ? "free" : formFree ? "free" : "paid"}
-                  onChange={(event) => setFormFree(event.target.value === "free")}
-                  disabled={formGeneral}
-                >
-                  <option value="free">Free for everyone</option>
-                  <option value="paid">Subscribers and VIP</option>
-                </select>
-              </label>
+                </div>
+              </section>
             </div>
             <div className={m.dialogActions}>
-              <button
-                type="button"
-                className={`${m.dialogButton} ${m.dialogCancel}`}
-                onClick={() => setCreating(false)}
-                disabled={submitting}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className={`${m.dialogButton} ${m.dialogConfirm}`}
-                style={{ color: "#176b52" }}
-                onClick={() => void submitLesson()}
-                disabled={submitting}
-              >
-                {submitting ? "Opening…" : "Start now"}
-              </button>
+              <button type="button" className={`${m.dialogButton} ${m.dialogCancel}`} onClick={() => setCreating(false)} disabled={submitting}>Cancel</button>
+              <button type="button" className={`${m.dialogButton} ${m.dialogConfirm} ${m.lessonComposerSubmit}`} onClick={() => void submitLesson()} disabled={submitting}>{submitting ? "Starting…" : "Start lesson"}</button>
             </div>
           </div>
         </div>
