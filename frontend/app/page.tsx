@@ -20,11 +20,37 @@ function pad(value: number) {
 
 export default function HomePage() {
   const [now, setNow] = useState(MAINTENANCE_STARTED_AT);
+  const [latestBuild, setLatestBuild] = useState<{ versionName: string; publishedAt: string } | null>(null);
+  const [buildLoading, setBuildLoading] = useState(true);
 
   useEffect(() => {
     setNow(Date.now());
     const interval = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/download/latest?info=1", { cache: "no-store" })
+      .then((response) => {
+        if (!response.ok) throw new Error("Latest build unavailable");
+        return response.json();
+      })
+      .then((data: { versionName?: string; publishedAt?: string }) => {
+        if (active && data.versionName) {
+          setLatestBuild({
+            versionName: data.versionName,
+            publishedAt: data.publishedAt || "",
+          });
+        }
+      })
+      .catch(() => {
+        if (active) setLatestBuild(null);
+      })
+      .finally(() => {
+        if (active) setBuildLoading(false);
+      });
+    return () => { active = false; };
   }, []);
 
   const elapsed = getElapsedParts(now);
@@ -86,6 +112,34 @@ export default function HomePage() {
           </div>
         </div>
 
+        <section className="maintenance-download" aria-label="LiveLearn Android app">
+          <div className="maintenance-download-copy">
+            <span className="maintenance-download-kicker">ANDROID APP</span>
+            <strong>Get the latest LiveLearn app</strong>
+            <span className="maintenance-download-detail">
+              {buildLoading
+                ? "Checking for the latest release…"
+                : latestBuild
+                  ? `Version ${latestBuild.versionName}${latestBuild.publishedAt ? ` · Updated ${new Intl.DateTimeFormat("en-UG", { dateStyle: "medium", timeZone: "Africa/Kampala" }).format(new Date(latestBuild.publishedAt))}` : ""}`
+                  : "The latest APK is temporarily unavailable. Please try again shortly."}
+            </span>
+          </div>
+          <a
+            className={`maintenance-download-button${!latestBuild || buildLoading ? " is-disabled" : ""}`}
+            href={latestBuild && !buildLoading ? "/api/download/latest" : undefined}
+            aria-disabled={!latestBuild || buildLoading}
+            onClick={(event) => {
+              if (!latestBuild || buildLoading) event.preventDefault();
+            }}
+          >
+            Download APK
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M10 3.5v9m0 0 3.5-3.5M10 12.5 6.5 9M4 15.5v1h12v-1" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </a>
+        </section>
+
+        <p className="maintenance-download-note">Android only · Download directly from LiveLearn’s official release channel.</p>
         <p className="maintenance-thanks">Thank you for your patience while we improve LiveLearn.</p>
       </section>
 
@@ -123,9 +177,19 @@ export default function HomePage() {
         .maintenance-started{display:flex;justify-content:space-between;gap:12px;margin-top:22px;padding-top:15px;border-top:1px solid #ffffff17;text-align:left;font-size:10px}
         .maintenance-started span{color:#91a0b5}
         .maintenance-started strong{color:#e4e8f1;font-weight:700;text-align:right}
+        .maintenance-download{width:min(100%,520px);margin-top:22px;padding:17px 18px;display:flex;align-items:center;justify-content:space-between;gap:15px;text-align:left;border:1px solid #c39bff45;border-radius:17px;background:linear-gradient(120deg,#6901e72b,#ffffff08);box-shadow:0 15px 40px #0002}
+        .maintenance-download-copy{min-width:0;display:flex;flex-direction:column;gap:5px}
+        .maintenance-download-kicker{color:#c39bff;font-size:8px;font-weight:800;letter-spacing:1.6px}
+        .maintenance-download-copy strong{color:#f7f9fc;font-size:14px;letter-spacing:-.2px}
+        .maintenance-download-detail{color:#9eacc0;font-size:10px;line-height:1.5}
+        .maintenance-download-button{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 14px;border-radius:11px;background:#a77aff;color:#170b2a;text-decoration:none;font-size:11px;font-weight:800;box-shadow:0 7px 20px #6901e744;transition:transform .18s ease,opacity .18s ease}
+        .maintenance-download-button:hover{transform:translateY(-1px)}
+        .maintenance-download-button svg{width:16px;height:16px}
+        .maintenance-download-button.is-disabled{opacity:.45;cursor:not-allowed;pointer-events:none}
+        .maintenance-download-note{margin:9px 0 0;color:#77869b;font-size:9px;line-height:1.5;text-align:center}
         .maintenance-thanks{margin:22px 0 0;color:#8795a9;font-size:11px;line-height:1.6}
         .maintenance-footer{width:min(100%,980px);display:flex;justify-content:space-between;gap:15px;padding-top:17px;border-top:1px solid #ffffff16;color:#7e8ba0;font-size:10px}
-        @media(max-width:520px){.maintenance-page{padding:20px 17px 16px}.maintenance-content{padding:43px 0 38px}.maintenance-content h1{font-size:43px;letter-spacing:-2.5px}.maintenance-description{font-size:13px}.maintenance-timer-card{padding:20px 13px 16px;border-radius:16px}.maintenance-timer{gap:5px}.maintenance-time-unit strong{font-size:27px}.maintenance-time-unit span{font-size:7px;letter-spacing:.8px}.maintenance-timer>i{font-size:19px}.maintenance-started{font-size:9px}.maintenance-footer{font-size:9px}}
+        @media(max-width:520px){.maintenance-page{padding:20px 17px 16px}.maintenance-content{padding:43px 0 38px}.maintenance-content h1{font-size:43px;letter-spacing:-2.5px}.maintenance-description{font-size:13px}.maintenance-timer-card{padding:20px 13px 16px;border-radius:16px}.maintenance-download{align-items:stretch;flex-direction:column;padding:15px}.maintenance-download-button{width:100%}.maintenance-timer{gap:5px}.maintenance-time-unit strong{font-size:27px}.maintenance-time-unit span{font-size:7px;letter-spacing:.8px}.maintenance-timer>i{font-size:19px}.maintenance-started{font-size:9px}.maintenance-footer{font-size:9px}}
         @media(prefers-reduced-motion:no-preference){.maintenance-status-dot,.maintenance-live-indicator{animation:maintenance-pulse 2s ease-in-out infinite}@keyframes maintenance-pulse{50%{box-shadow:0 0 0 7px #c39bff0c;opacity:.65}}}
       `}</style>
     </main>
