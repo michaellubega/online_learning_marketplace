@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -45,6 +46,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -110,6 +113,7 @@ class ClassroomActivity:AppCompatActivity(){
  private var token=""
  private var role="student"
  private var title="Live classroom"
+ private var teacherIdentity=""
  private var afterMediaPermission:(()->Unit)?=null
  private var requestedMediaPermission:String?=null
  private var afterScreenCapture:((Intent)->Unit)?=null
@@ -156,7 +160,7 @@ class ClassroomActivity:AppCompatActivity(){
   }
   lifecycleScope.launch{try{
    val d=withContext(Dispatchers.IO){join()}
-   server=d.optString("server_url");token=d.optString("token");role=d.optString("role","student")
+   server=d.optString("server_url");token=d.optString("token");role=d.optString("role","student");teacherIdentity=d.optString("teacher_identity")
    title=d.optJSONObject("lesson")?.optString("title").orEmpty().ifBlank{"Live classroom"}
    check(server.isNotBlank()&&token.isNotBlank()){"Missing video credentials"}
    setContent{MaterialTheme(colorScheme=darkColorScheme(primary=ACCENT,background=BG,surface=CARD,onSurface=Color.White)){RoomScope(url=server.trim(),token=token.trim(),audio=false,video=false,connect=true,roomOptions=RoomOptions(adaptiveStream=true,dynacast=true,audioTrackCaptureDefaults=LocalAudioTrackOptions(noiseSuppression=true,echoCancellation=true,autoGainControl=true,highPassFilter=true,typingNoiseDetection=true)),onConnected={Toast.makeText(this@ClassroomActivity,"Connected",Toast.LENGTH_SHORT).show();if(role=="student")askMedia(Manifest.permission.RECORD_AUDIO){}},onError={_,error->runOnUiThread{Toast.makeText(this@ClassroomActivity,"LiveKit connection failed: ${error?.message ?: "Check your internet connection"}",Toast.LENGTH_LONG).show()}}){room->RoomUI(room)}}}
@@ -286,6 +290,7 @@ class ClassroomActivity:AppCompatActivity(){
   var mic by remember{mutableStateOf(false)}
   var cam by remember{mutableStateOf(false)}
   var sharing by remember{mutableStateOf(false)}
+  var pendingMediaSwitch by remember{mutableStateOf<String?>(null)}
   var invited by remember{mutableStateOf(role=="student")}
   var speakingAllowed by remember{mutableStateOf(role=="student")}
   var hand by remember{mutableStateOf(false)}
@@ -425,8 +430,8 @@ class ClassroomActivity:AppCompatActivity(){
   LaunchedEffect(isTeacher){if(!isTeacher)runCatching{media.setCameraEnabled(false)}}
 
   val self=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity==room.localParticipant.identity}
-  val teacherVideo=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity!=room.localParticipant.identity}
-  val mainTrack=screen?:if(isTeacher)self?:teacherVideo else teacherVideo?:self
+  val teacherVideo=tracks.firstOrNull{it.source==Track.Source.CAMERA&&it.participant.identity?.value==teacherIdentity}
+  val mainTrack=screen?:teacherVideo?:if(isTeacher)self else null
   val participantTracks=tracks.filter{it.source==Track.Source.CAMERA&&(isTeacher||it.participant.identity!=room.localParticipant.identity)}
 
   LaunchedEffect(screen){if(screen==null&&immersiveScreen){immersiveScreen=false;setImmersiveLandscape(false)}}
@@ -434,7 +439,7 @@ class ClassroomActivity:AppCompatActivity(){
   Column(Modifier.fillMaxSize().background(Color(0xFF070A12))){
    if(!immersiveScreen){
     Row(Modifier.fillMaxWidth().height(58.dp).background(Color(0xFF0C101B)).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-     Box(Modifier.size(26.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF91D94D)),contentAlignment=Alignment.Center){Text("L",color=Color(0xFF102014),fontWeight=FontWeight.ExtraBold)}
+     Image(painter=painterResource(id=R.drawable.livelearn_logo),contentDescription="LiveLearn",modifier=Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)))
      Text(title,color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium,maxLines=1,modifier=Modifier.weight(1f))
      Row(Modifier.clip(RoundedCornerShape(50)).background(Color(0x33EF4444)).padding(horizontal=8.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
       Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFEF4444)))
@@ -484,6 +489,7 @@ class ClassroomActivity:AppCompatActivity(){
       Text(screenShareMessage!!.second,color=Color.White,style=MaterialTheme.typography.bodyMedium,maxLines=3)
      }
     }
+    Image(painter=painterResource(id=R.drawable.livelearn_logo),contentDescription="LiveLearn logo",modifier=Modifier.align(Alignment.BottomEnd).padding(14.dp).size(42.dp).alpha(0.78f))
     if(screen!=null||sharing){
      Text("SCREEN SHARING",Modifier.align(Alignment.TopStart).padding(12.dp).background(CARD,RoundedCornerShape(7.dp)).padding(8.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
      // Only viewers can expand the incoming screen track. The host must not
@@ -556,7 +562,9 @@ class ClassroomActivity:AppCompatActivity(){
        }
       }
       ClassroomControl("Mic","♩̸",mic,Modifier.weight(1f)){askMedia(Manifest.permission.RECORD_AUDIO){lifecycleScope.launch{try{if(!mic){startMicrophoneForegroundService();delay(300);media.setMicrophoneEnabled(true);mic=true;status="Mic active in background"}else{media.setMicrophoneEnabled(false);mic=false;stopMicrophoneForegroundService();status="Microphone muted"}}catch(e:Exception){if(!mic)stopMicrophoneForegroundService();status=e.message?: "Microphone error"}}}}
-      ClassroomControl("Camera","▣̸",cam,Modifier.weight(1f)){askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}}
+      ClassroomControl("Camera","▣̸",cam,Modifier.weight(1f)){
+       if(!cam&&sharing)pendingMediaSwitch="camera" else askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{media.setCameraEnabled(!cam);cam=!cam}}
+      }
       ClassroomControl("Flip camera","↻",false,Modifier.weight(1f)){
        lifecycleScope.launch {
         try {
@@ -577,7 +585,7 @@ class ClassroomActivity:AppCompatActivity(){
       }
       ClassroomControl("Share","▰",sharing,Modifier.weight(1f)){
        if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false}
-       else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="Screen sharing"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
+       else if(cam)pendingMediaSwitch="screen" else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="Screen sharing"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
       }
       ClassroomControl("React","☺",showReactionPicker,Modifier.weight(1f)){showReactionPicker=!showReactionPicker}
       ClassroomControl("Hands","✋",false,Modifier.weight(1f)){showPeople=true;status="View participants to manage raised hands"}
@@ -589,7 +597,7 @@ class ClassroomActivity:AppCompatActivity(){
       }
       ClassroomControl("Camera","▣̸",false,Modifier.weight(1f)){status="Student cameras off"}
       ClassroomControl("Share","▰",sharing,Modifier.weight(1f)){
-       if(!invited)status="Wait for teacher access to share." else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="Screen sharing"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
+       if(!invited)status="Wait for teacher access to share." else if(sharing)lifecycleScope.launch{media.setScreenShareEnabled(false);sharing=false} else if(cam)pendingMediaSwitch="screen" else askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="Screen sharing"}catch(e:Exception){status=e.message?: "Screen sharing failed"}}}
       }
       ClassroomControl("React","☺",showReactionPicker,Modifier.weight(1f)){showReactionPicker=!showReactionPicker}
       ClassroomControl(if(hand)"Hands" else "Hands","✋",hand,Modifier.weight(1f)){
@@ -601,6 +609,25 @@ class ClassroomActivity:AppCompatActivity(){
     }
    }
   }
+
+  if(pendingMediaSwitch!=null) AlertDialog(
+   onDismissRequest={pendingMediaSwitch=null},
+   title={Text(if(pendingMediaSwitch=="camera")"Stop screen sharing first?" else "Turn off your camera first?")},
+   text={Text(if(pendingMediaSwitch=="camera")"LiveLearn can't use your camera while you're sharing your screen. Stop sharing and turn on your camera?" else "LiveLearn switches between camera video and screen sharing. Turn off your camera and start sharing your screen?")},
+   confirmButton={TextButton(onClick={
+    val action=pendingMediaSwitch;pendingMediaSwitch=null
+    lifecycleScope.launch{try{
+     if(action=="camera"){
+      media.setScreenShareEnabled(false);sharing=false
+      askMedia(Manifest.permission.CAMERA){lifecycleScope.launch{try{media.setCameraEnabled(true);cam=true;status="Camera on"}catch(e:Exception){status=e.message?:"Could not turn on camera"}}}
+     }else{
+      media.setCameraEnabled(false);cam=false
+      askScreen{d->lifecycleScope.launch{try{media.setScreenShareEnabled(true,ScreenCaptureParams(d));sharing=true;status="Screen sharing"}catch(e:Exception){status=e.message?:"Screen sharing failed"}}}
+     }
+    }catch(e:Exception){status=e.message?:"Could not switch media"}}
+   }){Text("Continue")}},
+   dismissButton={TextButton(onClick={pendingMediaSwitch=null}){Text("Cancel")}}
+  )
 
   if(showPeople)Dialog(onDismissRequest={showPeople=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
    Column(Modifier.fillMaxSize().background(Color(0xFF0C101B)).padding(16.dp)){
