@@ -16,3 +16,16 @@ dist/
 
 # Private identity and qualification uploads
 backend/private_uploads/
+
+# Android generated build files
+android/.gradle/
+android/build/
+android/app/build/
+**/build/
+
+# Gradle
+.gradle/
+
+# Local configuration
+local.properties
+
