@@ -11,6 +11,6 @@ python manage.py ensure_classroom_message_table
 python manage.py ensure_lesson_recording_table
 echo "Database migrations completed."
 
-python manage.py seed_science_hub_orientation
+python manage.py seed_science_hub_orientation || echo "seed_science_hub_orientation not present; skipped"
 
 exec "$@"
