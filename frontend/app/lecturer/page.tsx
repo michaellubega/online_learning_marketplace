@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import SiteHeader from "@/components/site-header";
-import SiteFooter from "@/components/site-footer";
+import AppShell from "@/components/app-shell";
+import { Icon } from "@/components/ll-icons";
 import { apiRequest, clearTokens, getAccessToken } from "@/lib/api";
 
 type User = { id: string; role: string; first_name: string; last_name: string; email: string };
@@ -85,7 +85,7 @@ export default function LecturerWorkspacePage() {
     return () => window.clearInterval(timer);
   }, [user]);
 
-  async function startLesson(event: React.FormEvent) {
+  async function startLesson(event: FormEvent) {
     event.preventDefault();
     if (lessonType === "subject" && !subjectId) { setMessage("Choose a subject before starting the lesson."); return; }
     if (lessonType === "subject" && !topic.trim()) { setMessage("Enter the lesson topic."); return; }
@@ -93,7 +93,7 @@ export default function LecturerWorkspacePage() {
     setCreating(true);
     setMessage("Creating your lesson. Please keep this screen open…");
     try {
-      const lesson = await apiRequest<{id:string}>("/classrooms/lessons/", {
+      const lesson = await apiRequest<{ id: string }>("/classrooms/lessons/", {
         method: "POST",
         body: JSON.stringify({
           subject: lessonType === "general" ? null : subjectId,
@@ -117,60 +117,215 @@ export default function LecturerWorkspacePage() {
     }
   }
 
-  return <><SiteHeader/><main className="page-shell">
-    <div className="page-kicker">TEACHER WORKSPACE</div>
-    <h1 className="page-title">Teaching dashboard</h1>
-    <p className="page-lead"></p>
-    {message && <div className="notice">{message} {message.toLowerCase().includes("sign in") && <Link href="/login">Sign in</Link>}</div>}
-    {user && <>
-      <section className="panel" style={{marginBottom:22}}>
-        <div className="page-kicker">WELCOME</div>
-        <h2 style={{margin:"6px 0"}}>{user.first_name || "Teacher"} {user.last_name}</h2>
-        <p className="muted" style={{margin:0}}>{user.email}</p>
-      </section>
+  const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(" ") || user?.email || "LiveLearn teacher";
+  const initials = [user?.first_name, user?.last_name].filter(Boolean).map(part => part![0]).join("").toUpperCase() || "LL";
+  const currentLesson = lessons[0];
 
-      <section className="panel" style={{marginBottom:22}}>
-        <div className="page-kicker">START A LIVE LESSON</div>
-        <h2 style={{marginTop:6}}>Choose a teaching mode</h2>
-        <div className="subject-grid" style={{marginBottom:20}}>
-          <button type="button" onClick={()=>setLessonType("subject")} className="subject-card" style={{textAlign:"left",cursor:"pointer",border:lessonType==="subject"?"2px solid #6901E7":"1px solid #e3e7ef",background:lessonType==="subject"?"#f7f1ff":"white"}}>
-            <span className="subject-tag">SUBJECT CLASS</span><h3>Teach a subject</h3><span className="muted"></span>
-          </button>
-          <button type="button" onClick={()=>setLessonType("general")} className="subject-card" style={{textAlign:"left",cursor:"pointer",border:lessonType==="general"?"2px solid #6901E7":"1px solid #e3e7ef",background:lessonType==="general"?"#f7f1ff":"white"}}>
-            <span className="subject-tag">OPEN MEETING</span><h3>General Meeting</h3><span className="muted">Free · no subject needed</span>
-          </button>
-        </div>
-        {lessonType==="subject" && <><h3>Choose any available subject</h3>
-          {!subjects.length ? <p className="muted">No subjects available.</p> : <div className="subject-grid" style={{marginBottom:20}}>
-            {subjects.map(subject => <button key={subject.id} type="button" onClick={()=>setSubjectId(subject.id)} className="subject-card" style={{textAlign:"left",cursor:"pointer",border:subjectId===subject.id?"2px solid #6901E7":"1px solid #e3e7ef",background:subjectId===subject.id?"#f7f1ff":"white"}}>
-              <span className="subject-tag">{subject.code}</span><h3>{subject.name}</h3><span className="muted">{subjectId===subject.id?"Selected":"Select subject"}</span>
-            </button>)}
-          </div>}
-        </>}
-        {lessonType==="general" && <p className="notice">Free and open to everyone.</p>}
-        <form onSubmit={startLesson} style={{display:"grid",gap:14,maxWidth:680}}>
-          {lessonType === "subject" && <>
-            <label>Topic<input value={topic} onChange={e=>setTopic(e.target.value)} placeholder="e.g. Algebra" maxLength={160} required style={{display:"block",width:"100%",marginTop:6}} /></label>
-            <label>Subtopic<input value={subtopic} onChange={e=>setSubtopic(e.target.value)} placeholder="e.g. Quadratic Equations" maxLength={180} required style={{display:"block",width:"100%",marginTop:6}} /></label>
-          </>}
-          <label>Duration<select value={duration} onChange={e=>setDuration(Number(e.target.value))} style={{display:"block",width:"100%",marginTop:6}}><option value={30}>30 minutes</option><option value={45}>45 minutes</option><option value={60}>1 hour</option><option value={90}>1 hour 30 minutes</option><option value={120}>2 hours</option><option value={180}>3 hours</option></select></label>
-          {lessonType==="subject" ? <fieldset style={{border:"1px solid #e3e7ef",borderRadius:12,padding:14}}>
-            <legend>Who can join?</legend>
-            <label style={{display:"block",marginBottom:10}}><input type="radio" checked={isFree} onChange={()=>setIsFree(true)}/> Free lesson — open to all learners</label>
-            <label style={{display:"block"}}><input type="radio" checked={!isFree} onChange={()=>setIsFree(false)}/> Paid · subscribers and VIPs only</label>
-          </fieldset> : <p className="muted">Access: Public and unrestricted</p>}
-          <button className="button" type="submit" disabled={creating || (lessonType==="subject" && !subjectId)}>{creating?"Starting classroom…":lessonType==="general"?"Start General Meeting":"Start lesson now"}</button>
-        </form>
-      </section>
+  return (
+    <AppShell active="teacher" title="Start a lesson" user={user ? { name: fullName, role: "Teacher", initials } : null}>
+      {!user ? (
+        <section className="ll-content-head" style={{ gap: 14 }}>
+          <p className="ll-kicker">Teacher workspace</p>
+          <h1 className="ll-headline">Start a live lesson.</h1>
+          {message && (
+            <div className="ll-alert ll-alert-info" role="status">
+              {message} {message.toLowerCase().includes("sign in") && <Link className="ll-link" href="/login">Sign in</Link>}
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
+          <section className="ll-content-head">
+            <p className="ll-kicker">Lesson launcher</p>
+            <h1 className="ll-headline">Start a live lesson.</h1>
+            <p className="ll-body ll-muted" style={{ maxWidth: "46rem" }}>
+              Pick a teaching mode, set the topic and access, then open your classroom. Camera and microphone are confirmed inside the classroom.
+            </p>
+          </section>
 
-      <section className="panel" style={{marginBottom:22}}>
-        <div className="page-kicker">YOUR LESSONS</div><h2 style={{marginTop:6}}>Live lesson workspace</h2>
-        {lessons.length ? <div style={{display:"grid",gap:10}}>{lessons.map(lesson=><article key={lesson.id} style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap",padding:14,border:"1px solid #e3e7ef",borderRadius:12}}>
-          <div><strong>{lesson.title}</strong><div className="muted">{lesson.is_general_meeting?"General Meeting":lesson.subject_name || "Subject lesson"} · {lesson.is_general_meeting || lesson.is_free?"Open to everyone":"Subscriber / VIP"} · {lesson.duration_minutes} min</div></div>
-          <Link className="button" href={`/classroom/${lesson.id}`}>Open classroom</Link>
-        </article>)}</div> : <p className="muted">No active lesson.</p>}
-      </section>
+          {message && <div className="ll-alert ll-alert-info" role="status">{message}</div>}
 
-    </>}
-  </main><SiteFooter/></>;
+          <div className="ll-teach-grid">
+            <form className="ll-card ll-card-body" onSubmit={startLesson}>
+              <div className="ll-stack" style={{ gap: 8 }}>
+                <span className="ll-label">Teaching mode</span>
+                <div className="ll-choice-row" role="group" aria-label="Teaching mode">
+                  <button
+                    type="button"
+                    className="ll-pill"
+                    aria-pressed={lessonType === "subject"}
+                    onClick={() => setLessonType("subject")}
+                  >
+                    <Icon name="school" size={16} />
+                    Subject class
+                  </button>
+                  <button
+                    type="button"
+                    className="ll-pill"
+                    aria-pressed={lessonType === "general"}
+                    onClick={() => setLessonType("general")}
+                  >
+                    <Icon name="users" size={16} />
+                    General Meeting
+                  </button>
+                </div>
+                <p className="ll-body-sm ll-muted">
+                  {lessonType === "general"
+                    ? "Free and open to everyone — no subject needed."
+                    : "Teach a scheduled subject class for your learners."}
+                </p>
+              </div>
+
+              {lessonType === "subject" && (
+                <>
+                  <div className="ll-stack" style={{ gap: 8 }}>
+                    <span className="ll-label">Subject</span>
+                    {subjects.length ? (
+                      <div className="ll-choice-row" role="group" aria-label="Choose a subject">
+                        {subjects.map(subject => (
+                          <button
+                            key={subject.id}
+                            type="button"
+                            className="ll-pill"
+                            aria-pressed={subjectId === subject.id}
+                            onClick={() => setSubjectId(subject.id)}
+                          >
+                            {subject.name}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="ll-body-sm ll-muted">No subjects are available for your account. General Meeting is still available.</p>
+                    )}
+                  </div>
+
+                  <div className="ll-field">
+                    <label htmlFor="lesson-topic">Topic</label>
+                    <input
+                      id="lesson-topic"
+                      className="ll-input"
+                      value={topic}
+                      onChange={event => setTopic(event.target.value)}
+                      placeholder="e.g. Algebra"
+                      maxLength={160}
+                      required
+                    />
+                  </div>
+                  <div className="ll-field">
+                    <label htmlFor="lesson-subtopic">Subtopic</label>
+                    <input
+                      id="lesson-subtopic"
+                      className="ll-input"
+                      value={subtopic}
+                      onChange={event => setSubtopic(event.target.value)}
+                      placeholder="e.g. Quadratic Equations"
+                      maxLength={180}
+                      required
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="ll-field" style={{ maxWidth: 320 }}>
+                <label htmlFor="lesson-duration">Session length</label>
+                <select
+                  id="lesson-duration"
+                  className="ll-input"
+                  value={duration}
+                  onChange={event => setDuration(Number(event.target.value))}
+                >
+                  <option value={30}>30 minutes</option>
+                  <option value={45}>45 minutes</option>
+                  <option value={60}>1 hour</option>
+                  <option value={90}>1 hour 30 minutes</option>
+                  <option value={120}>2 hours</option>
+                  <option value={180}>3 hours</option>
+                </select>
+              </div>
+
+              {lessonType === "subject" ? (
+                <fieldset className="ll-fieldset">
+                  <legend>Who can join?</legend>
+                  <label className={`ll-radio${isFree ? " is-active" : ""}`}>
+                    <input type="radio" name="access" checked={isFree} onChange={() => setIsFree(true)} />
+                    <span>
+                      Free lesson
+                      <small>Open to all learners</small>
+                    </span>
+                  </label>
+                  <label className={`ll-radio${!isFree ? " is-active" : ""}`}>
+                    <input type="radio" name="access" checked={!isFree} onChange={() => setIsFree(false)} />
+                    <span>
+                      Paid lesson
+                      <small>Subscribers and VIPs only</small>
+                    </span>
+                  </label>
+                </fieldset>
+              ) : (
+                <p className="ll-body-sm ll-muted">Access: public and unrestricted.</p>
+              )}
+
+              <button
+                className="ll-btn ll-btn-primary ll-btn-wide"
+                type="submit"
+                disabled={creating || (lessonType === "subject" && !subjectId)}
+              >
+                <Icon name={lessonType === "general" ? "users" : "broadcast"} />
+                {creating ? "Starting classroom…" : lessonType === "general" ? "Start General Meeting" : "Start lesson now"}
+              </button>
+            </form>
+
+            <aside className="ll-stack ll-teach-panel" style={{ gap: 24 }}>
+              <section className="ll-card ll-card-body">
+                <div className="ll-card-head">
+                  <h2 className="ll-title-lg">Your classroom</h2>
+                  {currentLesson && <span className={`ll-chip${isLessonStillAvailable(currentLesson) && Date.now() >= new Date(currentLesson.starts_at).getTime() ? " ll-chip-live" : ""}`}>Active</span>}
+                </div>
+                {currentLesson ? (
+                  <>
+                    <div className="ll-stack" style={{ gap: 6 }}>
+                      <h3 className="ll-title-md">{currentLesson.title}</h3>
+                      <p className="ll-body-sm ll-muted">
+                        {currentLesson.is_general_meeting ? "General Meeting" : currentLesson.subject_name || "Subject lesson"} · {currentLesson.is_general_meeting || currentLesson.is_free ? "Open to everyone" : "Subscriber / VIP"} · {currentLesson.duration_minutes} min
+                      </p>
+                    </div>
+                    <Link className="ll-btn ll-btn-primary ll-btn-sm" href={`/classroom/${currentLesson.id}`}>
+                      Open classroom
+                      <Icon name="arrow" />
+                    </Link>
+                  </>
+                ) : (
+                  <div className="ll-empty" style={{ padding: "28px 16px" }}>
+                    <Icon name="broadcast" size={26} />
+                    <p className="ll-body-sm">No active lesson yet. Start one and it will appear here.</p>
+                  </div>
+                )}
+              </section>
+
+              <section className="ll-card ll-card-body" style={{ background: "var(--ll-surface-low)" }}>
+                <h2 className="ll-title-md">Before you go live</h2>
+                <div className="ll-stack" style={{ gap: 10 }}>
+                  <div className="ll-detail-row" style={{ padding: "6px 0" }}>
+                    <span className="ll-body-sm">Camera &amp; microphone</span>
+                    <span className="ll-body-sm ll-muted">Checked in classroom</span>
+                  </div>
+                  <div className="ll-detail-row" style={{ padding: "6px 0" }}>
+                    <span className="ll-body-sm">Recording</span>
+                    <span className="ll-body-sm ll-muted">Managed in classroom</span>
+                  </div>
+                  <div className="ll-detail-row" style={{ padding: "6px 0", borderBottom: 0 }}>
+                    <span className="ll-body-sm">Learners</span>
+                    <span className="ll-body-sm ll-muted">Join from Live lessons</span>
+                  </div>
+                </div>
+                <p className="ll-body-sm ll-muted">
+                  Your classroom opens in a secure room. Use the in-room controls to manage your devices and end the session.
+                </p>
+              </section>
+            </aside>
+          </div>
+        </>
+      )}
+    </AppShell>
+  );
 }

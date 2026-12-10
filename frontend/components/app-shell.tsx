@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { clearTokens } from "@/lib/api";
 import { Icon, type IconName } from "@/components/ll-icons";
 
-type ActivePage = "home" | "classes" | "live" | "profile";
+type ActivePage = "home" | "classes" | "live" | "profile" | "teacher" | "admin";
 
 type AppShellProps = {
   active: ActivePage;
@@ -16,7 +16,7 @@ type AppShellProps = {
   children: ReactNode;
 };
 
-const nav: { key: ActivePage; href: string; label: string; icon: IconName }[] = [
+const baseNav: { key: ActivePage; href: string; label: string; icon: IconName }[] = [
   { key: "home", href: "/dashboard", label: "Home", icon: "home" },
   { key: "classes", href: "/courses", label: "Classes", icon: "school" },
   { key: "live", href: "/live-lessons", label: "Live", icon: "broadcast" },
@@ -26,6 +26,15 @@ const nav: { key: ActivePage; href: string; label: string; icon: IconName }[] = 
 export default function AppShell({ active, title, liveCount = 0, user, children }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const router = useRouter();
+
+  const isTeacher = user?.role === "Teacher";
+  const isAdmin = user?.role === "Administrator";
+
+  const nav: { key: ActivePage; href: string; label: string; icon: IconName }[] = [
+    ...baseNav,
+    ...(isTeacher ? [{ key: "teacher" as const, href: "/lecturer", label: "Teacher workspace", icon: "video" as IconName }] : []),
+    ...(isAdmin ? [{ key: "admin" as const, href: "/admin-dashboard", label: "Admin", icon: "shield" as IconName }] : []),
+  ];
 
   function signOut() {
     clearTokens();
@@ -54,9 +63,12 @@ export default function AppShell({ active, title, liveCount = 0, user, children 
             </button>
           </div>
 
-          <Link className="ll-btn ll-btn-primary ll-btn-sm ll-sidebar-start" href="/live-lessons">
-            <Icon name="play" />
-            <span className="ll-btn-text">Join a live lesson</span>
+          <Link
+            className="ll-btn ll-btn-primary ll-btn-sm ll-sidebar-start"
+            href={isTeacher ? "/lecturer" : "/live-lessons"}
+          >
+            <Icon name={isTeacher ? "add" : "play"} />
+            <span className="ll-btn-text">{isTeacher ? "Start a lesson" : "Join a live lesson"}</span>
           </Link>
 
           <nav className="ll-sidebar-nav" aria-label="Sidebar navigation">

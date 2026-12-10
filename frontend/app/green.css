@@ -594,6 +594,43 @@
 }
 .ll-content-head { display: flex; flex-direction: column; gap: 6px; }
 .ll-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ll-teach-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.ll-teach-panel { position: sticky; top: 88px; }
+.ll-choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ll-fieldset {
+  border: 1px solid var(--ll-outline-variant);
+  border-radius: var(--ll-radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+.ll-fieldset legend { font-weight: 600; font-size: 0.8125rem; padding-inline: 6px; }
+.ll-radio {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--ll-outline-variant);
+  border-radius: var(--ll-radius);
+  background: var(--ll-surface-lowest);
+  cursor: pointer;
+  font-size: 0.9375rem;
+}
+.ll-radio.is-active { border-color: var(--ll-primary); background: var(--ll-surface-low); }
+.ll-radio input { margin-top: 3px; accent-color: var(--ll-primary); }
+.ll-radio span { display: flex; flex-direction: column; gap: 2px; }
+.ll-radio small { color: var(--ll-on-surface-variant); font-size: 0.8125rem; }
+@media (max-width: 900px) {
+  .ll-teach-grid { grid-template-columns: 1fr; }
+  .ll-teach-panel { position: static; }
+}
 
 /* ---------- Dashboard / lesson cards ---------- */
 .ll-welcome { display: grid; grid-template-columns: 1.6fr 1fr; gap: 24px; align-items: center; }
