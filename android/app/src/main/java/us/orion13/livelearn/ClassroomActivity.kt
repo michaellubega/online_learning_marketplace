@@ -148,10 +148,6 @@ class ClassroomActivity:AppCompatActivity(){
   setContent {
    MaterialTheme(colorScheme=darkColorScheme(primary=ACCENT,background=BG,surface=CARD,onSurface=Color.White)) {
     Column(Modifier.fillMaxSize().background(BG).padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-     Text("Recording notice",color=Color(0xFFFFD27A),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.titleMedium)
-     Spacer(Modifier.height(8.dp))
-     Text("Recording saved to the lesson library.",color=Color(0xFFFFE7B3),style=MaterialTheme.typography.bodyMedium)
-     Spacer(Modifier.height(18.dp))
      CircularProgressIndicator(color=ACCENT)
      Spacer(Modifier.height(8.dp))
      Text("Connecting…",color=MUTED,style=MaterialTheme.typography.bodySmall)
@@ -453,13 +449,6 @@ class ClassroomActivity:AppCompatActivity(){
      TextButton(onClick={finish()},contentPadding=PaddingValues(horizontal=5.dp)){Text("✕",color=Color(0xFFFDA4AF))}
     }
    }
-   if(!immersiveScreen){
-    Row(Modifier.fillMaxWidth().background(Color(0xFF3B2A12)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-     Text("REC",color=Color(0xFFFFD27A),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.labelSmall)
-     Text("Recording on.",color=Color(0xFFFFE7B3),style=MaterialTheme.typography.labelSmall)
-    }
-   }
-
    Box(
     (if(immersiveScreen)Modifier.fillMaxSize() else Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp))
      .clip(if(immersiveScreen)RoundedCornerShape(0.dp) else RoundedCornerShape(18.dp))
