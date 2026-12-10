@@ -26,7 +26,7 @@ export default function PrivacyPolicyPage() {
       <ul>
         <li><strong>Account:</strong> email, phone number, password credentials, and profile name.</li>
         <li><strong>Learning:</strong> lessons, subjects, attendance, classroom messages, and participation.</li>
-        <li><strong>Live classes:</strong> audio, video, and screen sharing when enabled and permitted. Lessons are recorded, with a notice shown before joining.</li>
+        <li><strong>Live classes:</strong> audio, video, and screen sharing when enabled and permitted.</li>
         <li><strong>Subscriptions:</strong> plan, payment amount, payment phone number or confirmation, status, and transaction reference. LiveLearn does not collect card numbers in the app.</li>
         <li><strong>Support and safety:</strong> information you send to support and records needed to protect accounts, investigate misuse, or comply with law.</li>
         <li><strong>Technical logs:</strong> service requests and basic browser, app, network, and device details used to operate and secure LiveLearn.</li>

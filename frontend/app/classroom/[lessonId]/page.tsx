@@ -61,7 +61,7 @@ export default function ClassroomPage() {
         <SiteHeader />
         <main className="page-shell">
           <div className="page-kicker">LIVE CLASSROOM</div>
-          <div className="notice">This lesson is recorded automatically. Preparing your secure classroom connection…</div>
+          <div className="notice">Preparing your secure classroom connection…</div>
         </main>
         <SiteFooter />
       </>

@@ -69,7 +69,7 @@ export default function GuestLessonJoinPage() {
             Join the live lesson
           </h1>
           <p className="page-lead">
-            Enter your name to join the meeting. Lessons are recorded automatically and made available in the learning library after processing.
+            Enter your name to join the meeting.
           </p>
           <form onSubmit={requestEntry} style={{ display: "grid", gap: 14 }}>
             <label>

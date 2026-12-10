@@ -106,7 +106,7 @@ export default function CoursesPage() {
           <div className="ll-stack" style={{ gap: 4 }}>
             <p className="ll-kicker">Your classroom</p>
             <h2 className="ll-headline-md">Ready when you are.</h2>
-            <p className="ll-body ll-muted">Open your live lessons or revisit a recorded class.</p>
+            <p className="ll-body ll-muted">Open your live lessons and join the next class.</p>
           </div>
           <div className="ll-row">
             <Link className="ll-btn ll-btn-primary" href="/live-lessons">
