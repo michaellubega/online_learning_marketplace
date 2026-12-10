@@ -1,15 +1,107 @@
 "use client";
-import { FormEvent,useState } from "react";
-import Link from "next/link";
+import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import SiteHeader from "@/components/site-header";
-import SiteFooter from "@/components/site-footer";
+import AuthShell from "@/components/auth-shell";
+import { Icon } from "@/components/ll-icons";
 import { apiRequest } from "@/lib/api";
-export default function RegisterPage(){
- const [error,setError]=useState("");const [busy,setBusy]=useState(false);const [showPassword,setShowPassword]=useState(false);const [showConfirmPassword,setShowConfirmPassword]=useState(false);const router=useRouter();
- async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();setError("");setBusy(true);const data=new FormData(e.currentTarget);
- if(data.get("password")!==data.get("confirm_password")){setError("The passwords do not match.");setBusy(false);return;}
- try{await apiRequest("/auth/register/",{method:"POST",body:JSON.stringify({email:data.get("email"),phone_number:data.get("phone_number"),password:data.get("password")})});router.push("/login?registered=1");}
- catch(err){setError(err instanceof Error?err.message:"Could not create your account. Please try again.");}finally{setBusy(false);}}
- return <><SiteHeader/><main className="auth-shell"><div className="auth-card"><h1>Create account</h1>{error&&<div className="alert alert-error">{error}</div>}<form onSubmit={submit} className="auth-form"><label>Email<input name="email" type="email" autoComplete="email" placeholder="you@example.com" required/></label><label>Phone<input name="phone_number" type="tel" autoComplete="tel" placeholder="+256 7XX XXX XXX" minLength={9} maxLength={20} required/></label><label>Password<div style={{position:"relative"}}><input name="password" type={showPassword?"text":"password"} autoComplete="new-password" minLength={8} required style={{paddingRight:"5rem",width:"100%"}}/><button type="button" onClick={()=>setShowPassword(value=>!value)} aria-label={showPassword?"Hide password":"Show password"} aria-pressed={showPassword} style={{position:"absolute",right:"0.75rem",top:"50%",transform:"translateY(-50%)",border:0,background:"transparent",cursor:"pointer",fontSize:"0.875rem",fontWeight:600,color:"var(--muted, #666)"}}>{showPassword?"Hide":"Show"}</button></div></label><label>Confirm password<div style={{position:"relative"}}><input name="confirm_password" type={showConfirmPassword?"text":"password"} autoComplete="new-password" minLength={8} required style={{paddingRight:"5rem",width:"100%"}}/><button type="button" onClick={()=>setShowConfirmPassword(value=>!value)} aria-label={showConfirmPassword?"Hide confirm password":"Show confirm password"} aria-pressed={showConfirmPassword} style={{position:"absolute",right:"0.75rem",top:"50%",transform:"translateY(-50%)",border:0,background:"transparent",cursor:"pointer",fontSize:"0.875rem",fontWeight:600,color:"var(--muted, #666)"}}>{showConfirmPassword?"Hide":"Show"}</button></div></label><button className="button button-wide" disabled={busy}>{busy?"Creating…":"Create account"}</button></form><p className="auth-switch">Have an account? <Link href="/login">Sign in</Link></p></div><div className="auth-aside"><span className="aside-symbol">✳</span><h2>Learn live.</h2></div></main><SiteFooter/></>;
+
+export default function RegisterPage() {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const router = useRouter();
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    const data = new FormData(event.currentTarget);
+    if (data.get("password") !== data.get("confirm_password")) {
+      setError("The passwords do not match.");
+      setBusy(false);
+      return;
+    }
+    try {
+      await apiRequest("/auth/register/", {
+        method: "POST",
+        body: JSON.stringify({
+          email: data.get("email"),
+          phone_number: data.get("phone_number"),
+          password: data.get("password"),
+        }),
+      });
+      router.push("/login?registered=1");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create your account. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AuthShell active="register">
+      <form onSubmit={submit} className="ll-auth-form">
+        <header className="ll-stack" style={{ gap: 6 }}>
+          <h2 className="ll-headline-md">Create your account</h2>
+          <p className="ll-body ll-muted">Start learning with expert teachers for free.</p>
+        </header>
+
+        {error && <div className="ll-alert ll-alert-error" role="alert">{error}</div>}
+
+        <div className="ll-field">
+          <label htmlFor="register-email">Email address</label>
+          <input id="register-email" name="email" type="email" autoComplete="email" inputMode="email" className="ll-input" placeholder="you@example.com" required />
+        </div>
+
+        <div className="ll-field">
+          <label htmlFor="register-phone">Phone number</label>
+          <input id="register-phone" name="phone_number" type="tel" autoComplete="tel" className="ll-input" placeholder="+256 7XX XXX XXX" minLength={9} maxLength={20} required />
+        </div>
+
+        <div className="ll-field">
+          <label htmlFor="register-password">Password</label>
+          <div className="ll-input-wrap">
+            <input
+              id="register-password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              className="ll-input"
+              placeholder="At least 8 characters"
+              minLength={8}
+              required
+            />
+            <button type="button" className="ll-pw-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword}>
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
+        </div>
+
+        <div className="ll-field">
+          <label htmlFor="register-confirm">Confirm password</label>
+          <div className="ll-input-wrap">
+            <input
+              id="register-confirm"
+              name="confirm_password"
+              type={showConfirmPassword ? "text" : "password"}
+              autoComplete="new-password"
+              className="ll-input"
+              placeholder="Re-enter your password"
+              minLength={8}
+              required
+            />
+            <button type="button" className="ll-pw-toggle" onClick={() => setShowConfirmPassword(value => !value)} aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"} aria-pressed={showConfirmPassword}>
+              {showConfirmPassword ? "Hide" : "Show"}
+            </button>
+          </div>
+        </div>
+
+        <button className="ll-btn ll-btn-primary ll-btn-wide" type="submit" disabled={busy}>
+          {busy ? "Creating…" : "Create account"}
+          {!busy && <Icon name="arrow" />}
+        </button>
+      </form>
+    </AuthShell>
+  );
 }

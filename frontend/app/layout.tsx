@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./green.css";
 import SessionActivity from "@/components/session-activity";
 
 const siteUrl = "https://learn.orion13.us";
@@ -33,13 +34,13 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "LiveLearn — Learn live. Grow together.",
     description:
-      "Discover live online classes led by experienced teachers. Build skills, ask questions and learn with purpose.",
+      "Discover live online classes led by experienced teachers. Ask questions, build skills and take your next step with LiveLearn.",
     images: ["/opengraph-image"],
   },
   icons: {
-    icon: [{ url: "/favicon.svg?v=green-20261206", type: "image/svg+xml" }, { url: "/favicon.svg?v=green-20261206", sizes: "any" }],
-    shortcut: ["/favicon.svg?v=green-20261206"],
-    apple: [{ url: "/favicon.svg?v=green-20261206", type: "image/svg+xml" }],
+    icon: [{ url: "/favicon.svg?v=green-20261210", type: "image/svg+xml" }, { url: "/favicon.svg?v=green-20261210", sizes: "any" }],
+    shortcut: ["/favicon.svg?v=green-20261210"],
+    apple: [{ url: "/favicon.svg?v=green-20261210", type: "image/svg+xml" }],
   },
 };
 
@@ -48,6 +49,18 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Manrope:wght@600;700;800&display=swap"
+          rel="stylesheet"
+        />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body>
         <SessionActivity />
         {children}

@@ -1,61 +1,188 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import SiteHeader from "@/components/site-header";
-import SiteFooter from "@/components/site-footer";
+import AppShell from "@/components/app-shell";
+import { Icon } from "@/components/ll-icons";
 import { apiRequest, clearTokens, getAccessToken } from "@/lib/api";
 
-type User = { id:string; email:string; phone_number:string; first_name:string; last_name:string; role:string; is_email_verified:boolean; is_phone_verified:boolean };
-type Lesson = {id:string;title:string;subject_name:string;starts_at:string;duration_minutes:number;is_free:boolean;status:string;teacher_name?:string};
-type Access = {has_access:boolean;is_vip:boolean};
+type User = { id: string; email: string; phone_number: string; first_name: string; last_name: string; role: string; is_email_verified: boolean; is_phone_verified: boolean };
+type Lesson = { id: string; title: string; subject_name: string; starts_at: string; duration_minutes: number; is_free: boolean; status: string; teacher_name?: string };
+type Access = { has_access: boolean; is_vip: boolean };
+
 export default function DashboardPage() {
-  const [user,setUser]=useState<User|null>(null);
-  const [message,setMessage]=useState("Loading your account…");
-  const [lessons,setLessons]=useState<Lesson[]>([]);
-  const [hasPaidAccess,setHasPaidAccess]=useState(false);
-  const [lessonsMessage,setLessonsMessage]=useState("");
-  useEffect(()=>{
-    if(!getAccessToken()){ setMessage("Please sign in to view your dashboard."); return; }
-    apiRequest<User>("/auth/me/",{},true).then(async data=>{setUser(data);setMessage(""); if(data.role==="student"){const [available,access]=await Promise.all([apiRequest<Lesson[]>("/classrooms/lessons/",{},true),apiRequest<Access>("/payments/subscription/status/",{},true)]);setLessons(available);setHasPaidAccess(access.has_access);}})
-      .catch(err=>{clearTokens();setMessage(err.message || "Your session expired. Please sign in again.");});
-  },[]);
-  useEffect(()=>{
-    if(!user || user.role!=="student") return;
-    const refresh=async()=>{
-      try{
-        const [available,access]=await Promise.all([
-          apiRequest<Lesson[]>("/classrooms/lessons/",{},true),
-          apiRequest<Access>("/payments/subscription/status/",{},true)
+  const [user, setUser] = useState<User | null>(null);
+  const [message, setMessage] = useState("Loading your account…");
+  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [hasPaidAccess, setHasPaidAccess] = useState(false);
+
+  useEffect(() => {
+    if (!getAccessToken()) { setMessage("Please sign in to view your dashboard."); return; }
+    apiRequest<User>("/auth/me/", {}, true)
+      .then(async data => {
+        setUser(data);
+        setMessage("");
+        if (data.role === "student") {
+          const [available, access] = await Promise.all([
+            apiRequest<Lesson[]>("/classrooms/lessons/", {}, true),
+            apiRequest<Access>("/payments/subscription/status/", {}, true),
+          ]);
+          setLessons(available);
+          setHasPaidAccess(access.has_access);
+        }
+      })
+      .catch(err => { clearTokens(); setMessage(err.message || "Your session expired. Please sign in again."); });
+  }, []);
+
+  useEffect(() => {
+    if (!user || user.role !== "student") return;
+    const refresh = async () => {
+      try {
+        const [available, access] = await Promise.all([
+          apiRequest<Lesson[]>("/classrooms/lessons/", {}, true),
+          apiRequest<Access>("/payments/subscription/status/", {}, true),
         ]);
         setLessons(available);
         setHasPaidAccess(access.has_access || access.is_vip);
-      }catch{
+      } catch {
         // Keep the last successful lesson list during temporary network interruptions.
       }
     };
-    const timer=window.setInterval(refresh,5000);
-    const onVisible=()=>{if(document.visibilityState==="visible") void refresh();};
-    window.addEventListener("focus",refresh);
-    document.addEventListener("visibilitychange",onVisible);
-    return ()=>{
+    const timer = window.setInterval(refresh, 5000);
+    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
       window.clearInterval(timer);
-      window.removeEventListener("focus",refresh);
-      document.removeEventListener("visibilitychange",onVisible);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  },[user]);
-  const firstName=user?.first_name?.trim()||"learner";
-  const roleLabel=user?.role==="lecturer"?"Teacher":user?.role==="admin"?"Administrator":"Student";
-  return <><SiteHeader/><main className="student-dashboard">
-    <section className="dashboard-welcome"><div><div className="page-kicker">YOUR LEARNING SPACE</div><h1>Welcome back, {firstName}.</h1></div><Link className="button" href="/courses">Explore classes <span aria-hidden="true">→</span></Link></section>
-    {message && <div className="notice dashboard-notice">{message} {message.includes("sign in") && <Link href="/login">Log in</Link>}</div>}
-    {user && <>
-      <section className="dashboard-hero"><div className="dashboard-hero-copy"><span className="dashboard-hero-kicker"><i/> LIVELEARN · LEARN AT YOUR PACE</span><h2>Make room for<br/><em>what’s next.</em></h2><p></p><div className="dashboard-hero-actions"><Link className="dashboard-hero-primary" href="/live-lessons">Find a live lesson <span aria-hidden="true">↗</span></Link><Link className="dashboard-hero-secondary" href="/recordings">Open your recordings</Link></div></div><div className="dashboard-hero-art" aria-hidden="true"><div className="dashboard-orbit dashboard-orbit-one"/><div className="dashboard-orbit dashboard-orbit-two"/><div className="dashboard-art-card"><span>YOUR NEXT CHAPTER</span><strong>Learn<br/><i>something</i><br/>new.</strong><div className="dashboard-art-line"><b/><b/><b/></div><small>ONE LESSON AT A TIME <span>✦</span></small></div><div className="dashboard-art-note"><span>✦</span><div><strong>Stay curious</strong><small>Keep growing, every day</small></div></div></div></section>
-      <section className="dashboard-overview" aria-label="Account overview"><article className="dashboard-stat-card"><span className="dashboard-stat-icon">▤</span><div><strong>{lessons.length}</strong><span>Available lessons</span></div><Link href="/live-lessons" aria-label="Browse available lessons">↗</Link></article><article className="dashboard-stat-card"><span className="dashboard-stat-icon dashboard-stat-icon-lime">◎</span><div><strong>{hasPaidAccess?"Active":"Open"}</strong><span>{hasPaidAccess?"Learning access":"Free learning"}</span></div><Link href="/subscription" aria-label="View learning plans">↗</Link></article><article className="dashboard-stat-card"><span className="dashboard-stat-icon dashboard-stat-icon-soft">◷</span><div><strong>{roleLabel}</strong><span>Account type</span></div><Link href="/profile" aria-label="View your profile">↗</Link></article></section>
-      <section className="dashboard-shortcuts" aria-label="Quick links"><Link href="/live-lessons"><span>◉</span><div><strong>Live lessons</strong></div><b>→</b></Link><Link href="/recordings"><span>▣</span><div><strong>Lesson recordings</strong></div><b>→</b></Link><Link href="/profile"><span>◌</span><div><strong>Your profile</strong></div><b>→</b></Link></section>
-      {user.role==="lecturer" ? <section className="dashboard-role-card"><div className="dashboard-role-icon">▤</div><div><span className="page-kicker">FOR TEACHERS</span><h2>Your teaching workspace</h2><p></p></div><Link className="button" href="/lecturer">Open workspace <span aria-hidden="true">→</span></Link></section> : user.role==="admin" ? <section className="dashboard-role-card"><div className="dashboard-role-icon">⚙</div><div><span className="page-kicker">PLATFORM TOOLS</span><h2>Administration</h2><p></p></div><Link className="button" href="/admin-dashboard">Open admin tools <span aria-hidden="true">→</span></Link></section> : <section className="dashboard-lessons"><div className="dashboard-section-heading"><div><div className="page-kicker">YOUR CLASSROOM</div><h2>Available lessons</h2></div><Link className="dashboard-text-link" href="/courses">Browse all subjects <span aria-hidden="true">→</span></Link></div>
-        {lessons.length ? <div className="dashboard-lesson-list">{lessons.map(lesson=>{const allowed=lesson.is_free||hasPaidAccess;return <article className="dashboard-lesson-card" key={lesson.id}><div className="dashboard-lesson-mark" aria-hidden="true">✦</div><div className="dashboard-lesson-copy"><span className="dashboard-lesson-tag">{lesson.is_free?"FREE SESSION":allowed?"MEMBER ACCESS":"SUBSCRIPTION"}</span><h3>{lesson.title}</h3><p>{lesson.subject_name} <span>·</span> {lesson.teacher_name||"LiveLearn teacher"}</p><div className="dashboard-lesson-meta"><span>◷ &nbsp;{lesson.duration_minutes} min</span><span>{lesson.status}</span></div></div><div className="dashboard-lesson-action">{allowed?<Link className="button" href={`/classroom/${lesson.id}`}>Join lesson <span aria-hidden="true">→</span></Link>:<Link className="button button-outline" href="/subscription">Unlock access</Link>}</div></article>})}</div>:<div className="dashboard-empty"><span aria-hidden="true">✦</span><h3>No lessons scheduled.</h3><Link className="button button-outline" href="/courses">Explore subjects <span aria-hidden="true">→</span></Link></div>}
-        <p className="dashboard-access-note">Paid lessons need VIP access or a subscription. <Link href="/subscription">View learning plans</Link></p></section>}
-      <a className="dashboard-app-banner" href="https://github.com/michaellubega/online_learning_marketplace/releases/latest/download/app-release.apk"><span className="dashboard-app-mark" aria-hidden="true">↓</span><span><strong>Take LiveLearn with you</strong><small>Learn on Android.</small></span><b>Download app <i aria-hidden="true">↗</i></b></a>
-    </>}
-  </main><SiteFooter/></>;
+  }, [user]);
+
+  const firstName = user?.first_name?.trim() || "learner";
+  const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(" ") || user?.email || "LiveLearn learner";
+  const initials = [user?.first_name, user?.last_name].filter(Boolean).map(part => part![0]).join("").toUpperCase() || "LL";
+  const roleLabel = user?.role === "lecturer" ? "Teacher" : user?.role === "admin" ? "Administrator" : "Student";
+
+  const liveNow = useMemo(() => lessons.filter(lesson => {
+    const start = new Date(lesson.starts_at).getTime();
+    return start <= Date.now() && Date.now() < start + lesson.duration_minutes * 60_000;
+  }), [lessons]);
+
+  const featured = liveNow[0] || lessons[0];
+
+  return (
+    <AppShell active="home" title="Home" liveCount={liveNow.length} user={user ? { name: fullName, role: roleLabel, initials } : null}>
+      <section className="ll-welcome">
+        <div className="ll-stack" style={{ gap: 6 }}>
+          <p className="ll-kicker">Your learning space</p>
+          <h1 className="ll-headline">Welcome back, {firstName}.</h1>
+          <p className="ll-body ll-muted">
+            {liveNow.length > 0
+              ? `${liveNow.length} live ${liveNow.length === 1 ? "class is" : "classes are"} in session right now. Jump straight in.`
+              : lessons.length > 0
+                ? `${lessons.length} ${lessons.length === 1 ? "lesson is" : "lessons are"} available in your classroom.`
+                : "Explore your classes and step into a live lesson."}
+          </p>
+        </div>
+        <div className="ll-stat-row">
+          <div className="ll-stat"><strong>{lessons.length}</strong><span>Available</span></div>
+          <div className="ll-stat"><strong>{liveNow.length}</strong><span>Live now</span></div>
+          <div className="ll-stat"><strong>{hasPaidAccess ? "Active" : "Open"}</strong><span>Access</span></div>
+        </div>
+      </section>
+
+      {message && (
+        <div className="ll-alert ll-alert-info">
+          {message} {message.toLowerCase().includes("sign in") && <Link href="/login">Sign in</Link>}
+        </div>
+      )}
+
+      {user && (
+        <>
+          {featured && (
+            <article className="ll-featured">
+              <div className="ll-stack" style={{ gap: 10 }}>
+                <div className="ll-row" style={{ gap: 10 }}>
+                  {liveNow.includes(featured) && <span className="ll-chip ll-chip-live">Live now</span>}
+                  <span className="ll-chip">{featured.is_free ? "Free session" : hasPaidAccess ? "Member access" : "Subscription"}</span>
+                  <span className="ll-mono ll-muted">
+                    {new Date(featured.starts_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {featured.duration_minutes} min
+                  </span>
+                </div>
+                <h2 className="ll-headline-md">{featured.title}</h2>
+                <p className="ll-body ll-muted">
+                  {featured.subject_name || "Live lesson"} · {featured.teacher_name || "LiveLearn teacher"}
+                </p>
+              </div>
+              <div className="ll-row">
+                {featured.is_free || hasPaidAccess ? (
+                  <Link className="ll-btn ll-btn-primary" href={`/classroom/${featured.id}`}>
+                    Join lesson
+                    <Icon name="arrow" />
+                  </Link>
+                ) : (
+                  <Link className="ll-btn ll-btn-secondary" href="/subscription">Unlock access</Link>
+                )}
+                <Link className="ll-btn ll-btn-secondary" href="/courses">Explore classes</Link>
+              </div>
+            </article>
+          )}
+
+          <section className="ll-stack" style={{ gap: 16 }}>
+            <div className="ll-section-head">
+              <h2 className="ll-title-lg">Today&apos;s classes</h2>
+              <Link className="ll-link" href="/live-lessons" style={{ fontSize: "0.8125rem" }}>View all classes</Link>
+            </div>
+            {lessons.length ? (
+              <div className="ll-grid ll-grid-2">
+                {lessons.map(lesson => {
+                  const allowed = lesson.is_free || hasPaidAccess;
+                  const isLive = liveNow.includes(lesson);
+                  return (
+                    <article className="ll-lesson-card" key={lesson.id}>
+                      <div className="ll-lesson-meta">
+                        <span className={`ll-chip${isLive ? " ll-chip-live" : ""}`}>{isLive ? "Live now" : lesson.is_free ? "Free session" : "Class"}</span>
+                        <span className="ll-mono ll-muted">
+                          {new Date(lesson.starts_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {lesson.duration_minutes} min
+                        </span>
+                      </div>
+                      <div className="ll-stack" style={{ gap: 6 }}>
+                        <h3 className="ll-title-lg">{lesson.title}</h3>
+                        <p className="ll-body-sm ll-muted">{lesson.subject_name} · {lesson.teacher_name || "LiveLearn teacher"}</p>
+                      </div>
+                      <div className="ll-card-foot">
+                        {allowed ? (
+                          <Link className="ll-btn ll-btn-soft ll-btn-sm" href={`/classroom/${lesson.id}`}>
+                            Join live <Icon name="arrow" />
+                          </Link>
+                        ) : (
+                          <Link className="ll-btn ll-btn-secondary ll-btn-sm" href="/subscription">Unlock access</Link>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="ll-empty">
+                <Icon name="calendar" size={28} />
+                <h3 className="ll-title-md">No lessons scheduled.</h3>
+                <Link className="ll-btn ll-btn-secondary ll-btn-sm" href="/courses">Explore subjects <Icon name="arrow" /></Link>
+              </div>
+            )}
+            <p className="ll-body-sm ll-muted">Paid lessons need VIP access or a subscription. <Link className="ll-link" href="/subscription">View learning plans</Link></p>
+          </section>
+
+          <a className="ll-app-banner" href="/downloads/app-release.apk">
+            <span className="ll-app-banner-mark" aria-hidden="true"><Icon name="download" /></span>
+            <span className="ll-stack" style={{ gap: 2, flex: 1, minWidth: 160 }}>
+              <strong className="ll-title-md">Take LiveLearn with you</strong>
+              <span className="ll-body-sm ll-muted">Join classes and get session alerts on Android.</span>
+            </span>
+            <span className="ll-btn ll-btn-secondary ll-btn-sm">Download app <Icon name="arrow" /></span>
+          </a>
+        </>
+      )}
+    </AppShell>
+  );
 }

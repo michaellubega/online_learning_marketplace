@@ -1,31 +1,102 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
 import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
+import { Icon } from "@/components/ll-icons";
 
 const subjects = [
-  { code: "01", name: "Mathematics", short: "MTC", description: "", times: "Monday–Friday · 9:00 AM–11:00 AM", group: "TR₁ / TR₂" },
-  { code: "02", name: "Chemistry", short: "CHEM", description: "", times: "Monday–Friday · 2:00 PM–4:00 PM", group: "TR₁ / TR₂" },
-  { code: "03", name: "Biology", short: "BIO", description: "", times: "Evening science period · 8:00 PM–10:00 PM", group: "TR₁ / TR₂" },
-  { code: "04", name: "Physics", short: "PHY", description: "", times: "Evening science period · 8:00 PM–10:00 PM", group: "TR₁ / TR₂" },
+  { code: "01", name: "Mathematics", short: "MTC", description: "Algebra, geometry, calculus and exam-ready problem solving.", times: "Monday–Friday · 9:00 AM–11:00 AM", group: "TR₁ / TR₂" },
+  { code: "02", name: "Chemistry", short: "CHEM", description: "Organic, inorganic and physical chemistry with live lab walkthroughs.", times: "Monday–Friday · 2:00 PM–4:00 PM", group: "TR₁ / TR₂" },
+  { code: "03", name: "Biology", short: "BIO", description: "Cells, systems and ecology explained with interactive diagrams.", times: "Evening science period · 8:00 PM–10:00 PM", group: "TR₁ / TR₂" },
+  { code: "04", name: "Physics", short: "PHY", description: "Mechanics, waves, electricity and practical demonstrations.", times: "Evening science period · 8:00 PM–10:00 PM", group: "TR₁ / TR₂" },
 ];
 
 export default function CoursesPage() {
-  return <><SiteHeader/><main className="page-shell">
-    <div className="page-kicker">THE SCIENCE HUB · SECONDARY SCHOOL</div>
-    <div className="catalog-heading"><div>
-      <h1 className="page-title">Learn science.<br/><span>Build your future.</span></h1>
+  const [query, setQuery] = useState("");
+  const filtered = useMemo(
+    () => subjects.filter(subject => `${subject.name} ${subject.short} ${subject.description}`.toLowerCase().includes(query.toLowerCase())),
+    [query],
+  );
 
-    </div><div className="catalog-count"><strong>04</strong><span>AVAILABLE<br/>SUBJECTS</span></div></div>
-    <section className="school-level-panel">
-      <div><span className="school-panel-kicker">THE SCIENCE HUB PROGRAMME</span><h2>Four subjects.</h2></div>
-      <div className="level-switch" aria-label="Programme information"><button className="level-active" type="button">TR₁ & TR₂ <small>Class groups</small></button></div>
-    </section>
-    <div className="subject-grid">{subjects.map(subject=><article className="subject-card" key={subject.code}>
-      <div className="subject-card-top"><span className="subject-index">{subject.code}</span><span className="subject-tag">{subject.short}</span></div>
-      <h3>{subject.name}</h3>
-      <div className="subject-levels"><span>{subject.group}</span></div>
-      <p style={{marginTop:12,marginBottom:0,fontWeight:700,color:"#49634f"}}>{subject.times}</p>
-    </article>)}</div>
-    <section className="science-callout"><div><div className="page-kicker">JOIN A LIVE LESSON</div><h2>Join a class.</h2></div><div className="science-actions"><a className="button" href="/timetable">Timetable</a><a className="button button-outline" href="/subscription">Plans</a><a className="button button-outline" href="/register">Sign up</a></div></section>
+  return (
+    <div className="ll-page">
+      <SiteHeader />
+      <main className="ll-container ll-catalog">
+        <div className="ll-catalog-head">
+          <div className="ll-stack" style={{ gap: 8 }}>
+            <p className="ll-kicker">The Science Hub · Secondary school</p>
+            <h1 className="ll-headline ll-balance">
+              Classes &amp; subjects.<br />
+              <span className="ll-primary-text">Build your future.</span>
+            </h1>
+            <p className="ll-body ll-muted">Four core science subjects, taught live by expert teachers.</p>
+          </div>
+          <div className="ll-search">
+            <Icon name="search" />
+            <input
+              className="ll-input"
+              type="search"
+              aria-label="Search classes"
+              placeholder="Search classes..."
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+            />
+          </div>
+        </div>
 
-  </main><SiteFooter/></>;
+        <div className="ll-row" role="group" aria-label="Filter by subject">
+          <span className="ll-pill is-active">All classes</span>
+          <span className="ll-pill">4 subjects</span>
+          <span className="ll-pill">TR₁ / TR₂</span>
+        </div>
+
+        <div className="ll-catalog-grid">
+          {filtered.map(subject => (
+            <article className="ll-subject-card" key={subject.code}>
+              <div className="ll-subject-meta">
+                <span className="ll-chip">{subject.short}</span>
+                <span className="ll-subject-index">{subject.code} / SCIENCE HUB</span>
+              </div>
+              <h2 className="ll-title-lg">{subject.name}</h2>
+              <p className="ll-body ll-muted">{subject.description}</p>
+              <div className="ll-detail-row" style={{ borderBottom: 0, paddingBottom: 0 }}>
+                <span className="ll-body-sm ll-muted">{subject.times}</span>
+                <span className="ll-chip ll-chip-neutral">{subject.group}</span>
+              </div>
+              <div className="ll-card-foot" style={{ marginTop: 4 }}>
+                <Link className="ll-btn ll-btn-soft ll-btn-sm" href="/live-lessons">
+                  Join a live lesson
+                  <Icon name="arrow" />
+                </Link>
+              </div>
+            </article>
+          ))}
+          {filtered.length === 0 && (
+            <div className="ll-empty" style={{ gridColumn: "1 / -1" }}>
+              <Icon name="search" size={28} />
+              <p className="ll-body">No subjects match “{query}”.</p>
+            </div>
+          )}
+        </div>
+
+        <section className="ll-callout">
+          <div className="ll-stack" style={{ gap: 4 }}>
+            <p className="ll-kicker">Join a live lesson</p>
+            <h2 className="ll-headline-md">Ready when you are.</h2>
+            <p className="ll-body ll-muted">Create a free account and step into your first classroom.</p>
+          </div>
+          <div className="ll-row">
+            <Link className="ll-btn ll-btn-primary" href="/register">
+              Get started
+              <Icon name="arrow" />
+            </Link>
+            <Link className="ll-btn ll-btn-secondary" href="/login">Sign in</Link>
+          </div>
+        </section>
+      </main>
+      <SiteFooter />
+    </div>
+  );
 }

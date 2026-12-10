@@ -1,4 +1,4 @@
-const API_ORIGIN = "https://learning-marketplace-api-v2.onrender.com";
+const API_ORIGIN = process.env.API_ORIGIN || "https://learning-marketplace-api-v2.onrender.com";
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 
@@ -14,6 +14,14 @@ async function proxy(request: Request, context: RouteContext) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
+  // The backend runs with Django's SSL redirect enabled in production. This
+  // hop is plain HTTP on a private Docker network, so tell Django the public
+  // request was HTTPS (Caddy terminates TLS in front of Next.js).
+  headers.set("x-forwarded-proto", "https");
+  const forwardedHost = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  if (forwardedHost) headers.set("x-forwarded-host", forwardedHost);
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  if (forwardedFor) headers.set("x-forwarded-for", forwardedFor);
 
   const method = request.method.toUpperCase();
   const body = method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer();

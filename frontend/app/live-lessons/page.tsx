@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import SiteHeader from "@/components/site-header";
-import SiteFooter from "@/components/site-footer";
+import AppShell from "@/components/app-shell";
+import { Icon } from "@/components/ll-icons";
 import { apiRequest, clearTokens, getAccessToken } from "@/lib/api";
 
-type User = { role: string; first_name?: string; email: string };
+type User = { role: string; first_name?: string; last_name?: string; email: string };
 type Lesson = {
   id: string;
   title: string;
@@ -28,6 +28,11 @@ function isAvailable(lesson: Lesson) {
   return lesson.status === "scheduled" && Date.now() < end;
 }
 
+function isLive(lesson: Lesson) {
+  const start = new Date(lesson.starts_at).getTime();
+  return start <= Date.now() && Date.now() < start + lesson.duration_minutes * 60_000;
+}
+
 export default function LiveLessonsPage() {
   const [user, setUser] = useState<User | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
@@ -42,18 +47,13 @@ export default function LiveLessonsPage() {
         ? apiRequest<Access>("/payments/subscription/status/", {}, true)
         : Promise.resolve<Access>({ has_access: true, is_vip: true }),
     ]);
-    setLessons(items.filter(isAvailable).sort((a, b) =>
-      new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()
-    ));
+    setLessons(items.filter(isAvailable).sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()));
     setHasPaidAccess(access.has_access || access.is_vip);
     setMessage("");
   }, [user?.role]);
 
   useEffect(() => {
-    if (!getAccessToken()) {
-      setMessage("Please sign in to view and join live lessons.");
-      return;
-    }
+    if (!getAccessToken()) { setMessage("Please sign in to view and join live lessons."); return; }
     apiRequest<User>("/auth/me/", {}, true)
       .then(async current => {
         setUser(current);
@@ -63,9 +63,7 @@ export default function LiveLessonsPage() {
             ? apiRequest<Access>("/payments/subscription/status/", {}, true)
             : Promise.resolve<Access>({ has_access: true, is_vip: true }),
         ]);
-        setLessons(items.filter(isAvailable).sort((a, b) =>
-          new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()
-        ));
+        setLessons(items.filter(isAvailable).sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()));
         setHasPaidAccess(access.has_access || access.is_vip);
         setMessage("");
       })
@@ -91,45 +89,106 @@ export default function LiveLessonsPage() {
 
   const isTeacher = user?.role === "lecturer";
   const isAdmin = user?.role === "admin";
+  const liveCount = lessons.filter(isLive).length;
+  const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(" ") || user?.email || "LiveLearn learner";
+  const initials = [user?.first_name, user?.last_name].filter(Boolean).map(part => part![0]).join("").toUpperCase() || "LL";
+  const roleLabel = isTeacher ? "Teacher" : isAdmin ? "Administrator" : "Student";
 
-  return <><SiteHeader/><main className="page-shell">
-    <div className="page-kicker">LIVE CLASSROOMS</div>
-    <h1 className="page-title">Live lessons</h1>
-    <p className="page-lead"></p>
-    {message && <div className="notice">{message} {message.toLowerCase().includes("sign in") && <Link href="/login">Sign in</Link>}</div>}
-    {user && <>
-      <section className="panel" style={{marginBottom:22}}>
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-          <div className="page-kicker">AVAILABLE NOW</div>
-          <Link className="button button-outline" href="/recordings">Lesson recordings</Link>
-        </div>
-        <h2 style={{marginTop:6}}>{lessons.length} {lessons.length === 1 ? "classroom" : "classrooms"} available</h2>
-        <input aria-label="Search lessons" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search lessons" style={{display:"block",width:"100%",maxWidth:520,marginTop:14,marginBottom:14}} />
-        {lessons.filter(lesson => [lesson.title, lesson.subject_name, lesson.topic, lesson.subtopic, lesson.teacher_name].join(" ").toLowerCase().includes(search.toLowerCase())).length ? <div style={{display:"grid",gap:12,marginTop:16}}>
-          {lessons.filter(lesson => [lesson.title, lesson.subject_name, lesson.topic, lesson.subtopic, lesson.teacher_name].join(" ").toLowerCase().includes(search.toLowerCase())).map(lesson => {
-            const allowed = isTeacher || isAdmin || lesson.is_free || hasPaidAccess || lesson.is_general_meeting;
-            return <article key={lesson.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:14,flexWrap:"wrap",padding:16,border:"1px solid #e3e7ef",borderRadius:12}}>
-              <div style={{minWidth:0,flex:"1 1 260px"}}>
-                <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
-                  <strong>{lesson.title}</strong>
-                  <span className="status-pill">Available now</span>
-                </div>
-                <div className="muted" style={{marginTop:6}}>{lesson.is_general_meeting ? "General Meeting" : lesson.subject_name || "Subject lesson"} · {lesson.teacher_name || "LiveLearn teacher"} · {lesson.duration_minutes} min</div>
-                {(lesson.topic || lesson.subtopic) && <div className="muted" style={{marginTop:4}}>{lesson.topic}{lesson.subtopic ? " · " + lesson.subtopic : ""}</div>}
-                <div className="muted" style={{marginTop:4}}>{lesson.is_general_meeting || lesson.is_free ? "Open lesson" : "Subscriber / VIP lesson"}</div>
-              </div>
-              {allowed
-                ? <Link className="button" href={`/classroom/${lesson.id}`}>{isTeacher || isAdmin ? "Join classroom" : "Join lesson"}</Link>
-                : <Link className="button button-outline" href="/subscription">Unlock access</Link>}
-            </article>;
-          })}
-        </div> : <p className="muted">No live lessons now.</p>}
+  const visible = useMemo(() => {
+    const term = search.toLowerCase();
+    return lessons.filter(lesson =>
+      [lesson.title, lesson.subject_name, lesson.topic, lesson.subtopic, lesson.teacher_name].join(" ").toLowerCase().includes(term),
+    );
+  }, [lessons, search]);
+
+  return (
+    <AppShell active="live" title="Live Now" liveCount={liveCount} user={user ? { name: fullName, role: roleLabel, initials } : null}>
+      <section className="ll-content-head">
+        <p className="ll-kicker">Live classrooms</p>
+        <h1 className="ll-headline">Live right now.</h1>
+        <p className="ll-body ll-muted">{lessons.length} {lessons.length === 1 ? "classroom is" : "classrooms are"} available to join.</p>
       </section>
-      {(isTeacher || isAdmin) && <section className="panel">
-        <h2>Teaching workspace</h2>
-        <p className="muted"></p>
-        <Link className="button" href={isTeacher ? "/lecturer" : "/admin-dashboard"}>{isTeacher ? "Open teacher workspace" : "Open admin dashboard"}</Link>
-      </section>}
-    </>}
-  </main><SiteFooter/></>;
+
+      {message && (
+        <div className="ll-alert ll-alert-info">
+          {message} {message.toLowerCase().includes("sign in") && <Link href="/login">Sign in</Link>}
+        </div>
+      )}
+
+      {user && (
+        <>
+          <div className="ll-section-head">
+            <div className="ll-search">
+              <Icon name="search" />
+              <input
+                className="ll-input"
+                type="search"
+                aria-label="Search lessons"
+                placeholder="Search lessons..."
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+              />
+            </div>
+            <Link className="ll-btn ll-btn-secondary ll-btn-sm" href="/recordings">Lesson recordings</Link>
+          </div>
+
+          {visible.length ? (
+            <div className="ll-grid ll-grid-2">
+              {visible.map(lesson => {
+                const allowed = isTeacher || isAdmin || lesson.is_free || hasPaidAccess || lesson.is_general_meeting;
+                const live = isLive(lesson);
+                return (
+                  <article className="ll-lesson-card" key={lesson.id}>
+                    <div className="ll-lesson-meta">
+                      <span className={`ll-chip${live ? " ll-chip-live" : ""}`}>{live ? "Live now" : "Available"}</span>
+                      <span className="ll-mono ll-muted">
+                        {new Date(lesson.starts_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {lesson.duration_minutes} min
+                      </span>
+                    </div>
+                    <div className="ll-stack" style={{ gap: 6 }}>
+                      <h3 className="ll-title-lg">{lesson.title}</h3>
+                      <p className="ll-body-sm ll-muted">
+                        {lesson.is_general_meeting ? "General Meeting" : lesson.subject_name || "Subject lesson"} · {lesson.teacher_name || "LiveLearn teacher"}
+                      </p>
+                      {(lesson.topic || lesson.subtopic) && <p className="ll-body-sm ll-muted">{lesson.topic}{lesson.subtopic ? ` · ${lesson.subtopic}` : ""}</p>}
+                    </div>
+                    <div className="ll-card-foot">
+                      {allowed ? (
+                        <Link className="ll-btn ll-btn-primary ll-btn-sm" href={`/classroom/${lesson.id}`}>
+                          {isTeacher || isAdmin ? "Join classroom" : "Join lesson"}
+                          <Icon name="arrow" />
+                        </Link>
+                      ) : (
+                        <Link className="ll-btn ll-btn-secondary ll-btn-sm" href="/subscription">Unlock access</Link>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="ll-empty">
+              <Icon name="broadcast" size={28} />
+              <h3 className="ll-title-md">{lessons.length ? "No lessons match your search." : "No live lessons now."}</h3>
+              <Link className="ll-btn ll-btn-secondary ll-btn-sm" href="/courses">Explore classes <Icon name="arrow" /></Link>
+            </div>
+          )}
+
+          {(isTeacher || isAdmin) && (
+            <section className="ll-callout">
+              <div className="ll-stack" style={{ gap: 4 }}>
+                <p className="ll-kicker">Teaching workspace</p>
+                <h2 className="ll-headline-md">Run your classroom.</h2>
+                <p className="ll-body ll-muted">Start lessons, manage your schedule and review recordings.</p>
+              </div>
+              <Link className="ll-btn ll-btn-primary" href={isTeacher ? "/lecturer" : "/admin-dashboard"}>
+                {isTeacher ? "Open teacher workspace" : "Open admin dashboard"}
+                <Icon name="arrow" />
+              </Link>
+            </section>
+          )}
+        </>
+      )}
+    </AppShell>
+  );
 }
