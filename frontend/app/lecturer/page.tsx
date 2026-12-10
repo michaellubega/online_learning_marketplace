@@ -310,10 +310,6 @@ export default function LecturerWorkspacePage() {
                     <span className="ll-body-sm ll-muted">Checked in classroom</span>
                   </div>
                   <div className="ll-detail-row" style={{ padding: "6px 0" }}>
-                    <span className="ll-body-sm">Recording</span>
-                    <span className="ll-body-sm ll-muted">Managed in classroom</span>
-                  </div>
-                  <div className="ll-detail-row" style={{ padding: "6px 0", borderBottom: 0 }}>
                     <span className="ll-body-sm">Learners</span>
                     <span className="ll-body-sm ll-muted">Join from Live lessons</span>
                   </div>

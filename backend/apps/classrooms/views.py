@@ -10,9 +10,9 @@ from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLesson, LiveMeeting, LessonAttendance, WaitingRoomEntry, ClassroomMessage, ClassroomHandRaise, LessonRecording
+from .models import Subject, SubjectTeachingAssignment, SubjectEnrolment, LiveLesson, LiveMeeting, LessonAttendance, WaitingRoomEntry, ClassroomMessage, ClassroomHandRaise
 from .serializers import SubjectSerializer, LiveLessonSerializer
-from .services import create_or_get_meeting, issue_livekit_token, issue_livekit_guest_token, remove_livekit_participant, set_livekit_participant_publish_permission, end_livekit_room, mute_livekit_participant_tracks, send_livekit_data, start_livekit_recording, stop_livekit_recording, get_recording_download_url, delete_recording_object
+from .services import create_or_get_meeting, issue_livekit_token, issue_livekit_guest_token, remove_livekit_participant, set_livekit_participant_publish_permission, end_livekit_room, mute_livekit_participant_tracks, send_livekit_data, stop_livekit_recording
 from apps.payments.services import user_has_subscription_access
 
 
@@ -119,12 +119,6 @@ class PublicLessonJoinView(APIView):
         if not lesson.is_general_meeting and now < lesson.starts_at - timedelta(minutes=15) and not same_local_day:
             raise PermissionDenied("This free lesson is not within its joining window.")
         meeting = create_or_get_meeting(lesson)
-        if host:
-            try:
-                start_livekit_recording(lesson, meeting)
-            except Exception:
-                import logging
-                logging.getLogger(__name__).exception("Automatic public-class recording failed for lesson %s", lesson.id)
         from livekit import api
         import os
         server_url, key, secret = os.getenv("LIVEKIT_URL"), os.getenv("LIVEKIT_API_KEY"), os.getenv("LIVEKIT_API_SECRET")
@@ -256,12 +250,6 @@ class LessonJoinTokenView(APIView):
             raise PermissionDenied("This classroom is not within its scheduled join window.")
         try:
             meeting = create_or_get_meeting(lesson)
-            if is_host:
-                try:
-                    start_livekit_recording(lesson, meeting)
-                except Exception:
-                    import logging
-                    logging.getLogger(__name__).exception("Automatic recording failed to start for lesson %s", lesson.id)
             connection = issue_livekit_token(user, meeting, is_teacher=is_host)
         except Exception:
             return Response({"detail": "The video room could not be prepared.", "code": "VIDEO_PROVIDER_ERROR"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
@@ -906,56 +894,16 @@ class LessonParticipantSubscriptionStatusView(APIView):
         return Response({"subscribed_users": subscribed})
 
 
-class LessonRecordingListView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+class LessonRecordingsRemovedView(APIView):
+    """Recordings were removed from LiveLearn.
+
+    This compatibility endpoint returns an empty collection so older web and
+    Android clients show an empty state instead of an error. It never exposes
+    stored recordings and no new recordings are created.
+    """
+
+    permission_classes = [permissions.AllowAny]
 
     def get(self, request):
-        term = request.query_params.get("search", "").strip()
-        queryset = LessonRecording.objects.select_related("lesson", "lesson__subject", "lesson__teacher")
-        is_admin = request.user.is_staff or getattr(request.user, "role", "") == "admin"
-        if not is_admin:
-            queryset = queryset.filter(is_enabled=True, status__in=(LessonRecording.Status.READY, LessonRecording.Status.PROCESSING))
-            if getattr(request.user, "role", "") == "student" and not user_has_subscription_access(request.user):
-                queryset = queryset.filter(Q(lesson__is_free=True) | Q(lesson__is_general_meeting=True))
-        if term:
-            queryset = queryset.filter(Q(lesson__title__icontains=term) | Q(lesson__topic__icontains=term) | Q(lesson__subtopic__icontains=term) | Q(lesson__subject__name__icontains=term) | Q(lesson__teacher__first_name__icontains=term) | Q(lesson__teacher__last_name__icontains=term))
-        results = []
-        for recording in queryset[:200]:
-            results.append({
-                "id": str(recording.id), "lesson_id": str(recording.lesson_id),
-                "title": recording.lesson.title,
-                "subject": recording.lesson.subject.name if recording.lesson.subject_id else "General Meeting",
-                "topic": recording.lesson.topic, "subtopic": recording.lesson.subtopic,
-                "teacher": (recording.lesson.teacher.get_full_name() or recording.lesson.teacher.email) if recording.lesson.teacher_id else "LiveLearn",
-                "created_at": recording.created_at, "completed_at": recording.completed_at,
-                "duration_seconds": recording.duration_seconds, "file_size_bytes": recording.file_size_bytes,
-                "status": recording.status, "is_enabled": recording.is_enabled,
-                "watch_url": get_recording_download_url(recording, False) if recording.is_enabled and recording.status in (LessonRecording.Status.READY, LessonRecording.Status.PROCESSING) else None,
-                "download_url": get_recording_download_url(recording, True) if recording.is_enabled and recording.status == LessonRecording.Status.READY else None,
-            })
-        return Response({"results": results})
+        return Response({"results": [], "detail": "Lesson recordings are no longer available."})
 
-
-class LessonRecordingAdminActionView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
-
-    def post(self, request, recording_id):
-        if not (request.user.is_staff or getattr(request.user, "role", "") == "admin"):
-            raise PermissionDenied("Only administrators can manage recordings.")
-        recording = LessonRecording.objects.filter(id=recording_id).first()
-        if not recording:
-            return Response({"detail": "Recording not found."}, status=status.HTTP_404_NOT_FOUND)
-        action = request.data.get("action")
-        if action == "disable":
-            recording.is_enabled = False
-            recording.save(update_fields=("is_enabled",))
-        elif action == "enable":
-            recording.is_enabled = True
-            recording.save(update_fields=("is_enabled",))
-        elif action == "delete":
-            delete_recording_object(recording.object_key)
-            recording.delete()
-            return Response({"deleted": True})
-        else:
-            return Response({"detail": "Action must be disable, enable or delete."}, status=status.HTTP_400_BAD_REQUEST)
-        return Response({"id": str(recording.id), "is_enabled": recording.is_enabled, "status": recording.status})

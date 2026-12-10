@@ -16,7 +16,6 @@ export default function robots(): MetadataRoute.Robots {
         "/register/",
         "/profile/",
         "/subscription/",
-        "/recordings/",
         "/lecturer/",
         "/mobile/",
         "/api/",

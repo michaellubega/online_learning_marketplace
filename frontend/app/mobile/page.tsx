@@ -34,9 +34,8 @@ type Lesson = {
 
 type Subject = { id: string; name: string; code: string };
 
-type Tab = "home" | "classes" | "timetable" | "live" | "recordings" | "profile" | "subscription";
+type Tab = "home" | "classes" | "timetable" | "live" | "profile" | "subscription";
 
-type Recording = { id:string; lesson_id:string; title:string; subject:string; topic:string; subtopic:string; teacher:string; created_at:string; duration_seconds:number; file_size_bytes:number; status:string; is_enabled:boolean; watch_url:string|null; download_url:string|null };
 type Filter = "all" | "free" | "paid" | "live";
 
 const JOIN_WINDOW_MS = 15 * 60 * 1000;
@@ -126,13 +125,6 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
           <path d="M4.6 4.6a10.5 10.5 0 0 0 0 14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8" />
         </svg>
       );
-    case "recordings":
-      return (
-        <svg {...common}>
-          <rect x="3" y="5" width="18" height="14" rx="2.5" />
-          <path d="m10 9 5 3-5 3z" />
-        </svg>
-      );
     case "profile":
       return (
         <svg {...common}>
@@ -196,8 +188,6 @@ export default function MobileAppPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
-  const [recordings, setRecordings] = useState<Recording[]>([]);
-  const [recordingsError, setRecordingsError] = useState("");
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -235,16 +225,6 @@ export default function MobileAppPage() {
     }
   }, []);
 
-  const loadRecordings = useCallback(async () => {
-    try {
-      const data = await apiRequest<{results:Recording[]}>("/classrooms/recordings/", {}, true);
-      setRecordings((data.results || []).filter(item => item.is_enabled && (item.status === "ready" || item.status === "processing") && Boolean(item.watch_url)));
-      setRecordingsError("");
-    } catch (err) {
-      setRecordingsError(err instanceof Error ? err.message : "Could not load lesson recordings.");
-    }
-  }, []);
-
   useEffect(() => {
     if (!getAccessToken()) {
       setLoading(false);
@@ -255,7 +235,7 @@ export default function MobileAppPage() {
       .then(async (account) => {
         if (!active) return;
         setUser(account);
-        await Promise.all([loadLessons(), loadRecordings()]);
+        await loadLessons();
         if (account.role === "lecturer") {
           try {
             const list = await apiRequest<Subject[]>("/classrooms/subjects/");
@@ -275,7 +255,7 @@ export default function MobileAppPage() {
     return () => {
       active = false;
     };
-  }, [loadLessons, loadRecordings]);
+  }, [loadLessons]);
 
   useEffect(() => {
     if (!notice) return;
@@ -495,7 +475,6 @@ export default function MobileAppPage() {
     classes: "Classes",
     timetable: "Timetable",
     live: "Live",
-    recordings: "Recordings",
     profile: "Profile",
     subscription: "Subscription",
   };
@@ -702,37 +681,6 @@ export default function MobileAppPage() {
               </div>
             </section>
 
-            <section>
-              <div className={m.sectionHeader}>
-                <span className={m.sectionTitle}>Lesson recordings</span>
-                <button type="button" className={m.sectionAction} onClick={() => setTab("recordings")}>
-                  View all <Icon name="arrow" size={15} />
-                </button>
-              </div>
-              {recordings.length ? (
-                <div style={{display:"grid",gap:10,marginTop:12}}>
-                  {recordings.slice(0,2).map(item => (
-                    <article key={item.id} className={m.lessonCard}>
-                      <div className={m.lessonCardTop}>
-                        <span className={m.subjectBadge}>{item.subject || "Recorded class"}</span>
-                        <span className={m.statusPill}>Available</span>
-                      </div>
-                      <h3 className={m.lessonCardTitle}>{item.title}</h3>
-                      <div className={m.lessonMetaRow}>{item.teacher} · {new Date(item.created_at).toLocaleDateString()}</div>
-                      <video controls preload="none" playsInline src={item.watch_url || undefined} style={{width:"100%",maxHeight:240,marginTop:12,borderRadius:14,background:"#07110d"}} />
-                    </article>
-                  ))}
-                </div>
-              ) : (
-                <div className={m.empty}>
-                  <h3 className={m.emptyTitle}>No recordings yet</h3>
-                  <p className={m.emptyText}>{recordingsError || "Completed and published lessons will appear here."}</p>
-                  <button type="button" className={m.emptyButton} onClick={() => { void loadRecordings(); setTab("recordings"); }}>
-                    Open recordings
-                  </button>
-                </div>
-              )}
-            </section>
           </>
         )}
 
@@ -972,42 +920,6 @@ export default function MobileAppPage() {
                 )}
               </div>
             </section>
-          </>
-        )}
-
-        {tab === "recordings" && (
-          <>
-            <div className={m.heading}>
-              <h1 className={m.headingTitle}>Lesson recordings</h1>
-              <p className={m.headingSub}></p>
-            </div>
-            <button type="button" className={m.emptyButton} onClick={() => { void loadRecordings(); }}>
-              Refresh recordings
-            </button>
-            {recordingsError && <div className={m.noticeError}>{recordingsError}</div>}
-            {recordings.length ? (
-              <div style={{display:"grid",gap:12}}>
-                {recordings.map(item => (
-                  <article key={item.id} className={m.lessonCard}>
-                    <div className={m.lessonCardTop}>
-                      <span className={m.subjectBadge}>{item.subject || "Recorded class"}</span>
-                      <span className={m.statusPill}>Available</span>
-                    </div>
-                    <h2 className={m.lessonCardTitle}>{item.title}</h2>
-                    {(item.topic || item.subtopic) && <p className={m.lessonMetaRow}>{[item.topic,item.subtopic].filter(Boolean).join(" · ")}</p>}
-                    <div className={m.lessonMetaRow}>{item.teacher} · {new Date(item.created_at).toLocaleString()} · {item.duration_seconds ? Math.round(item.duration_seconds/60)+" min" : "Video"}</div>
-                    {item.watch_url && <video controls preload="none" playsInline src={item.watch_url} style={{width:"100%",maxHeight:280,marginTop:12,borderRadius:14,background:"#07110d"}} />}
-                    {item.download_url && <a href={item.download_url} className={m.smallButton} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",marginTop:12}}>Download recording</a>}
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className={m.empty}>
-                <span className={m.emptyIcon}><Icon name="recordings" size={24}/></span>
-                <h3 className={m.emptyTitle}>No published recordings</h3>
-                <p className={m.emptyText}></p>
-              </div>
-            )}
           </>
         )}
 

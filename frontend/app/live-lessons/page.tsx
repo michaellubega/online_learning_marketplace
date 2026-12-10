@@ -129,7 +129,6 @@ export default function LiveLessonsPage() {
                 onChange={event => setSearch(event.target.value)}
               />
             </div>
-            <Link className="ll-btn ll-btn-secondary ll-btn-sm" href="/recordings">Lesson recordings</Link>
           </div>
 
           {visible.length ? (
@@ -179,7 +178,7 @@ export default function LiveLessonsPage() {
               <div className="ll-stack" style={{ gap: 4 }}>
                 <p className="ll-kicker">Teaching workspace</p>
                 <h2 className="ll-headline-md">Run your classroom.</h2>
-                <p className="ll-body ll-muted">Start lessons, manage your schedule and review recordings.</p>
+                <p className="ll-body ll-muted">Start lessons and manage your schedule.</p>
               </div>
               <Link className="ll-btn ll-btn-primary" href={isTeacher ? "/lecturer" : "/admin-dashboard"}>
                 {isTeacher ? "Open teacher workspace" : "Open admin dashboard"}

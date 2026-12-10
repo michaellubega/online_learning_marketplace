@@ -143,9 +143,9 @@ export default function HomePage() {
               <p className="ll-body-sm ll-muted">Learn from experienced teachers across science and beyond.</p>
             </div>
             <div className="ll-feature">
-              <span className="ll-feature-icon"><Icon name="video" /></span>
-              <h3 className="ll-title-md">Recordings included</h3>
-              <p className="ll-body-sm ll-muted">Catch up on lessons with recordings you can revisit anytime.</p>
+              <span className="ll-feature-icon"><Icon name="bell" /></span>
+              <h3 className="ll-title-md">Class reminders</h3>
+              <p className="ll-body-sm ll-muted">Get session alerts on the web and on Android.</p>
             </div>
           </div>
         </section>

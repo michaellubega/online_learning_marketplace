@@ -133,10 +133,6 @@ export default function ProfilePage() {
               <h2 className="ll-title-lg">Account links</h2>
               <div>
                 <div className="ll-detail-row">
-                  <Link className="ll-body ll-link" href="/recordings">Lesson recordings</Link>
-                  <Icon name="chevronRight" size={18} />
-                </div>
-                <div className="ll-detail-row">
                   <Link className="ll-body ll-link" href="/live-lessons">Live lessons</Link>
                   <Icon name="chevronRight" size={18} />
                 </div>

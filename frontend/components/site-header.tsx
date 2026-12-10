@@ -63,7 +63,6 @@ export default function SiteHeader() {
             <>
               <Link onClick={() => setMenuOpen(false)} href="/live-lessons">Live lessons</Link>
               <Link onClick={() => setMenuOpen(false)} href="/dashboard">Workspace</Link>
-              <Link onClick={() => setMenuOpen(false)} href="/recordings">Recordings</Link>
               <Link onClick={() => setMenuOpen(false)} href="/profile">My profile</Link>
               {isAdmin && <Link onClick={() => setMenuOpen(false)} href="/admin-dashboard">Admin</Link>}
               <a className="ll-btn ll-btn-secondary ll-btn-sm" href="/downloads/app-release.apk">

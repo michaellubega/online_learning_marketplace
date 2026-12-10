@@ -44,9 +44,6 @@ export default function GuestLessonJoinPage() {
   if (connection) {
     return (
       <div style={{minHeight:"100vh"}}>
-        <div role="status" style={{padding:"9px 16px",background:"#fff7e6",color:"#704d00",fontSize:13,textAlign:"center"}}>
-          Recording notice: this lesson is recorded automatically and will be available in the LiveLearn lesson library after processing.
-        </div>
       <LiveClassroom
         serverUrl={connection.server_url}
         token={connection.token}

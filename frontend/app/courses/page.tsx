@@ -113,7 +113,7 @@ export default function CoursesPage() {
               View live lessons
               <Icon name="arrow" />
             </Link>
-            <Link className="ll-btn ll-btn-secondary" href="/recordings">Recordings</Link>
+            <Link className="ll-btn ll-btn-secondary" href="/profile">My profile</Link>
           </div>
         </section>
       ) : (

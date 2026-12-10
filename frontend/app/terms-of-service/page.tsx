@@ -35,22 +35,20 @@ export default function TermsOfServicePage() {
         <li>Use chat, audio, video, and screen sharing for the lesson.</li>
         <li>Follow teacher and school instructions.</li>
         <li>Not disrupt classes, harass others, share harmful material, or bypass access controls.</li>
-        <li>Not copy or share recordings or class materials without permission.</li>
+        <li>Not copy or share class materials without permission.</li>
       </ul>
 
-      <h2>3. Lessons and recordings</h2>
+      <h2>3. Lessons</h2>
       <p>
-        Lessons may be recorded and made available to eligible participants. The app
-        displays a recording notice before class. Do not join or share content you are
-        not authorized to use. Removing account data may require removing a full class
-        recording that contains your participation.
+        Lessons are delivered live and may follow attendance, visibility, or subscription
+        settings. Do not join or share content you are not authorized to use.
       </p>
 
       <h2>4. Content</h2>
       <p>
         You keep rights to materials you create. You allow LiveLearn to host and display
-        material you submit only as needed to provide lessons, classroom features, and
-        recordings. You must have permission to share content you upload or present.
+        material you submit only as needed to provide lessons and classroom features.
+        You must have permission to share content you upload or present.
       </p>
       <p>
         LiveLearn names, software, and visual design belong to Orion13 Technologies or

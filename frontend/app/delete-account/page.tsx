@@ -31,9 +31,8 @@ export default function DeleteAccountPage() {
 
       <h2>What happens next</h2>
       <p>
-        We verify the request, then erase or anonymize profile, classroom, and recording
-        data associated with the account. Some class recordings contain several people;
-        the full recording may be removed to erase your participation.
+        We verify the request, then erase or anonymize profile and classroom data
+        associated with the account.
       </p>
       <p>
         We may preserve only information required by law, a valid legal request, an

@@ -43,18 +43,17 @@ export default function PrivacyPolicyPage() {
       <h2>4. How we use information</h2>
       <ul>
         <li>Create and protect accounts.</li>
-        <li>Deliver lessons, classroom features, recordings, and subscriptions.</li>
+        <li>Deliver lessons, classroom features, and subscriptions.</li>
         <li>Respond to support and account requests.</li>
         <li>Prevent fraud, abuse, and security incidents.</li>
         <li>Meet legal and record-keeping duties.</li>
       </ul>
 
-      <h2>5. Recording and classroom access</h2>
+      <h2>5. Classroom access</h2>
       <p>
-        Live lessons may be recorded and stored in the lesson library. A recording can
-        contain participant audio, video, shared screens, and classroom activity. Access
-        follows the lesson’s visibility and subscription settings. Do not share private
-        class content outside its intended audience.
+        Live lessons take place in secure video classrooms. Access follows the lesson’s
+        visibility, attendance, and subscription settings. Do not share private class
+        content or classroom links outside their intended audience.
       </p>
 
       <h2>6. Service providers</h2>
@@ -62,7 +61,6 @@ export default function PrivacyPolicyPage() {
       <ul>
         <li><strong>Render:</strong> application hosting and database infrastructure.</li>
         <li><strong>LiveKit:</strong> live classroom audio, video, and connection services.</li>
-        <li><strong>Cloudflare R2:</strong> lesson recording storage.</li>
         <li><strong>Google Fonts:</strong> website typography.</li>
         <li><strong>MarzPay:</strong> payment processing if that payment option is enabled and used.</li>
       </ul>
@@ -91,9 +89,7 @@ export default function PrivacyPolicyPage() {
         We keep information while it is needed to provide LiveLearn, support learning,
         maintain security, or meet legal duties. You can request account deletion at
         <a href="/delete-account"> learn.orion13.us/delete-account</a>. After verifying
-        a request, we erase or anonymize personal account and classroom data. Because a
-        class recording may include several people, removing a recording associated with
-        a learner may remove the whole recording.
+        a request, we erase or anonymize personal account and classroom data.
       </p>
       <p>
         We may preserve limited information when required by law, a valid legal request,
