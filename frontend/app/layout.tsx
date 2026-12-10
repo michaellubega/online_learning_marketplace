@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./green.css";
 import SessionActivity from "@/components/session-activity";
+import AdSenseScript from "@/components/adsense-script";
 
 const siteUrl = "https://learn.orion13.us";
 
@@ -37,6 +38,9 @@ export const metadata: Metadata = {
       "Discover live online classes led by experienced teachers. Ask questions, build skills and take your next step with LiveLearn.",
     images: ["/opengraph-image"],
   },
+  other: {
+    "google-adsense-account": "ca-pub-1484637934446516",
+  },
   icons: {
     icon: [{ url: "/favicon.svg?v=green-20261210", type: "image/svg+xml" }, { url: "/favicon.svg?v=green-20261210", sizes: "any" }],
     shortcut: ["/favicon.svg?v=green-20261210"],
@@ -63,6 +67,7 @@ export default function RootLayout({
       </head>
       <body>
         <SessionActivity />
+        <AdSenseScript />
         {children}
       </body>
     </html>

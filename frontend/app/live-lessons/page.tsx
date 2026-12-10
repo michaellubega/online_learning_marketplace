@@ -169,7 +169,7 @@ export default function LiveLessonsPage() {
             <div className="ll-empty">
               <Icon name="broadcast" size={28} />
               <h3 className="ll-title-md">{lessons.length ? "No lessons match your search." : "No live lessons now."}</h3>
-              <Link className="ll-btn ll-btn-secondary ll-btn-sm" href="/courses">Explore classes <Icon name="arrow" /></Link>
+              <Link className="ll-btn ll-btn-secondary ll-btn-sm" href="/dashboard">Open workspace <Icon name="arrow" /></Link>
             </div>
           )}
 

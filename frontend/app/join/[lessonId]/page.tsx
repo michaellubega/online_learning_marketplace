@@ -7,6 +7,7 @@ import LiveClassroom from "@/components/live-classroom";
 import "@livekit/components-styles";
 import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
+import { Icon } from "@/components/ll-icons";
 import { apiRequest } from "@/lib/api";
 
 type GuestConnection = {
@@ -43,57 +44,77 @@ export default function GuestLessonJoinPage() {
 
   if (connection) {
     return (
-      <div style={{minHeight:"100vh"}}>
-      <LiveClassroom
-        serverUrl={connection.server_url}
-        token={connection.token}
-        title={connection.lesson.title}
-        subject={connection.lesson.subject_name || "General Meeting"}
-        lessonId={lessonId}
-        role="student"
-        teacherIdentity={connection.teacher_identity}
-        guest
-        onLeave={() => setConnection(null)}
-      />
+      <div style={{ minHeight: "100vh" }}>
+        <LiveClassroom
+          serverUrl={connection.server_url}
+          token={connection.token}
+          title={connection.lesson.title}
+          subject={connection.lesson.subject_name || "General Meeting"}
+          lessonId={lessonId}
+          role="student"
+          teacherIdentity={connection.teacher_identity}
+          guest
+          onLeave={() => setConnection(null)}
+        />
       </div>
     );
   }
 
   return (
-    <>
+    <div className="ll-page ll-join-shell">
       <SiteHeader />
-      <main className="page-shell">
-        <div className="page-kicker">SCIENCE HUB · GUEST ACCESS</div>
-        <section className="panel" style={{ maxWidth: 620, margin: "30px auto" }}>
-          <h1 className="page-title" style={{ fontSize: 30 }}>
-            Join the live lesson
-          </h1>
-          <p className="page-lead">
-            Enter your name to join the meeting.
-          </p>
-          <form onSubmit={requestEntry} style={{ display: "grid", gap: 14 }}>
-            <label>
-              Your name
-              <input
-                required
-                maxLength={120}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Enter your name"
-                style={{ display: "block", width: "100%", marginTop: 6 }}
-              />
-            </label>
-            <button className="button" type="submit" disabled={sending}>
-              {sending ? "Joining…" : "Join meeting"}
-            </button>
-          </form>
-          {error && <p className="notice">{error}</p>}
-          <p className="muted" style={{ marginTop: 18 }}>
-            <Link href="/">Return to Science Hub</Link>
-          </p>
-        </section>
+      <main className="ll-container" style={{ paddingBlock: "clamp(28px, 5vw, 64px)" }}>
+        <div className="ll-join-grid">
+          <aside className="ll-join-aside">
+            <div>
+              <span className="ll-join-mark" aria-hidden="true"><Icon name="broadcast" /></span>
+              <h1>Step into the live classroom.</h1>
+              <p>
+                Guest access for this session. Join with the name you would like your
+                teacher and classmates to see.
+              </p>
+            </div>
+            <div className="ll-join-points">
+              <span><i aria-hidden="true">01</i> Secure LiveKit room</span>
+              <span><i aria-hidden="true">02</i> Camera and mic permission stays in your control</span>
+              <span><i aria-hidden="true">03</i> Leave the room at any time</span>
+            </div>
+          </aside>
+
+          <section className="ll-join-main">
+            <p className="ll-kicker">Science Hub · Guest access</p>
+            <h2>Join the live lesson</h2>
+            <form className="ll-join-form" onSubmit={requestEntry}>
+              <div className="ll-field">
+                <label htmlFor="guest-name">Your name</label>
+                <input
+                  id="guest-name"
+                  className="ll-input"
+                  required
+                  maxLength={120}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Enter your name"
+                  autoComplete="name"
+                />
+              </div>
+              {error && <p className="ll-join-error">{error}</p>}
+              <button className="ll-btn ll-btn-primary" type="submit" disabled={sending}>
+                {sending ? "Joining…" : "Join meeting"}
+                {!sending && <Icon name="arrow" />}
+              </button>
+              <p className="ll-join-note">
+                By joining you agree to keep the class respectful and private.{" "}
+                <Link className="ll-link" href="/terms-of-service">Classroom terms</Link>
+              </p>
+            </form>
+            <p className="ll-body-sm ll-muted" style={{ margin: 0 }}>
+              <Link className="ll-link" href="/">Return to LiveLearn</Link>
+            </p>
+          </section>
+        </div>
       </main>
       <SiteFooter />
-    </>
+    </div>
   );
 }

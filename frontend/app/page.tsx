@@ -54,8 +54,8 @@ export default function HomePage() {
                 Interactive classrooms led by expert teachers, built for real-time learning on web and Android.
               </p>
               <div className="ll-hero-actions">
-                <Link className="ll-btn ll-btn-primary" href="/courses">
-                  Explore classes
+                <Link className="ll-btn ll-btn-primary" href="/live-lessons">
+                  View live lessons
                   <Icon name="arrow" />
                 </Link>
                 {!isNativeApp && (

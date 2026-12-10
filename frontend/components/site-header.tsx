@@ -73,7 +73,6 @@ export default function SiteHeader() {
             </>
           ) : (
             <>
-              <Link onClick={() => setMenuOpen(false)} href="/courses">Classes</Link>
               <a className="ll-btn ll-btn-ghost ll-btn-sm" href="/downloads/app-release.apk">
                 Android app
               </a>

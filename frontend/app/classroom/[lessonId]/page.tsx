@@ -5,8 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import LiveClassroom from "@/components/live-classroom";
 import "@livekit/components-styles";
-import SiteHeader from "@/components/site-header";
-import SiteFooter from "@/components/site-footer";
+import { Icon } from "@/components/ll-icons";
 import { apiRequest, getAccessToken } from "@/lib/api";
 import { postAuthDestination } from "@/lib/device";
 
@@ -27,6 +26,21 @@ type JoinDetails = {
     teacher: string;
   };
 };
+
+function StreamBar() {
+  return (
+    <div className="ll-stream-bar">
+      <Link className="ll-stream-brand" href="/dashboard" aria-label="LiveLearn home">
+        <span aria-hidden="true"><Icon name="book" size={18} /></span>
+        <span>LiveLearn</span>
+      </Link>
+      <span className="ll-stream-pill">
+        <i aria-hidden="true" />
+        Live classroom
+      </span>
+    </div>
+  );
+}
 
 export default function ClassroomPage() {
   const params = useParams<{ lessonId: string }>();
@@ -57,48 +71,77 @@ export default function ClassroomPage() {
 
   if (loading) {
     return (
-      <>
-        <SiteHeader />
-        <main className="page-shell">
-          <div className="page-kicker">LIVE CLASSROOM</div>
-          <div className="notice">Preparing your secure classroom connection…</div>
+      <div className="ll-stream">
+        <StreamBar />
+        <main className="ll-stream-main">
+          <div className="ll-stream-stage">
+            <div className="ll-stream-orbit">
+              <img src="/livelearn-mark-green.svg" alt="" />
+            </div>
+            <div>
+              <p className="ll-stream-kicker">Secure connection</p>
+              <h1 className="ll-stream-title">Preparing your classroom</h1>
+              <p className="ll-stream-copy">
+                Checking your access and warming up the live room. This usually takes a
+                few seconds.
+              </p>
+            </div>
+            <div className="ll-stream-progress" role="progressbar" aria-label="Connecting to classroom">
+              <span />
+            </div>
+            <div className="ll-stream-meta">
+              <span>Encrypted classroom</span>
+              <span>Low-latency video</span>
+            </div>
+          </div>
         </main>
-        <SiteFooter />
-      </>
+      </div>
     );
   }
 
   if (error || !details) {
     return (
-      <>
-        <SiteHeader />
-        <main className="page-shell">
-          <div className="page-kicker">LIVE CLASSROOM</div>
-          <section className="panel">
-            <h1 className="page-title">Unable to join</h1>
-            <p className="muted">{error || "This classroom is not available right now."}</p>
-            <Link className="button" href={postAuthDestination()}>
-              Return to dashboard
-            </Link>
-          </section>
+      <div className="ll-stream">
+        <StreamBar />
+        <main className="ll-stream-main">
+          <div className="ll-stream-stage">
+            <div className="ll-stream-orbit">
+              <img src="/livelearn-mark-green.svg" alt="" />
+            </div>
+            <div>
+              <p className="ll-stream-kicker">Classroom unavailable</p>
+              <h1 className="ll-stream-title">We couldn&apos;t open this room</h1>
+              <p className="ll-stream-copy">
+                {error || "This classroom is not available right now."}
+              </p>
+            </div>
+            <div className="ll-stream-actions">
+              <Link className="ll-btn ll-btn-primary" href={postAuthDestination()}>
+                Back to workspace
+                <Icon name="arrow" />
+              </Link>
+              <Link className="ll-btn ll-btn-secondary" href="/live-lessons">
+                Browse live lessons
+              </Link>
+            </div>
+          </div>
         </main>
-        <SiteFooter />
-      </>
+      </div>
     );
   }
 
   return (
-    <div style={{minHeight:"100vh"}}>
+    <div style={{ minHeight: "100vh" }}>
       <LiveClassroom
-      serverUrl={details.server_url}
-      token={details.token}
-      title={details.lesson.title}
-      subject={details.lesson.subject_name || "General meeting"}
-      lessonId={params.lessonId}
-      isFree={details.lesson.is_free !== false}
-      role={details.role}
-      teacherIdentity={details.teacher_identity || details.lesson.teacher}
-      onLeave={() => router.push(postAuthDestination())}
+        serverUrl={details.server_url}
+        token={details.token}
+        title={details.lesson.title}
+        subject={details.lesson.subject_name || "General meeting"}
+        lessonId={params.lessonId}
+        isFree={details.lesson.is_free !== false}
+        role={details.role}
+        teacherIdentity={details.teacher_identity || details.lesson.teacher}
+        onLeave={() => router.push(postAuthDestination())}
       />
     </div>
   );

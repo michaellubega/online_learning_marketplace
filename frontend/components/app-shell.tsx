@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { clearTokens } from "@/lib/api";
 import { Icon, type IconName } from "@/components/ll-icons";
 
-type ActivePage = "home" | "classes" | "live" | "profile" | "teacher" | "admin";
+type ActivePage = "home" | "live" | "profile" | "teacher" | "admin";
 
 type AppShellProps = {
   active: ActivePage;
@@ -18,7 +18,6 @@ type AppShellProps = {
 
 const baseNav: { key: ActivePage; href: string; label: string; icon: IconName }[] = [
   { key: "home", href: "/dashboard", label: "Home", icon: "home" },
-  { key: "classes", href: "/courses", label: "Classes", icon: "school" },
   { key: "live", href: "/live-lessons", label: "Live", icon: "broadcast" },
   { key: "profile", href: "/profile", label: "Profile", icon: "person" },
 ];

@@ -571,9 +571,9 @@ export default function MobileAppPage() {
                     Start a lesson →
                   </button>
                 ) : (
-                  <Link className={m.heroButton} href="/courses">
+                  <button type="button" className={m.heroButton} onClick={() => setTab("classes")}>
                     Explore classes →
-                  </Link>
+                  </button>
                 )}
               </section>
             )}

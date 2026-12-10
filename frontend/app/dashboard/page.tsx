@@ -123,7 +123,7 @@ export default function DashboardPage() {
                 ) : (
                   <Link className="ll-btn ll-btn-secondary" href="/subscription">Unlock access</Link>
                 )}
-                <Link className="ll-btn ll-btn-secondary" href="/courses">Explore classes</Link>
+                <Link className="ll-btn ll-btn-secondary" href="/live-lessons">Live lessons</Link>
               </div>
             </article>
           )}
@@ -167,7 +167,7 @@ export default function DashboardPage() {
               <div className="ll-empty">
                 <Icon name="calendar" size={28} />
                 <h3 className="ll-title-md">No lessons scheduled.</h3>
-                <Link className="ll-btn ll-btn-secondary ll-btn-sm" href="/courses">Explore subjects <Icon name="arrow" /></Link>
+                <Link className="ll-btn ll-btn-secondary ll-btn-sm" href="/live-lessons">Explore lessons <Icon name="arrow" /></Link>
               </div>
             )}
             <p className="ll-body-sm ll-muted">Paid lessons need VIP access or a subscription. <Link className="ll-link" href="/subscription">View learning plans</Link></p>

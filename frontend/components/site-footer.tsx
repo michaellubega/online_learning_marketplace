@@ -18,7 +18,7 @@ export default function SiteFooter() {
           <span className="ll-footer-copy">· Live classes. Expert teachers.</span>
         </div>
         <nav aria-label="Footer" className="ll-footer-links">
-          <Link href="/courses">Explore classes</Link>
+          <Link href="/live-lessons">Live lessons</Link>
           {!signedIn && <Link href="/login">Sign in</Link>}
           <Link href="/privacy-policy">Privacy</Link>
           <Link href="/terms-of-service">Terms</Link>
