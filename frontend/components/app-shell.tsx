@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { clearTokens } from "@/lib/api";
 import { Icon, type IconName } from "@/components/ll-icons";
@@ -26,6 +26,26 @@ const baseNav: { key: ActivePage; href: string; label: string; icon: IconName }[
 export default function AppShell({ active, title, liveCount = 0, user, children }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const router = useRouter();
+
+  useEffect(() => {
+    try {
+      setCollapsed(window.localStorage.getItem("ll_sidebar_collapsed") === "1");
+    } catch {
+      // Ignore storage access failures (private mode, etc.).
+    }
+  }, []);
+
+  function toggleSidebar() {
+    setCollapsed(value => {
+      const next = !value;
+      try {
+        window.localStorage.setItem("ll_sidebar_collapsed", next ? "1" : "0");
+      } catch {
+        // Ignore storage access failures.
+      }
+      return next;
+    });
+  }
 
   const isTeacher = user?.role === "Teacher";
   const isAdmin = user?.role === "Administrator";
@@ -57,7 +77,7 @@ export default function AppShell({ active, title, liveCount = 0, user, children 
               type="button"
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               aria-expanded={!collapsed}
-              onClick={() => setCollapsed(value => !value)}
+              onClick={() => toggleSidebar()}
             >
               <Icon name={collapsed ? "chevronRight" : "chevronLeft"} size={18} />
             </button>
